@@ -121,8 +121,8 @@ export async function suaViec(env, tc, id, than) {
   const gan = cot.map((c, i) => `${c} = ?${i + 3}`);
   // Đổi tên, hạn hoặc giờ thì báo cho lượt đồng bộ cập nhật Google Tasks và Lịch.
   if (['tieu_de', 'han_ngay', 'gio_hen', 'buoi', 'ghi_chu', 'mau', 'du_an_id'].some((c) => c in k.viec)) gan.push('can_dong_bo = 1');
-  // Người dùng tự đặt hạn mới: bỏ đếm số lần tự dời.
-  if ('han_ngay' in k.viec) gan.push('so_lan_doi = 0');
+  // Người dùng tự đặt hạn mới hoặc mở lại việc: bỏ đếm số lần tự dời, để việc mở lại không bị tự đóng ngay tối đó.
+  if ('han_ngay' in k.viec || k.viec.trang_thai === 'mo') gan.push('so_lan_doi = 0');
   const giaTri = cot.map((c) => k.viec[c]);
   if (k.viec.trang_thai) gan.push(`xong_luc = ${k.viec.trang_thai === 'xong' ? `?${cot.length + 3}` : 'NULL'}`);
   const kq = await env.CSDL.prepare(

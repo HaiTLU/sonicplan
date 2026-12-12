@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { d1, dungCsdl } from './csdl-thu.js';
 import { CAC_TAC_VU, dongViecMoi } from '../src/tac-vu.js';
 import { apDungNutViec } from '../src/telegram.js';
+import { xuLyViec } from '../src/api/viec.js';
 import { macDinhLuong } from '../src/luong.js';
 import { khoiDoiNhieu } from '../src/ban-tin.js';
 import { doiHanKhiTrung, themViec, timTrung } from '../src/viec.js';
@@ -142,8 +143,56 @@ test('dọn cuối ngày đếm số lần tự dời, giữ hạn gốc; bản 
   await CAC_TAC_VU['don-cuoi-ngay'](env, '2026-10-14T16:00:00.000Z');
   const v = db.prepare('SELECT han_ngay, han_goc, so_lan_doi FROM viec WHERE id = ?').get(id);
   assert.deepEqual({ ...v }, { han_ngay: '2026-10-15', han_goc: '2026-10-12', so_lan_doi: 3 });
-  assert.equal(khoiDoiNhieu([{ tieu_de: 'Gửi báo giá', han_goc: '2026-10-12', so_lan_doi: 3 }]), 'Đã tự dời từ 3 lần, nên xem lại (làm, đổi hạn hoặc bỏ):\n- Gửi báo giá (dời 3 lần, hạn gốc 12/10)');
+  assert.equal(khoiDoiNhieu([{ tieu_de: 'Gửi báo giá', han_goc: '2026-10-12', so_lan_doi: 3 }]), 'Đã tự dời từ 3 lần, đến hạn mà chưa xong thì 23h tự đánh dấu xong (muốn giữ thì đổi hạn):\n- Gửi báo giá (dời 3 lần, hạn gốc 12/10)');
   assert.equal(khoiDoiNhieu([]), '');
+});
+
+test('dọn cuối ngày: việc đã dời đủ 3 lần thì tự xong, không dời lần thứ 4', async () => {
+  const { db, env } = moiTruong();
+  const id = themDong(db, '2026-10-12');
+  const moi = themDong(db, '2026-10-15');
+  const xa = themDong(db, '2026-10-20');
+  db.prepare('UPDATE viec SET so_lan_doi = 2 WHERE id = ?').run(moi);
+  db.prepare('UPDATE viec SET so_lan_doi = 9 WHERE id = ?').run(xa);
+  for (const ngay of ['12', '13', '14']) await CAC_TAC_VU['don-cuoi-ngay'](env, `2026-10-${ngay}T16:00:00.000Z`);
+  assert.equal(db.prepare('SELECT trang_thai FROM viec WHERE id = ?').get(id).trang_thai, 'mo');
+  const kq = await CAC_TAC_VU['don-cuoi-ngay'](env, '2026-10-15T16:00:00.000Z');
+  const doc = (x) => ({ ...db.prepare('SELECT trang_thai, han_ngay, so_lan_doi, xong_luc, google_task_xong FROM viec WHERE id = ?').get(x) });
+  assert.deepEqual(doc(id), { trang_thai: 'xong', han_ngay: '2026-10-15', so_lan_doi: 3, xong_luc: '2026-10-15T16:00:00.000Z', google_task_xong: 0 });
+  assert.deepEqual(doc(moi), { trang_thai: 'mo', han_ngay: '2026-10-16', so_lan_doi: 3, xong_luc: null, google_task_xong: 0 });
+  assert.equal(doc(xa).trang_thai, 'mo'); // chưa đến hạn thì không đóng dù đã dời nhiều
+  assert.equal(doc(xa).han_ngay, '2026-10-20');
+  assert.equal(kq.so_muc, 2);
+  assert.match(kq.ghi_chu, /tự đánh dấu xong 1 việc/);
+  assert.deepEqual(db.prepare('SELECT viec_id, loai, noi_dung FROM viec_su_kien').all().map((r) => ({ ...r })), [{ viec_id: id, loai: 'xong', noi_dung: 'Tự xong sau 3 lần dời: Gửi báo giá cho đối tác IPSOS' }]);
+  assert.deepEqual(db.prepare("SELECT viec_id, nguon, loai FROM nhat_ky_hanh_dong WHERE loai = 'tu_xong'").all().map((r) => ({ ...r })), [{ viec_id: id, nguon: 'he_thong', loai: 'tu_xong' }]);
+});
+
+test('mở lại việc đã tự xong thì đếm lại từ 0, tối đó không bị đóng nữa', async () => {
+  const { db, env } = moiTruong();
+  const id = themDong(db, '2026-10-12');
+  db.prepare("UPDATE viec SET so_lan_doi = 5, trang_thai = 'xong', xong_luc = 'x' WHERE id = ?").run(id);
+  const url = new URL(`https://x/api/viec/${id}`);
+  const tl = await xuLyViec(new Request(url, { method: 'PATCH', body: JSON.stringify({ trang_thai: 'mo' }) }), env, { to_chuc: { id: 'tc1' } }, url);
+  assert.equal(tl.status, 200);
+  await CAC_TAC_VU['don-cuoi-ngay'](env, '2026-10-15T16:00:00.000Z');
+  assert.deepEqual({ ...db.prepare('SELECT trang_thai, so_lan_doi FROM viec WHERE id = ?').get(id) }, { trang_thai: 'mo', so_lan_doi: 1 });
+});
+
+test('người dùng bấm Dời trên Telegram hoặc tin mới đổi hạn thì đếm lại, việc không bị tự xong', async () => {
+  const { db, env } = moiTruong();
+  const id = themDong(db, '2026-10-14');
+  db.prepare('UPDATE viec SET so_lan_doi = 3 WHERE id = ?').run(id);
+  await apDungNutViec(env, 'tc1', { viec_id: id, hanh_dong: 'mai' }, '2026-10-14T03:00:00.000Z');
+  await CAC_TAC_VU['don-cuoi-ngay'](env, '2026-10-14T16:00:00.000Z');
+  await CAC_TAC_VU['don-cuoi-ngay'](env, '2026-10-15T16:00:00.000Z');
+  const doc = () => ({ ...db.prepare('SELECT trang_thai, han_ngay, so_lan_doi FROM viec WHERE id = ?').get(id) });
+  assert.deepEqual(doc(), { trang_thai: 'mo', han_ngay: '2026-10-16', so_lan_doi: 1 });
+  db.prepare("UPDATE viec SET so_lan_doi = 3, han_ngay = '2099-01-01' WHERE id = ?").run(id);
+  await themViec(env, 'tc1', { tieu_de: 'Gửi báo giá cho đối tác IPSOS', han_ngay: '2099-01-01', gio_hen: '15:00' });
+  assert.equal(doc().so_lan_doi, 3); // chỉ đổi giờ, hạn giữ nguyên thì vẫn đếm tiếp
+  await themViec(env, 'tc1', { tieu_de: 'Gửi báo giá cho đối tác IPSOS', han_ngay: '2099-01-03' });
+  assert.deepEqual(doc(), { trang_thai: 'mo', han_ngay: '2099-01-03', so_lan_doi: 0 });
 });
 
 test('kế hoạch ngày: bỏ dòng tiêu đề treo ở cuối, không gửi bản tin cụt', async () => {

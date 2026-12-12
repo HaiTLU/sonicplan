@@ -660,7 +660,7 @@ export async function keoLichVe(env, tc, token, { goi = goiGoogle } = {}) {
       continue;
     }
     await env.CSDL.prepare(
-      `UPDATE viec SET tieu_de = ?1, ghi_chu = ?2, han_ngay = ?3, gio_hen = ?4, buoi = ?5, nhan_gg = ?6, lich_cap_nhat = ?7, cap_nhat_luc = ?8, can_dong_bo = 0
+      `UPDATE viec SET tieu_de = ?1, ghi_chu = ?2, han_ngay = ?3, gio_hen = ?4, buoi = ?5, so_lan_doi = CASE WHEN han_ngay IS ?3 THEN so_lan_doi ELSE 0 END, nhan_gg = ?6, lich_cap_nhat = ?7, cap_nhat_luc = ?8, can_dong_bo = 0
        WHERE id = ?9 AND to_chuc_id = ?10`,
     ).bind(moi.tieu_de, moi.ghi_chu, moi.han_ngay, moi.gio_hen, moi.buoi, dauVet(ganNhan({ ...v, ...moi }, ch, hn)), sk.updated || null, sk.updated || bay, v.id, tc).run();
     await env.CSDL.prepare('DELETE FROM nhac_da_gui WHERE viec_id = ?1').bind(v.id).run().catch(() => {});
@@ -720,7 +720,7 @@ export async function keoLichTlu(env, tc, token, { goi = goiGoogle } = {}) {
     const moi = viecTuSuKien(sk, v, ch, hn);
     if (!moi?.doi) continue;
     await env.CSDL.prepare(
-      `UPDATE viec SET tieu_de = ?1, ghi_chu = ?2, han_ngay = ?3, gio_hen = ?4, buoi = ?5, cap_nhat_luc = ?6, can_dong_bo = 1
+      `UPDATE viec SET tieu_de = ?1, ghi_chu = ?2, han_ngay = ?3, gio_hen = ?4, buoi = ?5, so_lan_doi = CASE WHEN han_ngay IS ?3 THEN so_lan_doi ELSE 0 END, cap_nhat_luc = ?6, can_dong_bo = 1
        WHERE id = ?7 AND to_chuc_id = ?8`,
     ).bind(moi.tieu_de, moi.ghi_chu, moi.han_ngay, moi.gio_hen, moi.buoi, sk.updated || bay, v.id, tc).run();
     await env.CSDL.prepare('DELETE FROM nhac_da_gui WHERE viec_id = ?1').bind(v.id).run().catch(() => {});

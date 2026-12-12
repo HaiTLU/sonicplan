@@ -48,7 +48,7 @@ export const SO_LAN_DOI_NHAC = 3;
 export function khoiDoiNhieu(viec) {
   if (!viec?.length) return '';
   const dong = viec.map((v) => `- ${v.tieu_de} (dời ${v.so_lan_doi} lần${v.han_goc ? `, hạn gốc ${ngayNgan(v.han_goc)}` : ''})`);
-  return `Đã tự dời từ ${SO_LAN_DOI_NHAC} lần, nên xem lại (làm, đổi hạn hoặc bỏ):\n${dong.join('\n')}`;
+  return `Đã tự dời từ ${SO_LAN_DOI_NHAC} lần, đến hạn mà chưa xong thì 23h tự đánh dấu xong (muốn giữ thì đổi hạn):\n${dong.join('\n')}`;
 }
 
 export async function banTinNgay(env, bayGio, { ep = false } = {}) {

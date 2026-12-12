@@ -1,0 +1,34 @@
+{
+  "id": "tu-xong-sau-3-lan-doi",
+  "trang_thai": "DAT",
+  "luc": "2026-12-12T15:47:13",
+  "sha256_hop_dong": "052bc5f177bbb2c1d63b8534b4fc64486ede78cc3f9f1b261ed6a83db6e10bdf",
+  "lenh_kiem": [
+    {
+      "lenh": "npm test",
+      "ma_thoat": 0,
+      "dau_ra_cuoi": "một lần mỗi ngày, tải dữ liệu ghi mỗi lần, tách theo tổ chức (22.495917ms)\n✔ tin mình gửi đi và tin người kia cùng mã hội thoại nằm chung một mục, theo thứ tự thời gian (17.813083ms)\n✔ tin cũ chưa có mã hội thoại vẫn gom theo tên và mở được bằng địa chỉ cũ (1.590917ms)\n✔ tên đổi trên Zalo thì mục hiện tên mới nhất của người kia (0.854708ms)\n✔ máy Mac gửi thread_id thì lưu thành mã hội thoại có loại; thiếu thì để trống (1.007708ms)\n✔ vá chương trình Zalo: thêm thread_id và tên người nhận, chạy lại không đổi, mã lạ thì từ chối (0.627125ms)\n✔ Google báo Client Secret sai: thông báo tiếng Việt chỉ đúng chỗ sửa (1.017083ms)\n✔ tin cũ mình gửi dưới tên mình: xếp vào cuộc trò chuyện duy nhất quanh đó, mơ hồ thì để nguyên (1.515ms)\n✔ chuyển tay tin mình gửi sang đúng người: chỉ đụng tin chưa có mã, không đụng nhóm hay tin đã xếp (1.449ms)\n✔ khung tin đang mở lấy được tin mới hơn bằng sau_id, không lặp tin cũ (0.730833ms)\n✔ tin cũ chưa có mã cùng tên nhóm với một cuộc đã có mã thì nhập chung một mục (0.980792ms)\n✔ Google báo secret sai bằng mô tả khác mã lỗi vẫn ra thông báo tiếng Việt (0.303292ms)\n✔ tin tệp chat riêng (không mã, không tieu_de) nhập chung với cuộc trò chuyện của người gửi, không hiện hai mục (1.093416ms)\n✔ chỉ chủ tổ chức gửi được; mã hội thoại phải đúng dạng; phải có chữ hoặc tệp; giới hạn độ dài và số tệp (46.136709ms)\n✔ tạo lệnh, máy Mac lấy một lần, tải tệp khi đang gửi, báo xong; lệnh khác tổ chức không lấy được (26.496625ms)\n✔ lệnh chờ quá 3 phút thì bỏ, không gửi muộn; lệnh đã lấy mà im lặng thì báo không rõ đã gửi chưa (23.431458ms)\n✔ gửi dồn dập quá 20 lần trong 10 phút thì từ chối (25.370333ms)\n✔ ảnh, tệp, thu hồi, nhãn dán, bình chọn (1.047ms)\n✔ thẻ liên kết, danh thiếp, cuộc gọi (0.769541ms)\n✔ chữ có liên kết được tách, bỏ dấu câu cuối (0.214791ms)\n✔ chỉ tải từ máy chủ Zalo (0.118125ms)\n✔ dòng xem nhanh: tin đặc biệt thành câu ngắn (0.465041ms)\nℹ tests 480\nℹ suites 0\nℹ pass 479\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 1\nℹ duration_ms 5680.841209\n"
+    }
+  ],
+  "tep_ngoai_pham_vi": [],
+  "dau_ra_thieu": [],
+  "tep": {
+    "CHANGELOG.md": "ccd5a294f8bdaa53930249162a589f27dfd9f0946ea8c03c4002945cc4235c26",
+    "public/luong.js": "1a080e87e413c119213ef186131765ba468e6898cf934397050cdeb3b4538ee2",
+    "public/trang/viec.js": "4a0a8eb87234cb9fb7e0733defa1dd306a9cd32df615db210fe141cdb2f1e34a",
+    "src/api/viec.js": "e3f95a6178029d4547212eeb32cefef3d48bd90fb78ed4b7c4bb3a42b5edee21",
+    "src/ban-tin.js": "3c2de96b6c597beb86d2a306d049561a48e821c4d140398911bb0555373a88b5",
+    "src/google.js": "6994ea78d936cfd013eac164716fc995bdc691601effc3c8693cd427521469e8",
+    "src/tac-vu.js": "6bf0ca111ad94e0ebc92eb4fe06d0dcaf25e72419422b796d1d5088812c1c3c2",
+    "src/telegram.js": "a51b753156414acb25b56455cd24838e50d7fe44833522677e5fb880e94cdc9e",
+    "src/viec.js": "ca2bae20f73be2ceab79d2e53a18faf14e898e3f2741b5ad0356e013ecdff162",
+    "test/luong-phan-viec.test.js": "60d892588e8f0848003bad313e8ad1fefbd6327c800650a5399933fe3a26caa1"
+  },
+  "thay_the": {},
+  "phan_bien": {
+    "ket_luan": "APPROVED",
+    "bao_cao": "/Users/hainguyen/Brain/Worktree/wt-sonicplan-tu-xong/.claude/bien-nhan/phan-bien-tu-xong.md",
+    "sha256_bao_cao": "46b375a0f9c935c9115cf6764a3d5b6cfd4405f247be49ba6c3d5060eda014f5",
+    "luc": "2026-12-12T15:47:13"
+  }
+}
