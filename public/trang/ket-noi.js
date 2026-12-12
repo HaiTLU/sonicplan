@@ -395,6 +395,30 @@ export async function veKetNoi(goc, { moi = false } = {}) {
       nv.co ? h('button', { class: 'nut nut-phu', type: 'button', onclick: async () => { await api('/api/ket-noi/nhan-viec', { method: 'DELETE' }); bao('Đã gỡ mã.'); ve(); } }, 'Gỡ mã') : null) : null,
     khungMa,
   );
+  const mcp = kn.mcp || { co: false };
+  const khungMcp = h('div');
+  const khoiMcp = h('div', { class: 'khoi-api' },
+    h('h3', { text: 'Nối thẳng với Claude (MCP)' }),
+    h('p', { class: 'mo-ta', text: mcp.co ? `Đã có mã MCP. ${mcp.lan_cuoi ? `${mcp.lan_cuoi.ghi_chu}, ${luc(mcp.lan_cuoi.lan_cuoi)}.` : 'Claude chưa tạo hay sửa việc nào.'} Mã chỉ hiện một lần lúc tạo; tạo mã mới thì mã cũ hết dùng.` : 'Cho Claude (claude.ai, ứng dụng điện thoại, Desktop, Claude Code) đọc việc, tin, dự án, ghi nhớ và tạo, sửa việc. Không xóa, không gửi tin.' }),
+    laChu ? h('div', { class: 'hang-nut' },
+      h('button', { class: 'nut nut-chinh', type: 'button', onclick: async (ev) => {
+        ev.target.disabled = true;
+        try {
+          const kq = await api('/api/ket-noi/mcp', { method: 'POST' });
+          khungMcp.replaceChildren(
+            h('p', { class: 'canh-bao-nho', text: 'Chép ngay, sẽ không hiện lại. Địa chỉ dưới chứa mã: giữ kín như mật khẩu.' }),
+            h('p', { class: 'mo-ta', text: 'claude.ai, Desktop, điện thoại: Cài đặt, Connectors, Add custom connector, dán địa chỉ này:' }),
+            oChep(`${kq.dia_chi}/${kq.ma}`),
+            h('p', { class: 'mo-ta', text: 'Claude Code: chạy lệnh này trong Terminal:' }),
+            oChep(`claude mcp add --transport http sonicplan ${kq.dia_chi} --header "Authorization: Bearer ${kq.ma}"`),
+          );
+          ev.target.textContent = 'Tạo mã mới';
+        } catch (e) { bao(e.message, { loi: true }); }
+        ev.target.disabled = false;
+      } }, mcp.co ? 'Tạo mã mới' : 'Tạo mã MCP'),
+      mcp.co ? h('button', { class: 'nut nut-phu', type: 'button', onclick: async () => { await api('/api/ket-noi/mcp', { method: 'DELETE' }); bao('Đã gỡ mã MCP.'); ve(); } }, 'Gỡ mã') : null) : null,
+    khungMcp,
+  );
   const gh = kn.github;
   const oTokenGh = h('input', { type: 'password', placeholder: 'Token GitHub (github_pat_…)', autocomplete: 'off', 'aria-label': 'Token GitHub' });
   const oKhoGh = h('input', { type: 'text', placeholder: 'Kho làm việc, ví dụ ten-ban/sonicplan-viec', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Kho GitHub' });
@@ -415,7 +439,7 @@ export async function veKetNoi(goc, { moi = false } = {}) {
   );
   const theApi = h('section', { class: 'bang the-kn rong' },
     dau('ai', 'API trong luồng việc', 'Tin về, AI đọc, việc mới ra, rồi báo tiếp tới dịch vụ bạn dùng.', th.ai || th.webhook || nv.co || gh ? 'xanh' : 'xam', th.ai || th.webhook || nv.co || gh ? 'Đã nối' : 'Chưa nối'),
-    h('div', { class: 'luoi-api' }, khoiAi, khoiNhan, khoiVao, khoiGit),
+    h('div', { class: 'luoi-api' }, khoiAi, khoiNhan, khoiVao, khoiMcp, khoiGit),
   );
 
   const theNen = h('section', { class: 'bang the-kn rong' },

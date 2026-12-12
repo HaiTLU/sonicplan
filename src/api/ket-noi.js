@@ -6,6 +6,7 @@ import { diaChiGoiLai, goKetNoiGoogle, goKetNoiTlu, hoanTatDangNhap, hoanTatDang
 import { docCaiDat, ghiCaiDat } from '../hop-tin.js';
 import { dongBoKho, goKetNoiKho, hoanTatDangNhapKho, taoDiaChiDangNhapKho } from '../kho.js';
 import { goMaNhanViec, taoMaNhanViec } from '../nhan-ngoai.js';
+import { goMaMcp, taoMaMcp } from '../mcp.js';
 import { caiBot, layBot, maNoiTelegram } from '../telegram.js';
 import { KHOA_TICH_HOP, chuanHoaCauHinhAi, dangViecMoi, docTichHop, giaiTichHop, guiDiaChiNhan, kiemDiaChiNhan, luuTichHop, thuAiNgoai, xoaTichHop } from '../tich-hop.js';
 import { bam, json, loi, maNgauNhien, ngayVN } from '../tien-ich.js';
@@ -16,7 +17,7 @@ import { laChu, laQuanTri } from './chung.js';
 
 async function layKetNoi(env, tc, url, phien) {
   // Mọi thứ đọc từ D1 gom vào một lượt (trước đây khoảng 12 lượt nối tiếp, mỗi lượt qua lại giữa Worker và cơ sở dữ liệu).
-  const khoaCaiDat = [...Object.values(KHOA_TICH_HOP), 'telegram_chat_id', 'gmail_xac_nhan', 'telegram_ma_noi', 'nhan_viec_bam', 'kho_drive_thu_muc', 'hop_thu_muc'];
+  const khoaCaiDat = [...Object.values(KHOA_TICH_HOP), 'telegram_chat_id', 'gmail_xac_nhan', 'telegram_ma_noi', 'nhan_viec_bam', 'mcp_bam', 'kho_drive_thu_muc', 'hop_thu_muc'];
   const [toChuc, khoa, tinHieu, caiDat] = await env.CSDL.batch([
     env.CSDL.prepare('SELECT ma_nhan FROM to_chuc WHERE id = ?1').bind(tc),
     env.CSDL.prepare('SELECT loai, tao_luc, dung_luc FROM khoa_truy_cap WHERE to_chuc_id = ?1 ORDER BY tao_luc DESC').bind(tc),
@@ -48,6 +49,7 @@ async function layKetNoi(env, tc, url, phien) {
     },
     github: tichGithub ? { repo: tichGithub.repo, nhan: tichGithub.nhan, lan_cuoi: th.github || null } : null,
     nhan_viec: { co: Boolean(cai.nhan_viec_bam), dia_chi: `${url.origin}/nhan/viec`, lan_cuoi: th['api-vao'] || null },
+    mcp: { co: Boolean(cai.mcp_bam), dia_chi: `${url.origin}/nhan/mcp`, lan_cuoi: th.mcp || null },
     google: { co_client: Boolean(tichClient), client_id: tichClient?.client_id || null, da_noi: tichGoogle ? { email: tichGoogle.email || null, co_drive: Boolean(tichGoogle.co_drive) } : null, dia_chi_goi_lai: diaChiGoiLai(url.origin), lan_cuoi: th.google || null },
     kho_drive: { da_noi: tichKho ? { email: tichKho.email || null } : null, lan_cuoi: th.kho || null, thu_muc: maThuMucKho(cai.kho_drive_thu_muc) },
     lich_tlu: { da_noi: tichTlu ? { email: tichTlu.email || null } : null, lan_cuoi: th.lich_tlu || null },
@@ -257,6 +259,15 @@ export async function xuLyKetNoi(yeuCau, env, phien, url) {
   if (p === '/api/ket-noi/nhan-viec' && m === 'POST') {
     if (!laChu(phien)) return loi(403, 'Chỉ chủ tổ chức tạo được mã.');
     return json({ dia_chi: `${url.origin}/nhan/viec`, ma: await taoMaNhanViec(env, tc) });
+  }
+  if (p === '/api/ket-noi/mcp' && m === 'POST') {
+    if (!laChu(phien)) return loi(403, 'Chỉ chủ tổ chức tạo được mã.');
+    return json({ dia_chi: `${url.origin}/nhan/mcp`, ma: await taoMaMcp(env, tc) });
+  }
+  if (p === '/api/ket-noi/mcp' && m === 'DELETE') {
+    if (!laChu(phien)) return loi(403, 'Chỉ chủ tổ chức làm được việc này.');
+    await goMaMcp(env, tc);
+    return json({ ok: true });
   }
   if (p === '/api/ket-noi/nhan-viec' && m === 'DELETE') {
     if (!laChu(phien)) return loi(403, 'Chỉ chủ tổ chức làm được việc này.');

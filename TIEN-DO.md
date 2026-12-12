@@ -1,6 +1,6 @@
 # Tiến độ - Sonicplan
 
-Cập nhật: 13/11/2026.
+Cập nhật: 12/12/2026.
 
 ## Tình trạng hiện tại (đọc trước)
 
@@ -251,3 +251,10 @@ Cập nhật: 13/11/2026.
 - PR #186 đã gộp: bỏ mã, trang, test /hoalac; migration 0055 xóa 28 bảng qlda_* và tổ chức tc_hoalac, tc_ipsos.
 - VPS đã áp 0055: 0 bảng qlda, chỉ còn tc_namhai, integrity ok. /hoalac và /api/hoalac trả 404, trang chính chạy.
 - Ứng dụng Cloudflare Access "Sonicplan - Hoa Lac" đã xóa (PM duyệt 13/11/2026); PR #187 để ACCESS_UNG_DUNG trống. Cache Rule giữ theo PM.
+
+## Máy chủ MCP cho Claude (12/12/2026)
+
+- PM chọn: nối cả claude.ai và Claude Code; quyền đọc cộng tạo, sửa việc; PR, tự gộp, cập nhật VPS. Nhánh `claude/mcp-sonicplan`, hợp đồng `.claude/hop-dong/mcp-sonicplan.json`.
+- Mã: `src/mcp.js` (Streamable HTTP chỉ trả JSON, không giữ phiên, tự viết không dùng SDK), định tuyến ở `src/index.js` trước bước đăng nhập, hạn mức `src/gioi-han.js`, API `/api/ket-noi/mcp`, thẻ ở `public/trang/ket-noi.js`. Khóa `mcp_bam` ở `cai_dat`, không migration.
+- Đã kiểm: `test/mcp.test.js` 6/6; `npm test` 477 test, 476 đạt, 0 lỗi, 1 todo; client SDK MCP chính thức nối được cả hai cách (đường dẫn, Bearer), thấy 9 công cụ, tạo việc được; chụp thẻ ở máy chủ thử, console sạch. Trên trang thật `/nhan/*` đã qua Access (GET /nhan/viec trả 405 của ứng dụng).
+- Còn lại: triển khai VPS, tạo mã thật, thêm Connector trên claude.ai và gọi thử.

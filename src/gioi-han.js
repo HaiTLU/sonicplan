@@ -24,6 +24,7 @@ export function diaChiIp(yeuCau) {
 // Hạn mức theo đường dẫn: nhận việc từ ngoài có thể kích hoạt AI nên chặt nhất.
 export function hanMucDuongDan(duongDan) {
   if (duongDan === '/nhan/viec') return { nhom: 'nhan-viec', toiDa: 20 };
+  if (duongDan === '/nhan/mcp' || duongDan.startsWith('/nhan/mcp/')) return { nhom: 'mcp', toiDa: 120 };
   if (duongDan.startsWith('/nhan/')) return { nhom: 'nhan', toiDa: 300 };
   if (duongDan.startsWith('/lich/')) return { nhom: 'lich', toiDa: 60 };
   return null;
