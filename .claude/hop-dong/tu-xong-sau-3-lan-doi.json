@@ -1,0 +1,24 @@
+{
+  "id": "tu-xong-sau-3-lan-doi",
+  "muc_dich": "Viec tu doi qua 3 lan ma chua bam xong thi 23h tu danh dau xong",
+  "duong_dan_duoc_sua": [
+    "src/*",
+    "test/*",
+    "public/*",
+    "CHANGELOG.md"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 5,
+    "phut": 30,
+    "loai": "nho"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-12T15:42:39"
+}

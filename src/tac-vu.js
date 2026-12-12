@@ -5,13 +5,14 @@ import { hocHangNgay } from './hoc-hang-ngay.js';
 import { chamViecMoi } from './hieu-suat.js';
 import { moTaLucDatLai } from './han-muc-ai.js';
 import { donTepDaXoa } from './xoa-to-chuc.js';
-import { banTinNgay, baoCaoTuan, cacToChuc, goiYMoi, gioDayDuVN } from './ban-tin.js';
+import { SO_LAN_DOI_NHAC, banTinNgay, baoCaoTuan, cacToChuc, goiYMoi, gioDayDuVN } from './ban-tin.js';
 import { taoIssue } from './github.js';
 import { dongBoGoogle } from './google.js';
 import { docCaiDat, ghiCaiDat, ghiTinHieu } from './hop-tin.js';
 import { dongBoKho } from './kho.js';
 import { quetHop } from './ghi-am-hop.js';
 import { nhacViec } from './nhac-viec.js';
+import { ghiHanhDong } from './nhat-ky-hanh-dong.js';
 import { bamNutDuocChua, baoToChuc } from './telegram.js';
 import { docTichHop } from './tich-hop.js';
 import { bam, cat, congNgay, gioVN, ngayVN } from './tien-ich.js';
@@ -269,8 +270,24 @@ export const CAC_TAC_VU = {
     const mai = congNgay(homNay, 1);
     let so = 0;
     let soNang = 0;
+    let soTuXong = 0;
     for (const tc of await cacToChuc(env)) {
       if (!(await docLuong(env, tc.id)).bat['don-cuoi-ngay']) continue;
+      // PM dặn 12/12/2026: việc đã tự dời đủ 3 lần mà vẫn chưa bấm xong thì không dời lần thứ 4, mặc định là xong.
+      // Sự kiện ghi trước, cùng một lô với lệnh đóng, để lịch sử luôn phân biệt được việc tự đóng với việc người dùng bấm xong.
+      const dieuKien = "to_chuc_id = ?1 AND trang_thai = 'mo' AND han_ngay IS NOT NULL AND han_ngay <= ?2 AND so_lan_doi >= ?3";
+      const { results: tuXong } = await env.CSDL.prepare(`SELECT id FROM viec WHERE ${dieuKien}`).bind(tc.id, homNay, SO_LAN_DOI_NHAC).all();
+      if (tuXong.length) {
+        await env.CSDL.batch([
+          env.CSDL.prepare(
+            `INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, luc) SELECT to_chuc_id, id, 'xong', 'Tự xong sau ' || so_lan_doi || ' lần dời: ' || tieu_de, ?4 FROM viec WHERE ${dieuKien}`,
+          ).bind(tc.id, homNay, SO_LAN_DOI_NHAC, bayGio),
+          env.CSDL.prepare(`UPDATE viec SET trang_thai = 'xong', xong_luc = ?4, cap_nhat_luc = ?4 WHERE ${dieuKien}`).bind(tc.id, homNay, SO_LAN_DOI_NHAC, bayGio),
+        ]);
+        // Loại riêng, không thuộc LOAI_XONG của rut-kinh-nghiem.js: việc bỏ đó không phải việc người dùng làm xong.
+        for (const v of tuXong) await ghiHanhDong(env, tc.id, { nguon: 'he_thong', loai: 'tu_xong', viecId: v.id, truoc: 'mo', sau: 'xong', luc: bayGio });
+        soTuXong += tuXong.length;
+      }
       // Hạn mới thì lời nhắc cũ hết nghĩa: xóa dấu đã nhắc để mai nhắc lại đúng giờ hẹn.
       await env.CSDL.prepare(
         `DELETE FROM nhac_da_gui WHERE viec_id IN (SELECT id FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND han_ngay IS NOT NULL AND han_ngay <= ?2)`,
@@ -288,7 +305,8 @@ export const CAC_TAC_VU = {
       soNang += nang.meta.changes || 0;
     }
     const nangChu = soNang ? `, nâng ưu tiên ${soNang} việc sắp đến hạn` : '';
-    return { so_muc: so, ghi_chu: so ? `Dời ${so} việc sang ${mai}${nangChu}` : `Không có việc nào phải dời${nangChu}` };
+    const xongChu = soTuXong ? `, tự đánh dấu xong ${soTuXong} việc đã dời từ ${SO_LAN_DOI_NHAC} lần` : '';
+    return { so_muc: so + soTuXong, ghi_chu: `${so ? `Dời ${so} việc sang ${mai}` : 'Không có việc nào phải dời'}${xongChu}${nangChu}` };
   },
 
   'sao-luu': async (env, bayGio) => {

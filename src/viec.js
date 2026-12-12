@@ -173,7 +173,7 @@ export async function themViec(env, toChucId, viec, { tinNhanId = null, boQuaTru
       // Tin sau đổi hạn hoặc giờ ("dời sang thứ 6", "chuyển 15h") thì cập nhật việc cũ, không để hạn mới bị bỏ.
       const doi = doiHanKhiTrung(trung, viec);
       if (doi) {
-        await env.CSDL.prepare('UPDATE viec SET han_ngay = ?1, gio_hen = ?2, buoi = ?6, can_dong_bo = 1, cap_nhat_luc = ?3 WHERE id = ?4 AND to_chuc_id = ?5')
+        await env.CSDL.prepare('UPDATE viec SET so_lan_doi = CASE WHEN han_ngay IS ?1 THEN so_lan_doi ELSE 0 END, han_ngay = ?1, gio_hen = ?2, buoi = ?6, can_dong_bo = 1, cap_nhat_luc = ?3 WHERE id = ?4 AND to_chuc_id = ?5')
           .bind(doi.han_ngay, doi.gio_hen, new Date().toISOString(), trung.id, toChucId, doi.buoi ?? null).run();
         await env.CSDL.prepare('DELETE FROM nhac_da_gui WHERE viec_id = ?1').bind(trung.id).run();
         await ghiSuKien(env, toChucId, trung.id, 'doi_han', `Tin mới đổi hạn: ${doi.han_ngay}${doi.gio_hen ? ` ${doi.gio_hen}` : doi.buoi ? ` (${doi.buoi === 'sang' ? 'sáng' : doi.buoi === 'chieu' ? 'chiều' : 'cả ngày'})` : ''}`, tinNhanId).catch(() => {});
