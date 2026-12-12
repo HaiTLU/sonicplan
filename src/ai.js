@@ -120,7 +120,7 @@ export function loiNhacTachViec(tin, homNay, tenNguoiDung, daCo = [], ghiNho = [
   ].join('\n');
   const noiDung = tin
     .map((t) => {
-      const dau = [`[${t.so}]`, ({ zalo: 'Zalo', telegram: 'Telegram', api: 'Dịch vụ ngoài', hop: 'Biên bản họp' })[t.nguon] || 'Thư', t.thoi_diem, t.nhom ? `nhóm "${t.nhom}"` : '', t.nguon === 'hop' ? '' : `từ ${t.nguoi_gui || 'không rõ'}`]
+      const dau = [`[${t.so}]`, ({ zalo: 'Zalo', telegram: 'Telegram', api: 'Dịch vụ ngoài', mcp: 'Claude (MCP)', hop: 'Biên bản họp' })[t.nguon] || 'Thư', t.thoi_diem, t.nhom ? `nhóm "${t.nhom}"` : '', t.nguon === 'hop' ? '' : `từ ${t.nguoi_gui || 'không rõ'}`]
         .filter(Boolean)
         .join(' ');
       return `${dau}\n${t.tieu_de ? `Tiêu đề: ${t.tieu_de}\n` : ''}${t.nguon === 'hop' ? trichBienBan(t.noi_dung) : String(t.noi_dung || '').slice(0, 3000)}`;

@@ -1,0 +1,35 @@
+{
+  "id": "mcp-sonicplan",
+  "trang_thai": "DAT",
+  "luc": "2026-12-12T05:29:03",
+  "sha256_hop_dong": "072e2beacb5c395ceb9ea7dcad84339024f68b620f764c784bc03963141e3a76",
+  "lenh_kiem": [
+    {
+      "lenh": "node --test test/mcp.test.js",
+      "ma_thoat": 0,
+      "dau_ra_cuoi": "TAP version 13\n# (node:4483) ExperimentalWarning: SQLite is an experimental feature and might change at any time\n# (Use `node --trace-warnings ...` to show where the warning was created)\n# Subtest: MCP: thiếu mã, mã sai, mã đã gỡ đều 401; GET 405\nok 1 - MCP: thiếu mã, mã sai, mã đã gỡ đều 401; GET 405\n  ---\n  duration_ms: 45.24813\n  type: 'test'\n  ...\n# Subtest: MCP: tạo mã mới thì mã cũ hết dùng; mã lưu dạng băm\nok 2 - MCP: tạo mã mới thì mã cũ hết dùng; mã lưu dạng băm\n  ---\n  duration_ms: 22.225757\n  type: 'test'\n  ...\n# Subtest: MCP: initialize, thông báo trả 202, tools/list đủ công cụ, Bearer dùng được\nok 3 - MCP: initialize, thông báo trả 202, tools/list đủ công cụ, Bearer dùng được\n  ---\n  duration_ms: 24.671902\n  type: 'test'\n  ...\n# Subtest: MCP: tạo, đọc, sửa việc chỉ trong tổ chức của mã\nok 4 - MCP: tạo, đọc, sửa việc chỉ trong tổ chức của mã\n  ---\n  duration_ms: 30.311841\n  type: 'test'\n  ...\n# Subtest: MCP: đọc tin, tổng quan, dự án, ghi nhớ; tin của tổ chức khác không lộ\nok 5 - MCP: đọc tin, tổng quan, dự án, ghi nhớ; tin của tổ chức khác không lộ\n  ---\n  duration_ms: 26.310386\n  type: 'test'\n  ...\n# Subtest: MCP: gói nhiều lệnh, JSON hỏng, hạn mức riêng\nok 6 - MCP: gói nhiều lệnh, JSON hỏng, hạn mức riêng\n  ---\n  duration_ms: 22.13706\n  type: 'test'\n  ...\n1..6\n# tests 6\n# suites 0\n# pass 6\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 239.356544\n"
+    },
+    {
+      "lenh": "npm test",
+      "ma_thoat": 0,
+      "dau_ra_cuoi": "e: 'test'\n  ...\n# (node:5357) ExperimentalWarning: SQLite is an experimental feature and might change at any time\n# (Use `node --trace-warnings ...` to show where the warning was created)\n# Subtest: chỉ chủ tổ chức gửi được; mã hội thoại phải đúng dạng; phải có chữ hoặc tệp; giới hạn độ dài và số tệp\nok 469 - chỉ chủ tổ chức gửi được; mã hội thoại phải đúng dạng; phải có chữ hoặc tệp; giới hạn độ dài và số tệp\n  ---\n  duration_ms: 48.003957\n  type: 'test'\n  ...\n# Subtest: tạo lệnh, máy Mac lấy một lần, tải tệp khi đang gửi, báo xong; lệnh khác tổ chức không lấy được\nok 470 - tạo lệnh, máy Mac lấy một lần, tải tệp khi đang gửi, báo xong; lệnh khác tổ chức không lấy được\n  ---\n  duration_ms: 28.774663\n  type: 'test'\n  ...\n# Subtest: lệnh chờ quá 3 phút thì bỏ, không gửi muộn; lệnh đã lấy mà im lặng thì báo không rõ đã gửi chưa\nok 471 - lệnh chờ quá 3 phút thì bỏ, không gửi muộn; lệnh đã lấy mà im lặng thì báo không rõ đã gửi chưa\n  ---\n  duration_ms: 22.799214\n  type: 'test'\n  ...\n# Subtest: gửi dồn dập quá 20 lần trong 10 phút thì từ chối\nok 472 - gửi dồn dập quá 20 lần trong 10 phút thì từ chối\n  ---\n  duration_ms: 31.110334\n  type: 'test'\n  ...\n# Subtest: ảnh, tệp, thu hồi, nhãn dán, bình chọn\nok 473 - ảnh, tệp, thu hồi, nhãn dán, bình chọn\n  ---\n  duration_ms: 1.218212\n  type: 'test'\n  ...\n# Subtest: thẻ liên kết, danh thiếp, cuộc gọi\nok 474 - thẻ liên kết, danh thiếp, cuộc gọi\n  ---\n  duration_ms: 0.547234\n  type: 'test'\n  ...\n# Subtest: chữ có liên kết được tách, bỏ dấu câu cuối\nok 475 - chữ có liên kết được tách, bỏ dấu câu cuối\n  ---\n  duration_ms: 0.333943\n  type: 'test'\n  ...\n# Subtest: chỉ tải từ máy chủ Zalo\nok 476 - chỉ tải từ máy chủ Zalo\n  ---\n  duration_ms: 0.153658\n  type: 'test'\n  ...\n# Subtest: dòng xem nhanh: tin đặc biệt thành câu ngắn\nok 477 - dòng xem nhanh: tin đặc biệt thành câu ngắn\n  ---\n  duration_ms: 0.498167\n  type: 'test'\n  ...\n1..477\n# tests 477\n# suites 0\n# pass 476\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 1\n# duration_ms 4690.773154\n"
+    }
+  ],
+  "tep_ngoai_pham_vi": [],
+  "dau_ra_thieu": [],
+  "tep": {
+    "CHANGELOG.md": "e755c08f2ff52c03131a5a8e555ffc6387aab9ff805eaadab82a41de98aca919",
+    "TIEN-DO.md": "f0081f7d2ce51afa53c8cad1787577ee6c2818c754b8492b512d320985f0fd77",
+    "public/trang/ket-noi.js": "67a81eeb4ce8bff559d539911343f68bd387a76bcc637d6b56b32ad946910cea",
+    "src/ai.js": "bd6156394d3c1bfec3fd55e3cde60184aa46bfa8bb6abf422c270bc6090f4edc",
+    "src/api/ket-noi.js": "2e9b7743c597b40f7a32ded9c926f282f0a55528cb7a109620f16f2f02032406",
+    "src/gioi-han.js": "7b80e805dc3f3b7ff227401193fbf06b480dd8f6a45cba214c49d3ed2e7b135b",
+    "src/google-nhan.js": "c43eb440c1abe5194f025d80a253f771ea374b9e16840cc848a3a8e30f3e7328",
+    "src/index.js": "8b054074d6a990909be9b27e85669cf2014db3109418e77f0e102f413246e095",
+    "src/mcp.js": "ab11b3dadff50f60e0daca4abb46b7aaca978615e7985e40e327a9400a8bbd5d",
+    "src/thong-bao.js": "055d7db9f4067fb568e4ebe6fcba9d9636c2285560d255115e79fd134e3f9645",
+    "test/mcp.test.js": "e957c404c4dd2edcbde30f5d3ed1f3a2880a040339439a1dd93fdea30f4f6cfd"
+  },
+  "thay_the": {},
+  "phan_bien": null
+}

@@ -1,0 +1,33 @@
+{
+  "id": "mcp-sonicplan",
+  "muc_dich": "Máy chủ MCP /nhan/mcp để Claude đọc và tạo, sửa việc Sonicplan",
+  "duong_dan_duoc_sua": [
+    "src/mcp.js",
+    "src/index.js",
+    "src/gioi-han.js",
+    "src/api/ket-noi.js",
+    "public/trang/ket-noi.js",
+    "src/google-nhan.js",
+    "src/thong-bao.js",
+    "src/ai.js",
+    "test/mcp.test.js",
+    "TIEN-DO.md",
+    "CHANGELOG.md",
+    "README.md"
+  ],
+  "lenh_kiem": [
+    "node --test test/mcp.test.js",
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 15,
+    "phut": 90,
+    "loai": "lon"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-12T05:24:05"
+}

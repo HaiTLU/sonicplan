@@ -180,7 +180,7 @@ export async function taoThongBao(env, tc, tb, { bayGio = new Date().toISOString
 // Dòng thứ hai của thông báo việc: hạn và nơi gửi.
 export function moTaViec(v, nguon) {
   const han = v.han_ngay ? `Hạn ${v.han_ngay.slice(8, 10)}/${v.han_ngay.slice(5, 7)}${v.gio_hen ? ` ${v.gio_hen}` : ''}` : 'Chưa có hạn';
-  const TEN = { zalo: 'Zalo', email: 'Gmail', gmail: 'Gmail', hop: 'Họp', api: 'Dịch vụ ngoài' };
+  const TEN = { zalo: 'Zalo', email: 'Gmail', gmail: 'Gmail', hop: 'Họp', api: 'Dịch vụ ngoài', mcp: 'Claude (MCP)' };
   const tu = nguon ? [TEN[nguon.nguon] || nguon.nguon, nguon.nhom || nguon.nguoi_gui].filter(Boolean).join(', ') : '';
   return tu ? `${han}. Từ ${tu}` : han;
 }

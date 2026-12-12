@@ -8,11 +8,15 @@ import { TAC_VU, tacVuTheoLich } from './lich-chay.js';
 import { nhanThu } from './nhan-thu.js';
 import { nhanThuQuaHttp } from './nhan-thu-http.js';
 import { lenhCaiZalo, nhanZalo, toChucTheoKhoa } from './nhan-zalo.js';
+import { nhanMcp } from './mcp.js';
 import { xacDinhPhien } from './phien.js';
 import { baoLoiTacVu, CAC_TAC_VU } from './tac-vu.js';
 import { nhanWebhook } from './telegram.js';
 import { bam, json, loi } from './tien-ich.js';
 import { nhanTram, xuLyApiTram } from './tram-claude.js';
+
+// Che mã MCP trong đường dẫn trước khi ghi nhật ký.
+const cheMa = (duongDan) => duongDan.replace(/^(\/nhan\/mcp\/).+/, '$1***');
 
 // Durable Object giữ phòng chat của trang Claude (mỗi tổ chức một phòng).
 export { TramClaude } from './tram-claude.js';
@@ -33,6 +37,9 @@ export default {
       if (cai && yeuCau.method === 'GET') return lenhCaiZalo(env, cai[1], url);
       if (url.pathname.startsWith('/nhan/zalo-')) return nhanZalo(yeuCau, env, ctx, url.pathname);
       if (url.pathname === '/nhan/viec') return nhanViecNgoai(yeuCau, env, ctx);
+      if (url.pathname === '/nhan/mcp' || url.pathname.startsWith('/nhan/mcp/')) return nhanMcp(yeuCau, env, url);
+      // claude.ai dò OAuth trước khi nối Connector; MCP của Sonicplan dùng mã trong đường dẫn nên báo không có.
+      if (url.pathname.startsWith('/.well-known/oauth-')) return loi(404, 'Không dùng OAuth.');
       if (url.pathname === '/nhan/thu') return nhanThuQuaHttp(yeuCau, env, ctx);
       if (url.pathname.startsWith('/nhan/tram/')) return nhanTram(yeuCau, env, url);
       if (url.pathname === '/nhan/telegram' && yeuCau.method === 'POST') return nhanWebhook(yeuCau, env, ctx);
@@ -41,7 +48,7 @@ export default {
 
       const phien = await xacDinhPhien(yeuCau, env);
       if (!phien.duoc) {
-        console.warn('Từ chối:', phien.ly_do, url.pathname);
+        console.warn('Từ chối:', phien.ly_do, cheMa(url.pathname));
         if (!url.pathname.startsWith('/api/') && phien.ma === 403) return trangChuaMoi();
         return loi(phien.ma, phien.ma === 403 ? 'Tài khoản chưa được mời dùng hệ thống.' : 'Bạn cần đăng nhập lại.');
       }
@@ -71,7 +78,7 @@ export default {
       }
       return tinh;
     } catch (e) {
-      console.error('Lỗi xử lý', url.pathname, e);
+      console.error('Lỗi xử lý', cheMa(url.pathname), e);
       return loi(500, 'Hệ thống đang gặp lỗi, thử lại sau ít phút.');
     }
   },
