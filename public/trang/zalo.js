@@ -138,7 +138,7 @@ export async function veZalo(goc, thamSo) {
     const khoa = decodeURIComponent(thamSo);
     if (/^(nhom|ca-nhan)[~:]./.test(khoa)) chon = { khoa, loai: khoa.startsWith('nhom') ? 'nhom' : 'ca-nhan', ten: khoa.includes('~') ? khoa.slice(khoa.indexOf('~') + 1) : 'Hội thoại' };
   }
-  const khungDs = h('div', { class: 'bang ds-tin ds-zalo', 'aria-label': 'Danh sách hội thoại Zalo' }, ...[1, 2, 3, 4, 5, 6].map(() => h('div', { style: 'padding:12px 10px' }, xuong(14, '60%'), h('div', { style: 'height:8px' }), xuong(28))));
+  const khungDs = h('div', { class: 'bang ds-tin ds-zalo', role: 'group', 'aria-label': 'Danh sách hội thoại Zalo' }, ...[1, 2, 3, 4, 5, 6].map(() => h('div', { style: 'padding:12px 10px' }, xuong(14, '60%'), h('div', { style: 'height:8px' }), xuong(28))));
   const khungDoc = h('div', { class: 'bang doc-zalo', 'aria-live': 'polite' });
   const hop = h('div', { class: `hop-zalo${chon ? ' dang-doc' : ''}` }, khungDs, khungDoc);
   const nutLoc = (ma, nhan) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(z.loc === ma), onclick: () => { z.loc = ma; veZalo(goc, thamSo); } }, nhan);
@@ -171,7 +171,7 @@ export async function veZalo(goc, thamSo) {
           anhZalo(x.ten, x.loai, x.anh),
           h('div', { style: 'min-width:0' },
             h('div', { class: 'dong-1' }, h('strong', { text: x.ten }), h('time', { datetime: x.cuoi, text: luc(x.cuoi) })),
-            h('div', { class: 'dong-2' }, h('p', { text: `${ai}${trichTin(x.trich)}` }), x.chua_xem ? h('b', { class: 'dem-zalo', text: x.chua_xem > 99 ? '99+' : String(x.chua_xem), 'aria-label': `${x.chua_xem} tin chưa xem` }) : null),
+            h('div', { class: 'dong-2' }, h('p', { text: `${ai}${trichTin(x.trich)}` }), x.chua_xem ? h('b', { class: 'dem-zalo', role: 'img', text: x.chua_xem > 99 ? '99+' : String(x.chua_xem), 'aria-label': `${x.chua_xem} tin chưa xem` }) : null),
           ),
         ));
       li._td = () => ({ nhan: `Thao tác với ${x.ten}`, muc: [
@@ -204,7 +204,7 @@ export async function veZalo(goc, thamSo) {
     const nhoAnh = (kq) => { if (kq.anh_hoi_thoai) anhHoiThoai = kq.anh_hoi_thoai; Object.assign(anhNguoi, kq.anh_nguoi); };
     let tep = [];
     let conNua = false;
-    const luong = h('div', { class: 'luong-zalo', tabindex: '0', 'aria-label': `Tin trong ${ten}` });
+    const luong = h('div', { class: 'luong-zalo', role: 'group', tabindex: '0', 'aria-label': `Tin trong ${ten}` });
     const veLuong = () => {
       const theoTin = new Map();
       for (const f of tep) (theoTin.get(f.tin_nhan_id) || theoTin.set(f.tin_nhan_id, []).get(f.tin_nhan_id)).push(f);

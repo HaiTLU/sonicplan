@@ -58,7 +58,7 @@ export async function veViec(goc) {
 
   const tab = (ma, nhan) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(v.tab === ma), onclick: () => { v.tab = ma; veViec(goc); } }, nhan);
   const vung = h('div', { class: 'cot-viec-wrap' }, ...[1, 2, 3].map(() => h('div', { class: 'cot-viec', style: 'padding:16px' }, xuong(16, '40%'), h('div', { style: 'height:14px' }), xuong(70), h('div', { style: 'height:8px' }), xuong(70))));
-  const locDuAn = h('div', { class: 'thanh-loc loc-du-an', 'aria-label': 'Lọc theo dự án' });
+  const locDuAn = h('div', { class: 'thanh-loc loc-du-an', role: 'group', 'aria-label': 'Lọc theo dự án' });
   const chon = (khoa, nhan, ds) => h('label', { class: 'chon-loc' }, h('span', { text: nhan }), h('select', { 'aria-label': nhan, onchange: (e) => { v[khoa] = e.target.value; luuTuyChonViec(v); napViec(); } }, ...ds.map(([ma, ten]) => h('option', { value: ma, selected: v[khoa] === ma, text: ten }))));
   // Bộ lọc phụ gom vào nút "Lọc" kèm số bộ lọc đang bật; máy tính mở sẵn, điện thoại gập sẵn trừ khi đang lọc.
   const soLoc = ['nguon', 'han', 'gio', 'nang', 'claude'].filter((k) => v[k] && v[k] !== 'tat-ca').length + (v.chiSao ? 1 : 0);
@@ -69,7 +69,7 @@ export async function veViec(goc) {
     d.addEventListener('toggle', () => { v.moLoc = d.open; });
     return d;
   };
-  const locKhac = v.tab === 'mo' ? boLoc(h('div', { class: 'thanh-loc loc-khac', 'aria-label': 'Bộ lọc việc' },
+  const locKhac = v.tab === 'mo' ? boLoc(h('div', { class: 'thanh-loc loc-khac', role: 'group', 'aria-label': 'Bộ lọc việc' },
     chon('nguon', 'Nguồn', [['tat-ca', 'Tất cả'], ['zalo', 'Zalo'], ['gmail', 'Gmail'], ['hop', 'Cuộc họp'], ['tay', 'Tự thêm']]),
     chon('han', 'Hạn', [['tat-ca', 'Tất cả'], ['qua-han', 'Quá hạn'], ['hom-nay', 'Hôm nay'], ['tuan', 'Tuần này'], ['khong', 'Chưa có hạn']]),
     chon('gio', 'Giờ', [['tat-ca', 'Tất cả'], ['co-gio', 'Có giờ hẹn'], ['chua-gio', 'Chưa có giờ']]),
