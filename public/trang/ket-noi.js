@@ -239,17 +239,19 @@ export async function veKetNoi(goc, { moi = false } = {}) {
 
   // Zalo
   const oLenhZalo = h('div');
+  const zaloIm = !!(kn.zalo.khoa && kn.zalo.lan_cuoi) && Date.now() - Date.parse(kn.zalo.lan_cuoi.lan_cuoi) > 6 * 3600000;
   const theZalo = h('section', { class: 'bang the-kn' },
-    dau('zalo', 'Zalo trên máy Mac', 'Tin và tệp Zalo cá nhân tự về hộp tin.',
-      !kn.zalo.khoa ? 'xam' : !kn.zalo.lan_cuoi ? 'vang' : Date.now() - Date.parse(kn.zalo.lan_cuoi.lan_cuoi) > 6 * 3600000 ? 'do' : 'xanh',
-      !kn.zalo.khoa ? 'Chưa nối' : !kn.zalo.lan_cuoi ? 'Chờ máy Mac' : `Tín hiệu ${luc(kn.zalo.lan_cuoi.lan_cuoi)}`),
+    dau('zalo', 'Zalo cá nhân', 'Tin và tệp Zalo tự về hộp tin, qua chương trình đọc Zalo chạy trên máy chủ hoặc máy Mac.',
+      !kn.zalo.khoa ? 'xam' : !kn.zalo.lan_cuoi ? 'vang' : zaloIm ? 'do' : 'xanh',
+      !kn.zalo.khoa ? 'Chưa nối' : !kn.zalo.lan_cuoi ? 'Chờ tín hiệu' : `${zaloIm ? 'Mất từ' : 'Tín hiệu'} ${luc(kn.zalo.lan_cuoi.lan_cuoi)}`),
+    zaloIm ? h('p', { class: 'canh-bao-nho', text: 'Trước khi tạo lệnh mới, kiểm máy chạy chương trình đọc Zalo: chương trình có đang chạy không, có mã QR chờ quét không. Lệnh mới không thay được việc quét lại mã QR.' }) : null,
     h('ol', { class: 'buoc' },
       h('li', {}, 'Bấm Tạo lệnh, rồi bấm nút chép.'),
-      h('li', {}, 'Trên máy Mac, mở ứng dụng Terminal, dán lệnh, nhấn Enter.'),
+      h('li', {}, 'Mở Terminal trên đúng máy đang chạy chương trình đọc Zalo (máy chủ hoặc máy Mac), dán lệnh, nhấn Enter.'),
     ),
     oLenhZalo,
     h('div', { class: 'hang-nut' }, h('button', { class: 'nut nut-chinh', type: 'button', onclick: async () => {
-      if (kn.zalo.khoa && !confirm('Tạo lệnh mới thì máy Mac đang nối sẽ ngừng gửi cho đến khi chạy lệnh mới. Tiếp tục?')) return;
+      if (kn.zalo.khoa && !confirm('Tạo lệnh mới thì máy đang nối sẽ ngừng gửi cho đến khi chạy lệnh mới. Tiếp tục?')) return;
       try {
         const kq = await api('/api/ket-noi/zalo', { method: 'POST' });
         thay(oLenhZalo, oChep(kq.lenh, { lo: true }), h('p', { class: 'canh-bao-nho', style: 'margin-top:10px', text: 'Lệnh này chỉ hiện một lần, đừng gửi cho người khác.' }));
