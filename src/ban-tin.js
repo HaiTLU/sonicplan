@@ -132,7 +132,7 @@ export async function baoCaoTuan(env, bayGio, { ep = false } = {}) {
     let tinHieu = 'chưa có dữ liệu';
     if (zalo?.lan_cuoi) {
       const gioIm = Math.floor((Date.parse(bayGio) - Date.parse(zalo.lan_cuoi)) / 3600000);
-      tinHieu = `${gioDayDuVN(zalo.lan_cuoi)}${gioIm >= 6 ? ` (đã ${gioIm} tiếng, kiểm tra máy Mac)` : ' (bình thường)'}`;
+      tinHieu = `${gioDayDuVN(zalo.lan_cuoi)}${gioIm >= 6 ? ` (đã ${gioIm} tiếng, kiểm tra dịch vụ zalo-listener trên VPS và mã QR)` : ' (bình thường)'}`;
     }
     const dong = [
       `Báo cáo tuần (${ngayNgan(congNgay(homNay, -7))} - ${ngayNgan(homNay)})`,
@@ -142,7 +142,7 @@ export async function baoCaoTuan(env, bayGio, { ep = false } = {}) {
       `- Còn mở: ${mo}, trong đó quá hạn: ${qua}`,
       `- Việc mới tách từ tin trong tuần: ${tuTin}`,
       '',
-      `Zalo: máy Mac gửi tín hiệu lần cuối ${tinHieu}`,
+      `Zalo: tín hiệu lần cuối ${tinHieu}`,
     ];
     if (loiGoiY.results.length) dong.push('', `Việc AI không soạn được gợi ý (${loiGoiY.results.length}): ${loiGoiY.results.map((v) => v.tieu_de).join('; ')}`);
     // Phân tích tuần do AI viết từ số liệu thật; lỗi thì báo cáo vẫn gửi phần số liệu.

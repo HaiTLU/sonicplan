@@ -1,0 +1,26 @@
+{
+  "id": "zalo-bo-chu-may-mac",
+  "muc_dich": "Bỏ chữ máy Mac ở phần Zalo, cảnh báo chỉ đúng dịch vụ zalo-listener trên VPS; không đổi luồng xử lý",
+  "duong_dan_duoc_sua": [
+    "src/*",
+    "public/*",
+    "test/*",
+    "may-chu/zalo-listener/*",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 5,
+    "phut": 30,
+    "loai": "nho"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-13T10:07:27"
+}

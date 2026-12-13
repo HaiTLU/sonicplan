@@ -160,7 +160,7 @@ export async function veZalo(goc, thamSo) {
   function veDs() {
     const loc = ds.filter((x) => z.loc === 'tat-ca' || x.loai === z.loc);
     if (!loc.length) {
-      thay(khungDs, h('div', { class: 'trong-trai' }, icon('zalo'), h('h3', { text: z.q ? 'Không tìm thấy' : 'Chưa có tin Zalo' }), h('p', { text: z.q ? 'Thử từ khóa khác.' : 'Nối máy Mac ở mục Kết nối, tin Zalo sẽ về đây.' }), z.q ? null : h('a', { class: 'nut nut-chinh', href: '#ket-noi', style: 'margin-top:14px' }, 'Mở Kết nối')));
+      thay(khungDs, h('div', { class: 'trong-trai' }, icon('zalo'), h('h3', { text: z.q ? 'Không tìm thấy' : 'Chưa có tin Zalo' }), h('p', { text: z.q ? 'Thử từ khóa khác.' : 'Nối Zalo ở mục Kết nối, tin Zalo sẽ về đây.' }), z.q ? null : h('a', { class: 'nut nut-chinh', href: '#ket-noi', style: 'margin-top:14px' }, 'Mở Kết nối')));
       return;
     }
     thay(khungDs, h('ul', {}, ...loc.map((x) => {
@@ -314,7 +314,7 @@ export async function veZalo(goc, thamSo) {
         if (dangODay) luong.scrollTop = luong.scrollHeight;
       } catch { /* lần sau thử lại */ }
     };
-    // Tin mình vừa gửi về từ Zalo sau tối đa khoảng 30 giây (máy Mac gom lô): hỏi vài lần liền cho nhanh.
+    // Tin mình vừa gửi về từ Zalo sau tối đa khoảng 30 giây (chương trình đọc Zalo gom lô): hỏi vài lần liền cho nhanh.
     const lamMoiSauGui = () => { for (const ms of [4000, 12000, 25000, 40000]) setTimeout(() => { if (luong.isConnected) kiemTinMoi(); }, ms); };
     try {
       const kq = await tai(null);

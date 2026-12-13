@@ -241,7 +241,7 @@ export async function veKetNoi(goc, { moi = false } = {}) {
   const oLenhZalo = h('div');
   const zaloIm = !!(kn.zalo.khoa && kn.zalo.lan_cuoi) && Date.now() - Date.parse(kn.zalo.lan_cuoi.lan_cuoi) > 6 * 3600000;
   const theZalo = h('section', { class: 'bang the-kn' },
-    dau('zalo', 'Zalo cá nhân', 'Tin và tệp Zalo tự về hộp tin, qua chương trình đọc Zalo chạy trên máy chủ hoặc máy Mac.',
+    dau('zalo', 'Zalo cá nhân', 'Tin và tệp Zalo tự về hộp tin, qua chương trình đọc Zalo.',
       !kn.zalo.khoa ? 'xam' : !kn.zalo.lan_cuoi ? 'vang' : zaloIm ? 'do' : 'xanh',
       !kn.zalo.khoa ? 'Chưa nối' : !kn.zalo.lan_cuoi ? 'Chờ tín hiệu' : `${zaloIm ? 'Mất từ' : 'Tín hiệu'} ${luc(kn.zalo.lan_cuoi.lan_cuoi)}`),
     zaloIm ? h('p', { class: 'canh-bao-nho', text: 'Trước khi tạo lệnh mới, kiểm máy chạy chương trình đọc Zalo: chương trình có đang chạy không, có mã QR chờ quét không. Lệnh mới không thay được việc quét lại mã QR.' }) : null,
