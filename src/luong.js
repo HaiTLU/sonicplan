@@ -12,6 +12,7 @@ export const NGUONG = {
   yen_tu: { mac_dinh: 22, min: 18, max: 23 },
   yen_den: { mac_dinh: 8, min: 5, max: 11 },
   gio_ban_tin: { mac_dinh: 8, min: 5, max: 11 },
+  cho_tra_loi_gio: { mac_dinh: 4, min: 1, max: 72 },
   gio_nhac_chieu: { mac_dinh: 17, min: 12, max: 21 },
 };
 

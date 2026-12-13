@@ -39,6 +39,7 @@ Cập nhật 13/12/2026, viết lại từ mã đang chạy. Thêm hay đổi t�
 | CN9 | Soạn prompt cho Claude, trang Claude qua trạm | Soạn prompt chỉ chạy khi bấm; chỉ chủ tổ chức cài được trạm | `test/soan-prompt.test.js`. Chỉ chủ cài trạm: chưa có, mã chặn ở `src/tram-claude.js` |
 | CN10 | MCP cho Claude đọc và sửa việc | Không có công cụ xóa hay gửi tin; mã sai thì bị từ chối | `test/mcp.test.js`. Không có công cụ xóa hay gửi: chưa có kiểm thử riêng |
 | CN11 | Tải và xóa dữ liệu của tổ chức | Bản tải không có khóa; xóa phải gõ lại tên và giữ bản sao 30 ngày | `test/du-lieu.test.js`, `test/xoa-to-chuc.test.js` |
+| CN12 | Báo ai đang chờ trả lời, kèm lịch hôm nay trong bản tin sáng | Đã trả lời thì không báo; bấm Bỏ qua thì chỉ báo lại khi người đó nhắn mới; không gửi gì cho người khác | `test/dang-cho.test.js` |
 
 ## Yêu cầu phi chức năng
 

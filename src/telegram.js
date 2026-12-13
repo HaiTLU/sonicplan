@@ -10,6 +10,7 @@ import { chonGhiNho, docHoSo, nguCanhNgay, nhayCam } from './ghi-nho.js';
 import { apDungTraLoi, boCauHoi, danhDauDaGui, docCauHoiMoi, dungTinHoi, nutHoi, phanTichNutHoi, timCauHoiTheoTin } from './hoi-y-kien.js';
 import { docCaiDat, ghiCaiDat, ghiTinHieu } from './hop-tin.js';
 import { giaiMaEnv, maHoa } from './ma-hoa.js';
+import { boQuaDangCho, phanTichNutCho } from './dang-cho.js';
 import { docTichHop } from './tich-hop.js';
 import { bam, congNgay, maNgauNhien, ngayVN, sangUTC } from './tien-ich.js';
 import { xuLyVanBanTrucTiep } from './viec.js';
@@ -250,11 +251,20 @@ async function nhanTinThuong(env, tc, van, tenNguoi, chat, tuyChon = {}) {
 async function luotBamNut(env, ctx, cb) {
   const chat = String(cb.message?.chat?.id || '');
   const nutH = phanTichNutHoi(cb.data);
+  const choId = phanTichNutCho(cb.data);
   const nut = nutH ? null : phanTichNut(cb.data);
   const toChuc = chat && (await env.CSDL.prepare(`SELECT to_chuc_id FROM cai_dat WHERE khoa = 'telegram_chat_id' AND gia_tri = ?1`).bind(chat).first());
   const bot = await layBot(env);
   const tra = (van) => ctx.waitUntil(goiTelegram(bot.token, 'answerCallbackQuery', { callback_query_id: cb.id, text: van }).catch(() => {}));
-  if (!(nut || nutH) || !toChuc) { tra('Nút này không còn dùng được.'); return new Response('ok'); }
+  if (!(nut || nutH || choId) || !toChuc) { tra('Nút này không còn dùng được.'); return new Response('ok'); }
+  if (choId) {
+    const ketQua = await boQuaDangCho(env, toChuc.to_chuc_id, choId);
+    tra(ketQua || 'Không tìm thấy mục này nữa.');
+    // Chỉ gỡ nút vừa bấm, các nút khác còn dùng được.
+    const con = (cb.message.reply_markup?.inline_keyboard || []).map((h) => h.filter((n) => n.callback_data !== cb.data)).filter((h) => h.length);
+    ctx.waitUntil(goiTelegram(bot.token, 'editMessageText', { chat_id: chat, message_id: cb.message.message_id, text: `${cb.message.text}${ketQua ? `\n${ketQua}` : ''}`, reply_markup: { inline_keyboard: con } }).catch(() => {}));
+    return new Response('ok');
+  }
   if (nutH) {
     let ketQua;
     if (nutH.chon === 'bo') { await boCauHoi(env, toChuc.to_chuc_id, [nutH.cau_hoi_id]); ketQua = { thongbao: 'Đã bỏ qua.' }; }

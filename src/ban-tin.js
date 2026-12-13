@@ -11,7 +11,9 @@ import { docTichHop } from './tich-hop.js';
 import { docHoSo, ghiNhoChoAi, nguCanhNgay } from './ghi-nho.js';
 import { docGoiYLoiDan } from './loi-dan-tuan.js';
 import { laViecRo } from './viec.js';
-import { baoToChuc } from './telegram.js';
+import { dsDangCho, tinDangCho } from './dang-cho.js';
+import { khoiLich, lichHomNay } from './lich-hom-nay.js';
+import { baoToChuc, baoToChucNut } from './telegram.js';
 import { congNgay, doGiong, gioVN, ngayVN } from './tien-ich.js';
 
 export async function cacToChuc(env) {
@@ -31,12 +33,15 @@ export function gioDayDuVN(iso) {
 
 // Dựng nội dung bản tin. 8h: quá hạn, hạn hôm nay, hạn trong 3 ngày tới. 17h: chỉ quá hạn và hạn hôm nay.
 // Không có khối nào thì trả chuỗi rỗng (không gửi).
-export function dungBanTin(viec, homNay, buoiSang, luuY = '') {
+// lich: sự kiện đọc thẳng từ Lịch Google (null nếu không đọc được). Việc lấy từ lịch đã có ở khối lịch thì không lặp ở khối hạn.
+export function dungBanTin(viec, homNay, buoiSang, luuY = '', lich = null) {
+  const tenLich = new Set((buoiSang && lich ? lich : []).map((d) => d.ten.toLowerCase()));
+  viec = viec.filter((v) => !(v.han_ngay === homNay && String(v.nguon || '').startsWith('lich') && tenLich.has(String(v.tieu_de).replace(/\s+/g, ' ').trim().toLowerCase())));
   const co = viec.filter((v) => v.han_ngay).sort((a, b) => a.han_ngay.localeCompare(b.han_ngay));
   const qua = co.filter((v) => v.han_ngay < homNay);
   const nay = co.filter((v) => v.han_ngay === homNay);
   const sap = co.filter((v) => v.han_ngay > homNay && v.han_ngay <= congNgay(homNay, 3));
-  const cacKhoi = [khoi('Quá hạn', qua), khoi('Hạn hôm nay', nay), buoiSang ? khoi('Đến hạn trong 3 ngày tới', sap) : ''].filter(Boolean);
+  const cacKhoi = [buoiSang ? khoiLich(lich) : '', khoi('Quá hạn', qua), khoi('Hạn hôm nay', nay), buoiSang ? khoi('Đến hạn trong 3 ngày tới', sap) : ''].filter(Boolean);
   if (!cacKhoi.length) return '';
   if (buoiSang && luuY) cacKhoi.push(`Lưu ý từ tin mới:\n${luuY}`);
   return `${buoiSang ? `Bản tin sáng ${ngayNgan(homNay)}` : 'Việc còn mở cuối ngày'}\n\n${cacKhoi.join('\n\n')}`;
@@ -62,7 +67,7 @@ export async function banTinNgay(env, bayGio, { ep = false } = {}) {
     if (!lg.bat['ban-tin'] || (!sang && gio !== lg.nguong.gio_nhac_chieu)) continue;
     coGio = true;
     const { results } = await env.CSDL.prepare(
-      `SELECT tieu_de, han_ngay, gio_hen FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND han_ngay IS NOT NULL`,
+      `SELECT tieu_de, han_ngay, gio_hen, nguon FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND han_ngay IS NOT NULL`,
     ).bind(tc.id).all();
     let luuY = '';
     if (sang) {
@@ -71,7 +76,8 @@ export async function banTinNgay(env, bayGio, { ep = false } = {}) {
         if (pt && Date.parse(bayGio) - Date.parse(pt.luc) < 24 * 3600000) luuY = pt.noi_dung;
       } catch { /* bỏ qua phân tích hỏng */ }
     }
-    let noiDung = dungBanTin(results, homNay, sang, luuY);
+    const lich = sang ? await lichHomNay(env, tc.id, homNay).catch((e) => { console.error('Lịch hôm nay lỗi', e); return null; }) : null;
+    let noiDung = dungBanTin(results, homNay, sang, luuY, lich);
     // Việc tự dời từ 3 lần: nhắc riêng buổi sáng để người dùng quyết giữ, đổi hạn hay bỏ.
     // Khối phụ lỗi (ví dụ cơ sở dữ liệu chưa có cột mới) thì bỏ khối đó, bản tin vẫn gửi.
     if (sang) {
@@ -100,7 +106,17 @@ export async function banTinNgay(env, bayGio, { ep = false } = {}) {
         console.error('Lập kế hoạch ngày lỗi', e);
       }
     }
-    if (noiDung && (await baoToChuc(env, tc.id, noiDung))) soBao++;
+    let daBao = Boolean(noiDung && (await baoToChuc(env, tc.id, noiDung)));
+    // Người đang chờ trả lời: tin riêng vì có nút. Lỗi thì bỏ, bản tin đã gửi rồi.
+    if (sang) {
+      try {
+        const tin = tinDangCho(await dsDangCho(env, tc.id, bayGio, lg.nguong.cho_tra_loi_gio, { ngoai: await docTichHop(env, tc.id, 'ai') }), bayGio);
+        if (tin && (await baoToChucNut(env, tc.id, tin.chu, tin.nut))) daBao = true;
+      } catch (e) {
+        console.error('Khối người đang chờ lỗi', e);
+      }
+    }
+    if (daBao) soBao++;
   }
   if (!coGio) return { bo_qua: true };
   return { so_muc: soBao, ghi_chu: soBao ? `Gửi bản tin cho ${soBao} tổ chức` : 'Không có việc nào cần nhắc' };
