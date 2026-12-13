@@ -341,22 +341,40 @@ export async function veKetNoi(goc, { moi = false } = {}) {
     oDiaChiAi.value = x.dia_chi || '';
     oMoHinh.value = x.mo_hinh || '';
   });
+  // Đã nối sẵn: chọn đúng hãng và điền mô hình, địa chỉ đang dùng để chỉ phải dán khóa mới.
+  if (th.ai) oLoaiAi.value = (HANG_AI.find((x) => (th.ai.loai === 'claude' ? x.loai === 'claude' : x.dia_chi && x.dia_chi === th.ai.dia_chi)) || HANG_AI.at(-1)).ma;
   oLoaiAi.dispatchEvent(new Event('change'));
+  if (th.ai) { oMoHinh.value = th.ai.mo_hinh || ''; oDiaChiAi.value = th.ai.dia_chi || ''; }
+  const loiLuuAi = h('p', { class: 'canh-bao-nho', role: 'alert', hidden: true });
   const aiNut = h('button', { class: 'nut nut-chinh', type: 'button', onclick: async (ev) => {
-    ev.target.disabled = true;
+    const nut = ev.currentTarget;
+    nut.disabled = true;
+    loiLuuAi.hidden = true;
     try {
       await api('/api/ket-noi/ai', { method: 'POST', body: JSON.stringify({ loai: hangDangChon().loai, khoa: oKhoaAi.value, mo_hinh: oMoHinh.value, dia_chi: oDiaChiAi.value, workspace_id: oWorkspace.value }) });
       bao('Đã nối dịch vụ AI. Từ lượt tách việc sau sẽ dùng dịch vụ này.');
       ve();
-    } catch (e) { bao(e.message, { loi: true }); ev.target.disabled = false; }
+    } catch (e) {
+      loiLuuAi.textContent = `Chưa lưu${th.ai ? ', khóa cũ vẫn giữ nguyên' : ''}. ${e.message}`;
+      loiLuuAi.hidden = false;
+      nut.disabled = false;
+    }
   } }, icon('ai'), 'Kiểm tra và lưu');
+  const nhapAi = h('div', { class: 'luoi-nhap', hidden: Boolean(th.ai), style: th.ai ? 'margin-top:12px' : null }, oLoaiAi, oKhoaAi, oMoHinh, oDiaChiAi, oWorkspace, loiLuuAi, aiNut);
+  const nutThayKhoa = h('button', { class: 'nut nut-chinh', type: 'button', 'aria-expanded': 'false', onclick: () => {
+    nhapAi.hidden = !nhapAi.hidden;
+    nutThayKhoa.setAttribute('aria-expanded', String(!nhapAi.hidden));
+    nutThayKhoa.textContent = nhapAi.hidden ? 'Thay khóa' : 'Thôi, giữ khóa cũ';
+    oKhoaAi.value = '';
+    loiLuuAi.hidden = true;
+    if (!nhapAi.hidden) oKhoaAi.focus();
+  } }, 'Thay khóa');
   const khoiAi = h('div', { class: 'khoi-api' },
     h('h3', { text: 'AI của bạn' }),
     h('p', { class: 'mo-ta', text: th.ai ? `Đang dùng ${tenHang(th.ai)}, mô hình ${th.ai.mo_hinh}. Gặp lỗi thì tự quay về AI có sẵn.` : 'Mặc định tách việc bằng AI có sẵn của hệ thống. Dán khóa API của bạn nếu muốn dùng mô hình mạnh hơn.' }),
     th.ai?.loi ? h('p', { class: 'canh-bao-nho', text: th.ai.loi.ghi_chu }) : null,
-    laChu ? (th.ai
-      ? h('div', { class: 'hang-nut' }, h('button', { class: 'nut nut-phu', type: 'button', onclick: async () => { await api('/api/ket-noi/ai', { method: 'DELETE' }); bao('Đã gỡ, quay về AI có sẵn.'); ve(); } }, 'Gỡ dịch vụ này'))
-      : h('div', { class: 'luoi-nhap' }, oLoaiAi, oKhoaAi, oMoHinh, oDiaChiAi, oWorkspace, aiNut)) : null,
+    laChu && th.ai ? h('div', { class: 'hang-nut' }, nutThayKhoa, h('button', { class: 'nut nut-phu', type: 'button', onclick: async () => { await api('/api/ket-noi/ai', { method: 'DELETE' }); bao('Đã gỡ, quay về AI có sẵn.'); ve(); } }, 'Gỡ dịch vụ này')) : null,
+    laChu ? nhapAi : null,
   );
 
   const oDiaChiNhan = h('input', { type: 'url', placeholder: 'https://… địa chỉ nhận việc mới', autocomplete: 'off', 'aria-label': 'Địa chỉ nhận việc mới' });

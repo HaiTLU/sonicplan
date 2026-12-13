@@ -16,6 +16,7 @@ Memory của PM chuyển từ ThangLong_KB sang kho second-brain (18/10/2026). C
 - Bảng ghép dự án với thư mục ThangLong_KB (`kb_thu_muc`) vẫn còn nhưng thợ không còn ghi kết quả vào KB.
 
 ### Thêm
+- Ô "AI của bạn" ở trang Kết nối (13/12/2026): nút "Thay khóa" mở ô dán mà không phải gỡ dịch vụ đang dùng. Khóa mới vẫn được gọi thử trước; thử hỏng thì giữ khóa cũ và hiện câu lỗi ngay trong thẻ.
 - Trang Kết nối không còn cuộn ngang trên điện thoại (13/12/2026): cột thẻ co theo màn hình; nút "Mở Sonicplan kho trên Drive" kèm email dài tự xuống dòng.
 - Trang Kết nối (13/12/2026): thẻ "Nối thẳng với Claude (MCP)" đứng riêng ở nhóm Claude, không còn nằm trong mục gập "API trong luồng việc"; luôn nhắc dán cả địa chỉ có `/nhan/mcp/<mã>`. Thẻ Zalo đổi tên thành "Zalo trên VPS". Không đổi cách xác thực, không migration. Địa chỉ dài tự xuống dòng, không làm trang cuộn ngang trên điện thoại.
 - Phần Zalo không còn ghi "máy Mac" (13/12/2026): cảnh báo Telegram, báo cáo tuần, lỗi gửi tin và trang Luồng chỉ đúng chỗ cần kiểm là dịch vụ `zalo-listener` trên VPS và mã QR. Không đổi luồng xử lý.
