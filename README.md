@@ -59,7 +59,9 @@ npm test                                         # mọi kiểm thử phải đ�
 npx wrangler deploy --dry-run --outdir .dung-thu # đóng gói được
 ```
 
-## Đưa lên Cloudflare (làm một lần, trong trang quản trị Cloudflare)
+## Đưa lên Cloudflare (cách cũ)
+
+Bản chính nay chạy trên VPS, xem `DEPLOY.md`. Phần dưới giữ lại để tra cứu cách chạy trên Workers.
 
 Cơ sở dữ liệu D1 `tro-ly-rieng` đã được tạo và dựng bảng ngày 11/10/2026 (tên đặt trước khi có tên công ty, giữ nguyên vì D1 không đổi tên được).
 

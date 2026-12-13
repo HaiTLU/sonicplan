@@ -3,6 +3,7 @@ node_modules/
 .dung-thu/
 .dev.vars
 du-lieu/
+.env
 may-chu/.env
 *.sql.bak
 du-lieu.sql

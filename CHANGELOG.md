@@ -16,6 +16,7 @@ Memory của PM chuyển từ ThangLong_KB sang kho second-brain (18/10/2026). C
 - Bảng ghép dự án với thư mục ThangLong_KB (`kb_thu_muc`) vẫn còn nhưng thợ không còn ghi kết quả vào KB.
 
 ### Thêm
+- Tài liệu dự án (13/12/2026): `spec.md`, `DEPLOY.md` (có cách quay lại bản cũ, đã diễn tập), `SECURITY.md`, `DECISIONS.md`, `docs/architecture.md`, bảng khai `sdlc-cham.json`. `.gitignore` chặn thêm `.env` ở thư mục gốc. Không đổi mã chạy.
 - Trợ năng (13/12/2026): bảy khung và nhãn ở trang Việc, Hộp tin, Zalo, Claude có thêm `role` để trình đọc màn hình đọc được nhãn; không đổi giao diện. Bước kiểm `tro-nang` chờ từng trang dựng xong mới kiểm, trang nào quá 20 giây chưa xong thì báo lỗi thay vì bỏ qua.
 - Ô "AI của bạn" ở trang Kết nối (13/12/2026): nút "Thay khóa" mở ô dán mà không phải gỡ dịch vụ đang dùng. Khóa mới vẫn được gọi thử trước; thử hỏng thì giữ khóa cũ và hiện câu lỗi ngay trong thẻ.
 - Trang Kết nối không còn cuộn ngang trên điện thoại (13/12/2026): cột thẻ co theo màn hình; nút "Mở Sonicplan kho trên Drive" kèm email dài tự xuống dòng.
