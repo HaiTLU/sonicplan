@@ -11,7 +11,7 @@ async function layLuong(env, tc) {
   const [lg, dem, ai, webhook] = await Promise.all([
     docLuong(env, tc),
     env.CSDL.batch([
-      env.CSDL.prepare(`SELECT COUNT(*) AS n FROM ghi_nho WHERE to_chuc_id = ?1`).bind(tc),
+      env.CSDL.prepare(`SELECT COUNT(*) AS n FROM ghi_nho WHERE to_chuc_id = ?1 AND thay_the_boi IS NULL`).bind(tc),
       env.CSDL.prepare(`SELECT COUNT(*) AS n FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo'`).bind(tc),
       env.CSDL.prepare(`SELECT COUNT(*) AS n FROM tin_nhan WHERE to_chuc_id = ?1 AND da_tach = 0`).bind(tc),
       env.CSDL.prepare(`SELECT COUNT(*) AS n FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND gio_hen IS NOT NULL AND han_ngay >= ?2`).bind(tc, ngayVN()),

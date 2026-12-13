@@ -2,6 +2,10 @@
 import { api, bao, capNhatDem, h, icon, khungLoi, thay, trang, xuong } from './chung.js';
 import { chepChu } from './viec.js';
 
+// Nhãn cho biết ai nói điều này. Chỉ chữ bạn tự gõ mới là "Lời bạn".
+export const nhanLoi = (g) => h('span', { class: `nhan-nho ${g.nhan === 'loi_pm' ? 'loi-ban' : 'ai-suy'}`, text: g.nhan === 'loi_pm' ? 'Lời bạn' : g.nguon === 'tay' ? 'Không chắc là lời bạn' : 'AI suy ra' });
+export const phuNho = (g) => [g.ly_do ? h('p', { class: 'noi-nho phu-nho' }, h('strong', { text: 'Vì sao: ' }), g.ly_do) : null, g.da_loai ? h('p', { class: 'noi-nho phu-nho' }, h('strong', { text: 'Đã loại: ' }), g.da_loai) : null];
+
 // =====================================================================
 // Ghi nhớ: điều hệ thống nhớ về người, dự án, quyết định; người dùng duyệt, sửa, ghim, xóa
 // =====================================================================
@@ -14,7 +18,7 @@ export async function veGhiNho(goc) {
   const chip = (ma, nhan) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(n.loai === ma), onclick: () => { n.loai = ma; veGhiNho(goc); } }, nhan);
   const ds = h('div', { class: 'ds-nho' }, ...[1, 2, 3].map(() => h('div', { class: 'bang the-nho' }, xuong(16, '40%'), xuong(14, '90%'))));
   const chonNguon = h('select', { 'aria-label': 'Lọc theo nguồn', onchange: (e) => { n.nguon = e.target.value; nap(); } },
-    ...[['tat-ca', 'Mọi nguồn'], ['ai', 'AI tự nhớ'], ['tay', 'Tôi viết hoặc sửa']].map(([ma, nhan]) => h('option', { value: ma, text: nhan, selected: n.nguon === ma })));
+    ...[['tat-ca', 'Mọi nguồn'], ['loi_pm', 'Lời tôi'], ['ai_suy_ra', 'AI suy ra']].map(([ma, nhan]) => h('option', { value: ma, text: nhan, selected: n.nguon === ma })));
   const chonTheo = h('select', { 'aria-label': 'Cách xếp', onchange: (e) => { n.theo = e.target.value; nap(); } },
     ...[['loai', 'Xếp theo loại'], ['ngay', 'Xếp theo ngày']].map(([ma, nhan]) => h('option', { value: ma, text: nhan, selected: n.theo === ma })));
   const nutGhim = h('button', { class: 'chip', type: 'button', 'aria-pressed': String(n.ghim), onclick: () => { n.ghim = !n.ghim; veGhiNho(goc); } }, 'Đã ghim');
@@ -25,12 +29,14 @@ export async function veGhiNho(goc) {
   const oLoai = h('select', { 'aria-label': 'Loại' }, ...Object.entries(LOAI_NHO).map(([ma, nhan]) => h('option', { value: ma, text: nhan })));
   const oTieu = h('input', { type: 'text', placeholder: 'Tiêu đề, ví dụ: Chị Lan', maxlength: '120', required: true, 'aria-label': 'Tiêu đề' });
   const oNoi = h('input', { type: 'text', placeholder: 'Điều cần nhớ, ví dụ: Trưởng phòng đào tạo', maxlength: '600', required: true, 'aria-label': 'Nội dung' });
-  const form = h('form', { class: 'them-nho' }, oLoai, oTieu, oNoi, h('button', { class: 'nut nut-chinh', type: 'submit' }, icon('cong'), 'Thêm'));
+  const oLyDo = h('input', { type: 'text', placeholder: 'Vì sao (không bắt buộc)', maxlength: '300', 'aria-label': 'Vì sao' });
+  const oLoaiBo = h('input', { type: 'text', placeholder: 'Phương án đã loại (không bắt buộc)', maxlength: '300', 'aria-label': 'Phương án đã loại' });
+  const form = h('form', { class: 'them-nho' }, oLoai, oTieu, oNoi, oLyDo, oLoaiBo, h('button', { class: 'nut nut-chinh', type: 'submit' }, icon('cong'), 'Thêm'));
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
-      await api('/api/ghi-nho', { method: 'POST', body: JSON.stringify({ loai: oLoai.value, tieu_de: oTieu.value, noi_dung: oNoi.value }) });
-      oTieu.value = ''; oNoi.value = '';
+      await api('/api/ghi-nho', { method: 'POST', body: JSON.stringify({ loai: oLoai.value, tieu_de: oTieu.value, noi_dung: oNoi.value, ly_do: oLyDo.value, da_loai: oLoaiBo.value }) });
+      oTieu.value = ''; oNoi.value = ''; oLyDo.value = ''; oLoaiBo.value = '';
       bao('Đã ghi nhớ.');
       nap();
     } catch (err) {
@@ -81,6 +87,23 @@ export async function veGhiNho(goc) {
     });
   }).catch(() => {});
   napGoiY();
+  // Mục có thể trùng: máy tìm mỗi đêm, bạn quyết từng cặp. Gộp chỉ ẩn mục kia, tách lại được.
+  const hopTrung = h('section', { class: 'bang goi-y-loi-dan muc-trung', hidden: true });
+  const napTrung = () => api('/api/ghi-nho-gop').then((r) => {
+    hopTrung.hidden = !r.cho.length && !r.da_gop.length;
+    const quyet = async (id, than, chu) => {
+      try { await api(`/api/ghi-nho-gop/${id}`, { method: 'POST', body: JSON.stringify(than) }); bao(chu); nap(); } catch (err) { bao(err.message, { loi: true }); }
+      napTrung();
+    };
+    const mot = (p, g) => h('div', { class: 'mot-trung' }, h('div', { class: 'dau-nho' }, nhanLoi(g)), h('strong', { text: g.tieu_de }), h('p', { class: 'noi-nho', text: g.noi_dung }),
+      h('button', { class: 'nut nut-chinh nut-nho', type: 'button', 'aria-label': `Giữ mục ${g.tieu_de}: ${g.noi_dung.slice(0, 60)}`, onclick: () => quyet(p.id, { giu: g.id }, 'Đã gộp. Mục kia được ẩn, không xóa.') }, 'Giữ mục này'));
+    thay(hopTrung,
+      r.cho.length ? h('h3', { text: `Có thể trùng nhau (${r.cho.length})` }) : null,
+      r.cho.length ? h('p', { class: 'mo-ta', text: 'Chọn mục muốn giữ, mục kia sẽ được ẩn và tách lại được. Chưa bấm thì cả hai vẫn còn nguyên.' }) : null,
+      ...r.cho.map((p) => h('div', { class: 'cap-trung' }, mot(p, p.a), mot(p, p.b), h('button', { class: 'nut nut-phu nut-nho', type: 'button', onclick: () => quyet(p.id, { khong_trung: true }, 'Đã ghi nhận hai mục khác nhau.') }, 'Không trùng'))),
+      r.da_gop.length ? h('details', { class: 'khoi-gap' }, h('summary', { text: `Đã gộp gần đây (${r.da_gop.length})` }), ...r.da_gop.map((x) => h('div', { class: 'hang-nut' }, h('span', { text: `"${x.an}" gộp vào "${x.giu}"` }), h('button', { class: 'nut nut-phu nut-nho', type: 'button', onclick: () => quyet(x.id, { tach: true }, 'Đã tách lại thành hai mục.') }, 'Tách lại')))) : null);
+  }).catch(() => {});
+  napTrung();
   const theHoSo = h('div', { class: 'noi-khoi ho-so' },
     h('p', { class: 'mo-ta', text: 'Vài dòng giúp AI hiểu bạn là ai và ai là ai trong công việc. AI đọc hồ sơ này mỗi lần tách việc, gợi ý, lập kế hoạch ngày và trả lời trên Telegram. Không ghi mật khẩu hay số thẻ.' }),
     oHoSo,
@@ -88,7 +111,7 @@ export async function veGhiNho(goc) {
   );
   const khoiGap = (tieuDe, ...con) => h('details', { class: 'bang khoi-gap' }, h('summary', { text: tieuDe }), ...con);
   const nutThem = h('button', { class: 'nut nut-phu', type: 'button', text: 'Xem thêm', hidden: true });
-  thay(goc, hopGoiY, h('p', { class: 'tom-tat-phu', style: 'margin-bottom:10px', text: 'Hệ thống tự nhớ người, dự án và quyết định từ tin đến, rồi dùng lại khi đọc tin sau. Mục AI mới thêm cần bạn duyệt: bấm dấu tích nếu đúng, sửa hoặc xóa nếu sai. Mục AI mới thấy một lần chưa được đưa vào lời nhắc cho tới khi lặp lại hoặc bạn duyệt.' }), dauMuc, ds, h('div', { class: 'hang-nut', style: 'justify-content:center;margin:12px 0' }, nutThem),
+  thay(goc, hopTrung, hopGoiY, h('p', { class: 'tom-tat-phu', style: 'margin-bottom:10px', text: 'Hệ thống tự nhớ người, dự án và quyết định từ tin đến, rồi dùng lại khi đọc tin sau. Mục AI mới thêm cần bạn duyệt: bấm dấu tích nếu đúng, sửa hoặc xóa nếu sai. Mục AI mới thấy một lần chưa được đưa vào lời nhắc cho tới khi lặp lại hoặc bạn duyệt.' }), dauMuc, ds, h('div', { class: 'hang-nut', style: 'justify-content:center;margin:12px 0' }, nutThem),
     khoiGap('Thêm một ghi nhớ', form), khoiGap('Hồ sơ của bạn', theHoSo), khoiGap('Học từ lựa chọn của bạn', hopHoc));
 
   async function hanhDong(id, thanDu, thongBao) {
@@ -103,10 +126,11 @@ export async function veGhiNho(goc) {
   const ngayNgan = (iso) => (iso ? new Date(iso).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
   // Xóa là xóa thật; hoàn tác tạo lại mục với cùng loại, tiêu đề, nội dung (lịch sử phiên bản không khôi phục).
   async function xoa(g) {
+    if (g.so_an && !confirm(`Xóa "${g.tieu_de}" thì xóa luôn ${g.so_an} mục đã gộp vào nó. Hoàn tác chỉ trả lại mục này. Muốn giữ các mục kia thì bấm Tách lại trước. Vẫn xóa?`)) return;
     try {
       await api(`/api/ghi-nho/${g.id}`, { method: 'DELETE' });
       bao(`Đã xóa "${g.tieu_de}".`, { hanhDong: { nhan: 'Hoàn tác', lam: async () => {
-        try { await api('/api/ghi-nho', { method: 'POST', body: JSON.stringify({ loai: g.loai, tieu_de: g.tieu_de, noi_dung: g.noi_dung }) }); nap(); } catch (err) { bao(err.message, { loi: true }); }
+        try { await api('/api/ghi-nho', { method: 'POST', body: JSON.stringify({ loai: g.loai, tieu_de: g.tieu_de, noi_dung: g.noi_dung, ly_do: g.ly_do, da_loai: g.da_loai, nhan: g.nhan }) }); nap(); } catch (err) { bao(err.message, { loi: true }); }
       } } });
       nap();
     } catch (err) {
@@ -116,10 +140,11 @@ export async function veGhiNho(goc) {
   function the(g) {
     const tren = h('div', { class: 'dau-nho' },
       h('span', { class: 'nhan-nho', text: LOAI_NHO[g.loai] }),
+      nhanLoi(g),
       g.nguon === 'ai' && !g.da_duyet ? h('span', { class: 'nhan-nho moi', text: 'Mới, chờ duyệt' }) : null,
       (g.do_tin_cay_so ?? 0.8) < 0.6 && !g.da_duyet && !g.ghim ? h('span', { class: 'nhan-nho thap', text: 'Chưa đủ tin, AI chưa dùng' }) : null,
     );
-    const noi = h('p', { class: 'noi-nho', text: g.noi_dung });
+    const noi = h('div', { class: 'noi-khoi-nho' }, h('p', { class: 'noi-nho', text: g.noi_dung }), ...phuNho(g));
     const tieu = h('h3', { text: g.tieu_de });
     const nut = (nhan, ten, lam, loiNut = false) => h('button', { class: `nut-icon${loiNut ? ' nguy' : ''}`, type: 'button', title: nhan, 'aria-label': nhan, onclick: lam }, icon(ten));
     const hang = h('div', { class: 'tac-nho' },
@@ -128,7 +153,7 @@ export async function veGhiNho(goc) {
       nut('Sửa', 'sua', () => sua()),
       nut('Xóa', 'xoa', () => xoa(g), true),
     );
-    const meta = h('p', { class: 'meta-nho', text: `${g.nguon === 'ai' ? 'AI tự nhớ' : 'Bạn viết hoặc sửa'} · cập nhật ${ngayNgan(g.cap_nhat_luc)}${g.so_lan_thay > 1 ? ` · gặp lại ${g.so_lan_thay} lần` : ''}` });
+    const meta = h('p', { class: 'meta-nho', text: `Cập nhật ${ngayNgan(g.cap_nhat_luc)}${g.so_lan_thay > 1 ? ` · gặp lại ${g.so_lan_thay} lần` : ''}` });
     const el = h('article', { class: `bang the-nho${g.ghim ? ' ghim' : ''}` }, h('div', { class: 'hang-nho' }, tren, hang), tieu, noi, meta);
     el._td = () => ({ nhan: `Thao tác với ghi nhớ ${g.tieu_de}`, muc: [
       g.nguon === 'ai' && !g.da_duyet ? { nhan: 'Đúng, giữ lại', lam: () => hanhDong(g.id, { da_duyet: true }) } : null,
@@ -142,9 +167,11 @@ export async function veGhiNho(goc) {
       const oT = h('input', { type: 'text', maxlength: '120', 'aria-label': 'Sửa tiêu đề', value: g.tieu_de });
       const o = h('textarea', { rows: '3', maxlength: '600', 'aria-label': 'Sửa nội dung' });
       o.value = g.noi_dung;
-      const luu = h('button', { class: 'nut nut-chinh nut-nho', type: 'button', text: 'Lưu', onclick: () => hanhDong(g.id, { tieu_de: oT.value, noi_dung: o.value }, 'Đã lưu.') });
+      const oL = h('input', { type: 'text', maxlength: '300', 'aria-label': 'Sửa lý do', placeholder: 'Vì sao', value: g.ly_do || '' });
+      const oB = h('input', { type: 'text', maxlength: '300', 'aria-label': 'Sửa phương án đã loại', placeholder: 'Phương án đã loại', value: g.da_loai || '' });
+      const luu = h('button', { class: 'nut nut-chinh nut-nho', type: 'button', text: 'Lưu', onclick: () => hanhDong(g.id, { tieu_de: oT.value, noi_dung: o.value, ly_do: oL.value, da_loai: oB.value }, 'Đã lưu.') });
       const huy = h('button', { class: 'nut nut-phu nut-nho', type: 'button', text: 'Hủy', onclick: () => { khung.replaceWith(noi); tieu.hidden = false; } });
-      const khung = h('div', { class: 'sua-nho' }, oT, o, h('div', { class: 'tac-nho' }, luu, huy));
+      const khung = h('div', { class: 'sua-nho' }, oT, o, oL, oB, h('div', { class: 'tac-nho' }, luu, huy));
       tieu.hidden = true;
       noi.replaceWith(khung);
       o.focus();
@@ -178,7 +205,7 @@ export async function veGhiNho(goc) {
       if (n.loai === 'moi') tham.set('moi', '1');
       else if (n.loai !== 'tat-ca') tham.set('loai', n.loai);
       if (n.q) tham.set('q', n.q);
-      if (n.nguon !== 'tat-ca') tham.set('nguon', n.nguon);
+      if (n.nguon !== 'tat-ca') tham.set('nhan', n.nguon);
       if (n.ghim) tham.set('ghim', '1');
       if (n.lech) tham.set('lech', String(n.lech));
       const kq = await api(`/api/ghi-nho${tham.size ? `?${tham}` : ''}`);

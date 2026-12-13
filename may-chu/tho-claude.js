@@ -131,7 +131,7 @@ export function moThoClaude(env, cfg = {}) {
     const nhan = { nhap: 0 };
     let daDungTep = false;
     for (const { id: tc } of dsTc) {
-      const doc = async () => (await env.CSDL.prepare('SELECT loai, tieu_de, noi_dung, ghim, nguon FROM ghi_nho WHERE to_chuc_id = ?1 ORDER BY loai, ghim DESC, tieu_de').bind(tc).all()).results;
+      const doc = async () => (await env.CSDL.prepare('SELECT loai, tieu_de, noi_dung, ghim, nguon FROM ghi_nho WHERE to_chuc_id = ?1 AND thay_the_boi IS NULL ORDER BY loai, ghim DESC, tieu_de').bind(tc).all()).results;
       let results = await doc();
       // second-brain là kho của một tổ chức và chỉ có một tệp Sonicplan_GhiNho.md: tổ chức đầu tiên có ghi nhớ giữ tệp, tổ chức khác (và tổ chức chưa có ghi nhớ nào, chưa đồng bộ lần nào) bỏ qua để khỏi nhập nhầm.
       const coGoc = Boolean((await env.CSDL.prepare(`SELECT 1 AS x FROM cai_dat WHERE to_chuc_id = ?1 AND khoa = 'ghi_nho_kb_goc'`).bind(tc).first()));
@@ -159,7 +159,8 @@ export function moThoClaude(env, cfg = {}) {
           }
           for (const g of hn.sua) {
             if (nhayCam(`${g.tieu_de} ${g.noi_dung}`)) continue;
-            await env.CSDL.prepare(`UPDATE ghi_nho SET noi_dung = ?1, ghim = ?2, nguon = 'tay', cap_nhat_luc = ?3 WHERE to_chuc_id = ?4 AND loai = ?5 AND lower(tieu_de) = lower(?6)`)
+            // Tệp bộ não có thể do Claude sửa, không biết chắc ai viết: không giữ nhãn lời PM.
+            await env.CSDL.prepare(`UPDATE ghi_nho SET noi_dung = ?1, ghim = ?2, nguon = 'tay', nhan = 'ai_suy_ra', cap_nhat_luc = ?3 WHERE to_chuc_id = ?4 AND loai = ?5 AND lower(tieu_de) = lower(?6)`)
               .bind(g.noi_dung.slice(0, 600), g.ghim, bayGioIso, tc, g.loai, g.tieu_de).run();
           }
           if (hn.them.length || hn.sua.length) { results = await doc(); console.log(`Ghi nhớ từ KB: thêm ${hn.them.length}, sửa ${hn.sua.length}, xung đột ${hn.xung_dot.length} (Sonicplan thắng)`); }

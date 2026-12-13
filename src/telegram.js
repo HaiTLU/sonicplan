@@ -6,7 +6,8 @@ import { ghiHanhDong } from './nhat-ky-hanh-dong.js';
 import { chatTuDo, traLoiTuBoNho } from './ai.js';
 import { goiNgoai } from './goi-ngoai.js';
 import { tongHopChoToChuc } from './tong-hop.js';
-import { chonGhiNho, docHoSo, nguCanhNgay, nhayCam } from './ghi-nho.js';
+import { luuChatTelegram } from './tim-chung.js';
+import { COT_NHO, CON_DUNG, luuLoiPm, chonGhiNho, docHoSo, nguCanhNgay, nhayCam } from './ghi-nho.js';
 import { apDungTraLoi, boCauHoi, danhDauDaGui, docCauHoiMoi, dungTinHoi, nutHoi, phanTichNutHoi, timCauHoiTheoTin } from './hoi-y-kien.js';
 import { docCaiDat, ghiCaiDat, ghiTinHieu } from './hop-tin.js';
 import { giaiMaEnv, maHoa } from './ma-hoa.js';
@@ -203,15 +204,18 @@ export function ghiNhoTuLenh(doiSo) {
   return { tieu_de: nd.split(/\s+/).slice(0, 8).join(' ').slice(0, 80), noi_dung: nd };
 }
 
+// Hỏi đáp trên Telegram được lưu để tìm lại ở ô tìm chung; câu không trả lời được thì không lưu.
 async function lenhChat(env, tc, cauHoi, tuyChon = {}) {
   if (!cauHoi) return 'Gõ kèm câu hỏi hoặc yêu cầu, ví dụ: /chat giải thích từ ROI là gì?';
   const [gn, viec] = await env.CSDL.batch([
-    env.CSDL.prepare('SELECT loai, tieu_de, noi_dung, ghim FROM ghi_nho WHERE to_chuc_id = ?1 ORDER BY ghim DESC, cap_nhat_luc DESC LIMIT 200').bind(tc),
+    env.CSDL.prepare(`SELECT ${COT_NHO} FROM ghi_nho WHERE to_chuc_id = ?1 AND ${CON_DUNG} ORDER BY ghim DESC, cap_nhat_luc DESC LIMIT 200`).bind(tc),
     env.CSDL.prepare(`SELECT tieu_de, han_ngay FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' ORDER BY id DESC LIMIT 30`).bind(tc),
   ]);
   const ghiNho = chonGhiNho(gn.results, cauHoi);
   const viecDs = viec.results.map((v) => `- ${v.tieu_de}${v.han_ngay ? ` (hạn ${v.han_ngay})` : ''}`);
-  return (await chatTuDo(env, cauHoi, ghiNho, viecDs, [], { ...tuyChon, nhatKy: await nguCanhNgay(env, tc, ngayVN(), 700) })) || 'Em chưa trả lời được câu này.';
+  const tra = (await chatTuDo(env, cauHoi, ghiNho, viecDs, [], { ...tuyChon, nhatKy: await nguCanhNgay(env, tc, ngayVN(), 700) }));
+  await luuChatTelegram(env, tc, cauHoi, tra);
+  return tra || 'Em chưa trả lời được câu này.';
 }
 
 async function lenhViec(env, tc) {
@@ -225,11 +229,13 @@ async function lenhViec(env, tc) {
 async function lenhHoi(env, tc, cauHoi) {
   if (!cauHoi) return 'Gõ kèm câu hỏi, ví dụ: /hoi chị Lan phụ trách gì?';
   const [gn, viec] = await env.CSDL.batch([
-    env.CSDL.prepare('SELECT loai, tieu_de, noi_dung, ghim FROM ghi_nho WHERE to_chuc_id = ?1 ORDER BY ghim DESC, cap_nhat_luc DESC LIMIT 300').bind(tc),
+    env.CSDL.prepare(`SELECT ${COT_NHO} FROM ghi_nho WHERE to_chuc_id = ?1 AND ${CON_DUNG} ORDER BY ghim DESC, cap_nhat_luc DESC LIMIT 300`).bind(tc),
     env.CSDL.prepare(`SELECT tieu_de, han_ngay FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' ORDER BY id DESC LIMIT 40`).bind(tc),
   ]);
   const ghiNho = chonGhiNho(gn.results, cauHoi);
-  return (await traLoiTuBoNho(env, cauHoi, ghiNho, viec.results.map((v) => `${v.tieu_de}${v.han_ngay ? ` (hạn ${v.han_ngay})` : ''}`), { ngoai: await docTichHop(env, tc, 'ai'), hoSo: await docHoSo(env, tc), nhatKy: await nguCanhNgay(env, tc, ngayVN(), 700) })) || 'Em chưa nhớ điều này.';
+  const tra = (await traLoiTuBoNho(env, cauHoi, ghiNho, viec.results.map((v) => `${v.tieu_de}${v.han_ngay ? ` (hạn ${v.han_ngay})` : ''}`), { ngoai: await docTichHop(env, tc, 'ai'), hoSo: await docHoSo(env, tc), nhatKy: await nguCanhNgay(env, tc, ngayVN(), 700) }));
+  await luuChatTelegram(env, tc, cauHoi, tra);
+  return tra || 'Em chưa nhớ điều này.';
 }
 
 // Nhắn thường: AI đọc như một tin, thấy việc thì tạo việc; không thấy việc thì chat tự do.
@@ -356,11 +362,7 @@ export async function nhanWebhook(yeuCau, env, ctx) {
   if (lenh === 'nho') {
     const g = ghiNhoTuLenh(doiSo);
     if (g.loi) { tra(g.loi); return new Response('ok'); }
-    const bayGio = new Date().toISOString();
-    await env.CSDL.prepare(
-      `INSERT INTO ghi_nho (to_chuc_id, loai, tieu_de, noi_dung, nguon, da_duyet, tao_luc, cap_nhat_luc) VALUES (?1, 'su_that', ?2, ?3, 'tay', 1, ?4, ?4)
-       ON CONFLICT (to_chuc_id, loai, tieu_de) DO UPDATE SET noi_dung = excluded.noi_dung, nguon = 'tay', da_duyet = 1, cap_nhat_luc = excluded.cap_nhat_luc`,
-    ).bind(toChuc.to_chuc_id, g.tieu_de, g.noi_dung, bayGio).run();
+    await luuLoiPm(env, toChuc.to_chuc_id, { loai: 'su_that', ...g });
     tra('Đã nhớ. Xem hoặc sửa ở trang Ghi nhớ.');
     return new Response('ok');
   }

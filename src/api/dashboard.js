@@ -116,7 +116,7 @@ export async function xuLyDashboard(req, env, phien, url) {
     return json(await history(env,tc,f,days));
   }
   if(p==='/api/dashboard/memory' && m==='GET') {
-    const ghi_nho=await all(env,'SELECT id,loai,tieu_de,noi_dung,nguon,da_duyet,cap_nhat_luc FROM ghi_nho WHERE to_chuc_id=? ORDER BY cap_nhat_luc DESC LIMIT 100',[tc]);
+    const ghi_nho=await all(env,'SELECT id,loai,tieu_de,noi_dung,nguon,da_duyet,cap_nhat_luc FROM ghi_nho WHERE to_chuc_id=? AND thay_the_boi IS NULL ORDER BY cap_nhat_luc DESC LIMIT 100',[tc]);
     let second_brain={trang_thai:laChu(phien)?'unconfigured':'forbidden',doc_luc:null,ds:[]};
     if(laChu(phien) && env.SECOND_BRAIN?.doc) {
       try { second_brain=await env.SECOND_BRAIN.doc(tc); }

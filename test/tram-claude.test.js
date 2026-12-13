@@ -253,3 +253,13 @@ test('Trạm: câu trả lời gửi Claude Code đúng dạng cho câu hỏi v�
   assert.equal(chiTietXin('ExitPlanMode', { plan: '# Kế hoạch' }), '# Kế hoạch');
   assert.match(chiTietXin('mcp__x', { a: 1 }), /"a": 1/);
 });
+
+test('tìm chữ trong các phiên chat, không phân biệt dấu', async () => {
+  const { phong } = dungPhong();
+  const p = { id: 'p1', tieu_de: 'Soạn thư', seq: 0 };
+  await phong.ghiSuKien(p, { loai: 'nguoi', noi_dung: 'Soạn thư về học phí' });
+  await phong.ghiSuKien(p, { loai: 'cong_cu', noi_dung: 'bí mật trong lệnh' });
+  await phong.luuPhien(p);
+  assert.deepEqual((await phong.xuLy('tim', { q: 'hoc phi' })).ds.map((x) => [x.phien, x.vai]), [['p1', 'ban']]);
+  assert.equal((await phong.xuLy('tim', { q: 'bí mật' })).ds.length, 0);
+});

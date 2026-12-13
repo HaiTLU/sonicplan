@@ -6,6 +6,7 @@ import { TEN_MUC, TEN_TAB, api, bao, fmt, h, icon, khungLoi, kichThuoc, luc, meo
 import { veGhiNho } from './ghi-nho.js';
 import { veDaChan, veHopTin } from './hop-tin.js';
 import { veKetNoi } from './ket-noi.js';
+import { veNguoi, veTim } from './nguoi.js';
 import { chayNgay, veNhatKy } from './nhat-ky.js';
 import { veTep } from './tep.js';
 import { veDashboard } from './dashboard.js';
@@ -33,6 +34,7 @@ function veDuLieu(goc) {
       h('ul', {},
         h('li', { text: 'Tin Zalo và thư bạn cho phép chuyển về, tệp đính kèm của các tin đó.' }),
         h('li', { text: 'Việc, dự án, ghi nhớ, hồ sơ bạn tự nhập hoặc AI tách ra từ tin.' }),
+        h('li', { text: 'Câu bạn hỏi AI trên Telegram và câu trả lời, để tìm lại. Xóa từng đoạn ở trang Tìm mọi nơi. Đoạn có mật khẩu hay số giấy tờ thì không lưu.' }),
         h('li', { text: 'Kết quả các lần giao việc cho Claude Code.' }),
         h('li', { text: 'Khóa kết nối (Google, GitHub, AI, Telegram) được mã hóa trước khi lưu, không ai đọc lại được từ giao diện.' }),
       )),
@@ -115,7 +117,7 @@ function veNutXoa() {
   );
 }
 
-const VE = { 'tong-quan': (goc) => new URLSearchParams(location.search).get('tongquan') === 'cu' ? veTongQuan(goc) : veDashboard(goc), 'hop-tin': veHopTin, zalo: veZalo, viec: veViec, 'hieu-suat': (goc) => veHieuSuat(goc, { h, icon, api, bao, thay, khungLoi, xuong }), 'du-an': veDuAnTrang, claude: (goc, thamSo) => veTram(goc, { h, icon, api, bao, thay, meo, oChep, kichThuoc, luc, laChu: trang.toi?.to_chuc?.vai_tro === 'chu' }, thamSo), 'ghi-nho': veGhiNho, tep: veTep, luong: veLuongTrang, 'ket-noi': veKetNoi, 'nhat-ky': veNhatKy, 'du-lieu': veDuLieu, 'da-chan': veDaChan };
+const VE = { 'tong-quan': (goc) => new URLSearchParams(location.search).get('tongquan') === 'cu' ? veTongQuan(goc) : veDashboard(goc), 'hop-tin': veHopTin, zalo: veZalo, viec: veViec, 'hieu-suat': (goc) => veHieuSuat(goc, { h, icon, api, bao, thay, khungLoi, xuong }), 'du-an': veDuAnTrang, claude: (goc, thamSo) => veTram(goc, { h, icon, api, bao, thay, meo, oChep, kichThuoc, luc, laChu: trang.toi?.to_chuc?.vai_tro === 'chu' }, thamSo), 'ghi-nho': veGhiNho, nguoi: veNguoi, tim: veTim, tep: veTep, luong: veLuongTrang, 'ket-noi': veKetNoi, 'nhat-ky': veNhatKy, 'du-lieu': veDuLieu, 'da-chan': veDaChan };
 let mucTruoc = null;
 
 // Mở một chỗ trong trang theo đường dẫn của thông báo. "#viec/<mã>" thì sang trang Việc và mở luôn ngăn việc đó.
