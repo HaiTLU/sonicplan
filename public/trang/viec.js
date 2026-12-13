@@ -6,6 +6,7 @@ import { hexMau, mauViec, oChonMau } from '../mau.js';
 import { dongTrinhDon, moTrinhDon } from '../trinh-don.js';
 import { NHOM, S, api, bao, capNhatDem, congNgay, h, homNay, icon, khungLoi, luc, meo, ngayHienThi, thay, trang, xuong } from './chung.js';
 import { luuTuyChonViec } from './tuy-chon-viec.js';
+import { ganOChonDuAn } from './du-an-viec.js';
 import { ganOGiao, nhanGiao } from './viec-giao.js';
 import { moBangLenh } from './bang-lenh.js';
 import { moMuc } from './dieu-huong.js';
@@ -508,6 +509,7 @@ ngan.prepend(tayKeo);
 let viecDangSua = null;
 let mauDangChon = null;
 let layGiao = () => ({});
+let layDuAn = () => ({});
 
 // Gợi ý cách làm theo yêu cầu: một lần bấm là một lần gọi AI; chỉ hiển thị, không ghi vào việc.
 function veKhoiGoiY(khung, v) {
@@ -541,12 +543,11 @@ export function moNganViec(v, macDinh = {}) {
   // Lý do sửa chỉ hỏi với việc do AI tạo, không bắt buộc.
   formViec.elements.ly_do.value = '';
   document.getElementById('truong-ly-do').hidden = !(v && v.nguon && v.nguon !== 'tay');
-  const chon = formViec.elements.du_an_id;
-  thay(chon, h('option', { value: '', text: 'Chưa xếp dự án' }), ...S.duAnDs.map((d) => h('option', { value: String(d.id), text: d.ten })));
-  chon.value = du.du_an_id ? String(du.du_an_id) : '';
+  layDuAn = ganOChonDuAn(formViec.elements.du_an_id, {
+    goc: du.du_an_id, laSua: !!v, ds: S.duAnDs, h, thay, tai: () => api('/api/du-an').then((r) => (S.duAnDs = r.du_an)),
+  });
   mauDangChon = du.mau || null;
   thay(document.getElementById('mau-viec-hang'), oChonMau(h, mauDangChon, (m) => { mauDangChon = m; }, { coKhong: true, nhan: 'Màu riêng của việc' }));
-  if (!S.duAnDs.length) api('/api/du-an').then((r) => { S.duAnDs = r.du_an; thay(chon, h('option', { value: '', text: 'Chưa xếp dự án' }), ...S.duAnDs.map((d) => h('option', { value: String(d.id), text: d.ten }))); chon.value = du.du_an_id ? String(du.du_an_id) : ''; }).catch(() => {});
   veKhoiGoiY(document.getElementById('khoi-goi-y'), v && v.trang_thai === 'mo' ? v : null);
   veKhoiClaude(document.getElementById('khoi-claude'), v, { h, api, bao, luc, icon });
   ngan.showModal();
@@ -562,9 +563,8 @@ formViec.addEventListener('submit', async (e) => {
   e.preventDefault();
   const loiEl = formViec.querySelector('.loi-form');
   const du = Object.fromEntries(['tieu_de', 'han_ngay', 'gio_hen', 'buoi', 'ghi_chu'].map((k) => [k, formViec.elements[k].value.trim() || null]));
-  du.du_an_id = formViec.elements.du_an_id.value ? Number(formViec.elements.du_an_id.value) : null;
   du.mau = mauDangChon;
-  Object.assign(du, layGiao());
+  Object.assign(du, layGiao(), layDuAn());
   const lyDoSua = formViec.elements.ly_do.value.trim();
   if (viecDangSua && lyDoSua) du.ly_do = lyDoSua;
   if (!du.tieu_de) {

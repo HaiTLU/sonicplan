@@ -1,0 +1,26 @@
+{
+  "id": "luu-viec-khong-mat-du-an",
+  "muc_dich": "Ngăn sửa việc không gửi du_an_id khi danh sách dự án chưa tải xong, tải lỗi hoặc người dùng không đổi; mở việc khác giữa chừng không dính dự án việc trước; trang Tổng quan cũ nhận đủ buổi, dự án, màu",
+  "duong_dan_duoc_sua": [
+    "src/api/tong-quan.js",
+    "public/trang/viec.js",
+    "public/trang/du-an-viec.js",
+    "test/*",
+    "CHANGELOG.md",
+    "public/index.html"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 5,
+    "phut": 30,
+    "loai": "nho"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-13T16:41:54"
+}

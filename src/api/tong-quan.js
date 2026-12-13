@@ -66,7 +66,8 @@ async function tongQuan(env, tc, phien) {
     theoGio('nhat_ky_chay', 'bat_dau'),
     theoGio('nhat_ky_chay', 'bat_dau', "AND trang_thai = 'loi'"),
     env.CSDL.prepare(
-      `SELECT id, tieu_de, han_ngay, gio_hen, ghi_chu FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo'
+      // Trả trọn việc: bấm tên việc là mở ngăn sửa, ngăn này gửi lại mọi ô, thiếu cột nào thì lưu sẽ xóa trống cột đó.
+      `SELECT * FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo'
        ORDER BY han_ngay IS NULL, han_ngay, gio_hen IS NULL, gio_hen, id DESC LIMIT 8`,
     ).bind(tc),
     env.CSDL.prepare(
@@ -91,7 +92,7 @@ async function tongQuan(env, tc, phien) {
     env.CSDL.prepare('SELECT gia_tri FROM cai_dat WHERE to_chuc_id = ?1 AND khoa = ?2').bind(tc, `tq_bo_cuc:${phien?.nguoi_dung?.id || ''}`),
     // Đề xuất soạn prompt: việc AI xếp "Claude tự làm" được, chưa soạn prompt nào. Bạn bấm mới soạn.
     env.CSDL.prepare(
-      `SELECT v.id, v.tieu_de, v.han_ngay, v.gio_hen, v.ghi_chu, COUNT(*) OVER () AS tong FROM viec v
+      `SELECT v.*, COUNT(*) OVER () AS tong FROM viec v
        WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'mo' AND v.nhom = 'claude_tu_lam' AND v.github_issue IS NULL
          AND NOT EXISTS (SELECT 1 FROM prompt_claude l WHERE l.to_chuc_id = v.to_chuc_id AND (l.viec_id = v.id OR l.viec_ids LIKE '%,' || v.id || ',%'))
        ORDER BY v.han_ngay IS NULL, v.han_ngay, v.id DESC LIMIT 6`,
