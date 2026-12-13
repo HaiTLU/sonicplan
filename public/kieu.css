@@ -971,6 +971,12 @@ dialog::backdrop { background: rgba(6, 9, 15, .6); }
 .the-viec .chan span.telegram { color: var(--nhan); }
 .the-viec .chan .nhan-du-an { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; padding: 3px 7px; border-radius: 7px; background: var(--nhan-nhat, var(--mat-3)); color: var(--nhan); text-decoration: none; }
 .the-viec .chan .nhan-du-an svg { width: 12px; height: 12px; }
+.the-viec .chan .nhan-giao { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; font: inherit; font-size: 13px; font-weight: 600; padding: 3px 7px; border: 0; border-radius: 7px; background: var(--mat-2); color: var(--chu-2); text-align: left; cursor: pointer; }
+.the-viec .chan .nhan-giao svg { width: 12px; height: 12px; flex: none; }
+.the-viec .chan .nhan-giao.den-hen { color: var(--loi); background: var(--loi-nhat); }
+@media (max-width: 560px) { .hang-2.hang-giao { grid-template-columns: 1fr; } }
+.goi-y-giao { color: var(--phu); margin-top: -6px; }
+.truong input:disabled { opacity: .55; }
 .the-viec .chan .nhan-du-an:hover { text-decoration: underline; }
 .the-viec .chan .nhan-du-an.chua { background: none; color: var(--mo); font-weight: 500; border: 1px dashed var(--vach-2); }
 .loc-du-an { margin-top: -6px; }

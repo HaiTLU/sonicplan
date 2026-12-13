@@ -6,6 +6,7 @@ import { hexMau, mauViec, oChonMau } from '../mau.js';
 import { dongTrinhDon, moTrinhDon } from '../trinh-don.js';
 import { NHOM, S, api, bao, capNhatDem, congNgay, h, homNay, icon, khungLoi, luc, meo, ngayHienThi, thay, trang, xuong } from './chung.js';
 import { luuTuyChonViec } from './tuy-chon-viec.js';
+import { ganOGiao, nhanGiao } from './viec-giao.js';
 import { moBangLenh } from './bang-lenh.js';
 import { moMuc } from './dieu-huong.js';
 import { doiXong, huyViec, moTinhChinh, moTrinhDonViec, mucTrinhDonViec } from './tong-quan.js';
@@ -61,7 +62,7 @@ export async function veViec(goc) {
   const locDuAn = h('div', { class: 'thanh-loc loc-du-an', role: 'group', 'aria-label': 'Lọc theo dự án' });
   const chon = (khoa, nhan, ds) => h('label', { class: 'chon-loc' }, h('span', { text: nhan }), h('select', { 'aria-label': nhan, onchange: (e) => { v[khoa] = e.target.value; luuTuyChonViec(v); napViec(); } }, ...ds.map(([ma, ten]) => h('option', { value: ma, selected: v[khoa] === ma, text: ten }))));
   // Bộ lọc phụ gom vào nút "Lọc" kèm số bộ lọc đang bật; máy tính mở sẵn, điện thoại gập sẵn trừ khi đang lọc.
-  const soLoc = ['nguon', 'han', 'gio', 'nang', 'claude'].filter((k) => v[k] && v[k] !== 'tat-ca').length + (v.chiSao ? 1 : 0);
+  const soLoc = ['nguon', 'giao', 'han', 'gio', 'nang', 'claude'].filter((k) => v[k] && v[k] !== 'tat-ca').length + (v.chiSao ? 1 : 0);
   if (v.moLoc === undefined) v.moLoc = !window.matchMedia?.('(max-width: 860px)').matches;
   const boLoc = (noiDung) => {
     const d = h('details', { class: 'bo-loc-viec', ...(v.moLoc || soLoc ? { open: true } : {}) },
@@ -71,6 +72,7 @@ export async function veViec(goc) {
   };
   const locKhac = v.tab === 'mo' ? boLoc(h('div', { class: 'thanh-loc loc-khac', role: 'group', 'aria-label': 'Bộ lọc việc' },
     chon('nguon', 'Nguồn', [['tat-ca', 'Tất cả'], ['zalo', 'Zalo'], ['gmail', 'Gmail'], ['hop', 'Cuộc họp'], ['tay', 'Tự thêm']]),
+    chon('giao', 'Người làm', [['tat-ca', 'Tất cả'], ['da-giao', 'Đã giao'], ['tu-lam', 'Tự làm']]),
     chon('han', 'Hạn', [['tat-ca', 'Tất cả'], ['qua-han', 'Quá hạn'], ['hom-nay', 'Hôm nay'], ['tuan', 'Tuần này'], ['khong', 'Chưa có hạn']]),
     chon('gio', 'Giờ', [['tat-ca', 'Tất cả'], ['co-gio', 'Có giờ hẹn'], ['chua-gio', 'Chưa có giờ']]),
     chon('claude', 'Claude', [['tat-ca', 'Tất cả'], ['chua-giao', 'Chưa giao'], ['dang-chay', 'Đang chạy'], ['hoi', 'Hỏi lại'], ['xong', 'Đã xong']]),
@@ -125,7 +127,7 @@ export async function veViec(goc) {
       const hn2 = hn;
       const hanKhop = { 'qua-han': (x) => x.han_ngay && x.han_ngay < hn2, 'hom-nay': (x) => x.han_ngay === hn2, tuan: (x) => x.han_ngay && x.han_ngay >= hn2 && x.han_ngay <= congNgay(hn2, 7), khong: (x) => !x.han_ngay }[v.han];
       const viec = tatCa.filter((x) => (v.duAn === 'tat-ca' || (v.duAn === 'khong' ? !x.du_an_id : x.du_an_id === v.duAn))
-        && (v.tab !== 'mo' || ((v.nguon === 'tat-ca' || nhanNguon(x).ma === v.nguon) && (!hanKhop || hanKhop(x)) && (v.nang === 'tat-ca' || x.do_nang === v.nang) && (v.gio === 'tat-ca' || (v.gio === 'co-gio' ? x.gio_hen : !x.gio_hen)) && (v.claude === 'tat-ca' || trangThaiClaude(x) === v.claude) && (!v.chiSao || x.sao))));
+        && (v.tab !== 'mo' || ((v.nguon === 'tat-ca' || nhanNguon(x).ma === v.nguon) && (v.giao === 'tat-ca' || Boolean(x.giao_cho) === (v.giao === 'da-giao')) && (!hanKhop || hanKhop(x)) && (v.nang === 'tat-ca' || x.do_nang === v.nang) && (v.gio === 'tat-ca' || (v.gio === 'co-gio' ? x.gio_hen : !x.gio_hen)) && (v.claude === 'tat-ca' || trangThaiClaude(x) === v.claude) && (!v.chiSao || x.sao))));
       if (v.tab === 'mo') viec.sort(soSanhViec(v.sapXep));
       cacViec = new Map(tatCa.map((x) => [x.id, x]));
       homNayCuaViec = hn;
@@ -445,6 +447,7 @@ function theViec(v, hn) {
       dongNghiTrung(v),
       h('div', { class: 'chan' },
         chipHan(v, hn),
+        nhanGiao(v, hn),
         v.so_lan_doi ? h('span', { class: v.so_lan_doi >= 3 ? 'tre' : '', ...meo(`Việc tự dời sang ngày sau ${v.so_lan_doi} lần vì chưa xong cuối ngày. Hạn gốc ${v.han_goc ? ngayHienThi(v.han_goc) : 'không rõ'}. Dời đủ 3 lần mà vẫn chưa xong thì 23h tự đánh dấu xong. Sửa hạn để bỏ đếm.`) }, `Dời ${v.so_lan_doi} lần`) : null,
         h('span', { class: `nguon ${nhanNguon(v).ma}`, title: `Nguồn: ${v.tin_nhom || v.tin_nguoi_gui || nhanNguon(v).chu}` }, icon(nhanNguon(v).icon), nhanNguon(v).chu),
         v.du_an_ten ? h('a', { class: 'nhan-du-an', href: `#du-an/${v.du_an_id}`, title: 'Xem lịch sử dự án' }, v.du_an_icon || v.du_an_anh ? anhDuAn(h, v, 'nho') : icon('du-an'), v.du_an_ten) : h('span', { class: 'nhan-du-an chua', text: 'Chưa xếp dự án' }),
@@ -504,6 +507,7 @@ tayKeo.addEventListener('keydown', (e) => {
 ngan.prepend(tayKeo);
 let viecDangSua = null;
 let mauDangChon = null;
+let layGiao = () => ({});
 
 // Gợi ý cách làm theo yêu cầu: một lần bấm là một lần gọi AI; chỉ hiển thị, không ghi vào việc.
 function veKhoiGoiY(khung, v) {
@@ -533,6 +537,7 @@ export function moNganViec(v, macDinh = {}) {
   document.getElementById('nut-huy-viec').hidden = !v;
   const du = v || { han_ngay: homNay(), ...macDinh };
   for (const k of ['tieu_de', 'han_ngay', 'gio_hen', 'buoi', 'ghi_chu']) formViec.elements[k].value = du[k] || '';
+  layGiao = ganOGiao(formViec, du);
   // Lý do sửa chỉ hỏi với việc do AI tạo, không bắt buộc.
   formViec.elements.ly_do.value = '';
   document.getElementById('truong-ly-do').hidden = !(v && v.nguon && v.nguon !== 'tay');
@@ -559,6 +564,7 @@ formViec.addEventListener('submit', async (e) => {
   const du = Object.fromEntries(['tieu_de', 'han_ngay', 'gio_hen', 'buoi', 'ghi_chu'].map((k) => [k, formViec.elements[k].value.trim() || null]));
   du.du_an_id = formViec.elements.du_an_id.value ? Number(formViec.elements.du_an_id.value) : null;
   du.mau = mauDangChon;
+  Object.assign(du, layGiao());
   const lyDoSua = formViec.elements.ly_do.value.trim();
   if (viecDangSua && lyDoSua) du.ly_do = lyDoSua;
   if (!du.tieu_de) {

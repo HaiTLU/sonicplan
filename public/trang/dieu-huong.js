@@ -11,6 +11,7 @@ import { veTep } from './tep.js';
 import { veDashboard } from './dashboard.js';
 import { itChuyenDong, veTongQuan } from './tong-quan.js';
 import { driveDuAn, moNganViec, mucTrinhDonDuAn, veViec } from './viec.js';
+import { moHoiViec } from './viec-giao.js';
 import { veZalo } from './zalo.js';
 
 // =====================================================================
@@ -120,6 +121,7 @@ let mucTruoc = null;
 // Mở một chỗ trong trang theo đường dẫn của thông báo. "#viec/<mã>" thì sang trang Việc và mở luôn ngăn việc đó.
 export async function moDuongDan(duongDan) {
   const [ma, so] = String(duongDan || '').replace(/^#/, '').split('/');
+  if (ma === 'hoi-viec' && /^\d+$/.test(so || '')) { moHoiViec(Number(so)); return; }
   if (ma === 'viec' && /^\d+$/.test(so || '')) {
     if (location.hash !== '#viec') location.hash = 'viec';
     try {
@@ -135,6 +137,11 @@ export async function moDuongDan(duongDan) {
 
 export async function moMuc() {
   const [ma, thamSo] = (location.hash.slice(1) || 'tong-quan').split('/');
+  // Nút "Mở khung soạn Zalo" trong tin Telegram: sang đúng cuộc trò chuyện, chữ đã đặt sẵn.
+  if (ma === 'hoi-viec') {
+    history.replaceState(null, '', '#viec');
+    if (/^\d+$/.test(thamSo || '')) moDuongDan(`#hoi-viec/${thamSo}`);
+  }
   if (ma === 'viec' && /^\d+$/.test(thamSo || '')) {
     history.replaceState(null, '', '#viec');
     moDuongDan(`#viec/${thamSo}`);

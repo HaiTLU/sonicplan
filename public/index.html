@@ -31,6 +31,7 @@
   <link rel="modulepreload" href="/trang/tong-quan.js">
   <link rel="modulepreload" href="/trang/dashboard.js">
   <link rel="modulepreload" href="/trang/viec.js">
+  <link rel="modulepreload" href="/trang/viec-giao.js">
   <link rel="modulepreload" href="/trang/zalo.js">
   <link rel="modulepreload" href="/trang/zalo-soan.js">
   <link rel="modulepreload" href="/trang/tuy-chon-viec.js">
@@ -186,6 +187,12 @@
         <button type="button" data-han="">Không hạn</button>
       </div>
       <label class="truong"><span>Dự án</span><select name="du_an_id"><option value="">Chưa xếp dự án</option></select></label>
+      <div class="hang-2 hang-giao">
+        <label class="truong"><span>Giao cho</span><input name="giao_cho" type="text" maxlength="120" autocomplete="off" list="ds-nguoi-giao" aria-describedby="goi-y-giao" placeholder="Tên người làm"></label>
+        <label class="truong"><span>Hỏi lại ngày</span><input name="hoi_lai_ngay" type="date"></label>
+      </div>
+      <datalist id="ds-nguoi-giao"></datalist>
+      <small id="goi-y-giao" class="goi-y-giao"></small>
       <div class="truong" id="mau-viec"><span>Màu riêng</span><div id="mau-viec-hang"></div></div>
       <label class="truong"><span>Ghi chú</span><textarea name="ghi_chu" rows="4" maxlength="2000" placeholder="Ai nhờ, cần chuẩn bị gì…"></textarea></label>
       <label class="truong" id="truong-ly-do" hidden><span>Lý do sửa (không bắt buộc, giúp AI học)</span><input name="ly_do" maxlength="200" placeholder="Ví dụ: chuyện riêng, sai hạn, thuộc dự án khác"></label>

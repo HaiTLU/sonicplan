@@ -34,7 +34,7 @@ function bangEmoji(chen, dong) {
 
 // ten: tên cuộc trò chuyện; khoa: 'nhom:<mã>' hoặc 'ca-nhan:<mã>'; vungTha: phần tử nhận kéo thả tệp;
 // themTam / daGui / lamMoi: móc để khung tin hiện tin đang gửi và tải tin mới về.
-export function khungSoan({ ten, khoa, vungTha, themTam, daGui, lamMoi }) {
+export function khungSoan({ ten, khoa, vungTha, themTam, daGui, lamMoi, nhap = '' }) {
   const laChu = trang.toi?.to_chuc?.vai_tro === 'chu';
   const guiThat = laChu && RE_GUI_DUOC.test(khoa || '');
   const o = h('textarea', { class: 'o-soan', name: 'tin', autocomplete: 'off', rows: '1', maxlength: guiThat ? '2000' : '4000', placeholder: guiThat ? 'Nhập tin nhắn…' : 'Soạn tin…', 'aria-label': `Soạn tin cho ${ten}` });
@@ -147,5 +147,7 @@ export function khungSoan({ ten, khoa, vungTha, themTam, daGui, lamMoi }) {
     if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing && ev.keyCode !== 229) { ev.preventDefault(); form.requestSubmit(); }
     if (ev.key === 'Escape' && !bang.hidden) { bang.hidden = true; nutEmoji.setAttribute('aria-expanded', 'false'); }
   });
+  // Chữ soạn sẵn (câu hỏi tiến độ việc đã giao) chỉ đặt vào ô; gửi hay không là do người dùng bấm.
+  if (nhap) { o.value = nhap; requestAnimationFrame(() => { khop(); o.focus(); }); }
   return h('div', { class: 'vung-soan' }, form, guiThat ? null : h('p', { class: 'goi-y-soan', text: laChu ? 'Cuộc trò chuyện này chưa có mã Zalo nên chưa gửi thẳng được: bấm gửi sẽ chép tin và mở Zalo.' : 'Chỉ chủ tổ chức gửi thẳng được. Bấm gửi sẽ chép tin và mở Zalo.' }));
 }

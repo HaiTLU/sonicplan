@@ -1,5 +1,7 @@
 // API giao diện: Việc cần làm và soạn prompt cho Claude.
 // Mỗi nhóm nhận (yeuCau, env, phien, url) và trả Response, hoặc null nếu địa chỉ không thuộc nhóm này.
+import { kiemGiao, nhapHoiTienDo } from '../viec-giao.js';
+import { timKhoaZalo } from './tin.js';
 import { chayAi, goiYViec, NHAN_NHOM } from '../ai.js';
 import { nguCanhGoiY } from '../ban-tin.js';
 import { dsPrompt, soanPrompt } from '../soan-prompt.js';
@@ -27,7 +29,7 @@ async function dsViec(env, tc, url) {
     `SELECT v.id, v.tieu_de, v.ghi_chu, v.han_ngay, v.gio_hen, v.buoi, v.trang_thai, v.tin_nhan_id, v.tao_luc, v.xong_luc,
        t.nguon AS tin_nguon, t.nguoi_gui AS tin_nguoi_gui, t.nhom AS tin_nhom,
        (SELECT CASE WHEN e.loai = 'nghi_trung' THEN e.noi_dung END FROM viec_su_kien e WHERE e.viec_id = v.id AND e.to_chuc_id = v.to_chuc_id AND e.loai IN ('nghi_trung', 'giu_ca_hai') ORDER BY e.id DESC LIMIT 1) AS nghi_trung,
-       v.du_an_id, v.nhom, v.nguon, v.mau, v.sao, v.do_nang, v.han_goc, v.so_lan_doi, d.ten AS du_an_ten, d.mau AS du_an_mau, d.icon AS du_an_icon, d.anh_khoa AS du_an_anh
+       v.du_an_id, v.nhom, v.nguon, v.mau, v.sao, v.giao_cho, v.giao_khoa, v.hoi_lai_ngay, v.do_nang, v.han_goc, v.so_lan_doi, d.ten AS du_an_ten, d.mau AS du_an_mau, d.icon AS du_an_icon, d.anh_khoa AS du_an_anh
      FROM viec v LEFT JOIN tin_nhan t ON t.id = v.tin_nhan_id LEFT JOIN du_an d ON d.id = v.du_an_id
      WHERE v.to_chuc_id = ?1 AND v.trang_thai = ?2 ORDER BY ${thuTu.replace(/\b(xong_luc|han_ngay|gio_hen|thu_tu|sao|id)\b/g, 'v.$1')} LIMIT 300`,
   ).bind(tc, trangThai).all();
@@ -81,7 +83,16 @@ export function kiemViec(than, { batBuocTieuDe }) {
     if (than.nhom !== null && !['claude_tu_lam', 'claude_chuan_bi', 'anh_tu_lam'].includes(than.nhom)) return { loi: 'Nhóm việc không hợp lệ.' };
     ra.nhom = than.nhom;
   }
+  const giao = kiemGiao(than);
+  if (giao.loi) return giao;
+  Object.assign(ra, giao.cot);
   return { viec: ra };
+}
+
+// Nơi gọi chỉ gửi tên người được giao: máy chủ tự nối cuộc trò chuyện. Cùng tên cũ thì giữ cuộc đã nối; đổi người thì tìm lại.
+async function noiZaloNguoiGiao(env, tc, viec, truoc = null) {
+  if (!viec.giao_cho || 'giao_khoa' in viec) return;
+  viec.giao_khoa = (truoc?.giao_cho === viec.giao_cho && truoc.giao_khoa) || (await timKhoaZalo(env, tc, viec.giao_cho).catch(() => ({ khoa: null }))).khoa;
 }
 
 async function taoViec(env, tc, than) {
@@ -90,6 +101,12 @@ async function taoViec(env, tc, than) {
   // Thêm tay luôn tạo việc; nếu giống việc đang mở thì chỉ cảnh báo trong kết quả, không chặn.
   const giong = await viecGiongKhiThemTay(env, tc, k.viec.tieu_de, k.viec.du_an_id ?? null).catch(() => []);
   const kq = await themViec(env, tc, k.viec, { boQuaTrung: true, duAnId: k.viec.du_an_id ?? null, nguon: 'tay' });
+  if (k.viec.giao_cho && kq.id) {
+    await noiZaloNguoiGiao(env, tc, k.viec);
+    await env.CSDL.prepare('UPDATE viec SET giao_cho = ?1, giao_khoa = ?2, hoi_lai_ngay = ?3 WHERE id = ?4 AND to_chuc_id = ?5')
+      .bind(k.viec.giao_cho, k.viec.giao_khoa || null, k.viec.hoi_lai_ngay || null, kq.id, tc).run();
+    await ghiSuKien(env, tc, kq.id, 'giao', `Giao cho ${k.viec.giao_cho}`).catch(() => {});
+  }
   if (k.viec.mau && kq.id) await env.CSDL.prepare('UPDATE viec SET mau = ?1 WHERE id = ?2 AND to_chuc_id = ?3').bind(k.viec.mau, kq.id, tc).run();
   return json({ id: kq.id, ...(giong.length ? { giong } : {}) }, 201);
 }
@@ -112,11 +129,12 @@ export async function suaViec(env, tc, id, than) {
   const lyDoTho = k.viec.ly_do;
   const lyDo = lyDoTho && nhayCam(lyDoTho) ? '[đã chặn]' : lyDoTho; // lý do sửa hoặc hủy: chỉ ghi vào lịch sử (cột ly_do của viec_su_kien) để AI học, không phải cột của việc
   delete k.viec.ly_do;
+  if (k.viec.giao_cho) await noiZaloNguoiGiao(env, tc, k.viec, await env.CSDL.prepare('SELECT giao_cho, giao_khoa FROM viec WHERE id = ?1 AND to_chuc_id = ?2').bind(id, tc).first());
   const cot = Object.keys(k.viec);
   if (!cot.length) return loi(400, 'Không có gì để sửa.');
   if (k.viec.du_an_id != null && !(await env.CSDL.prepare('SELECT 1 AS x FROM du_an WHERE id = ?1 AND to_chuc_id = ?2').bind(k.viec.du_an_id, tc).first())) return loi(400, 'Dự án không tồn tại.');
-  const doiTay = ['trang_thai', 'du_an_id', 'nhom', 'tieu_de', 'han_ngay'].some((c) => c in k.viec);
-  const truoc = doiTay ? await env.CSDL.prepare('SELECT trang_thai, du_an_id, tieu_de, nhom, han_ngay FROM viec WHERE id = ?1 AND to_chuc_id = ?2').bind(id, tc).first() : null;
+  const doiTay = ['trang_thai', 'du_an_id', 'nhom', 'tieu_de', 'han_ngay', 'giao_cho'].some((c) => c in k.viec);
+  const truoc = doiTay ? await env.CSDL.prepare('SELECT trang_thai, du_an_id, tieu_de, nhom, han_ngay, giao_cho FROM viec WHERE id = ?1 AND to_chuc_id = ?2').bind(id, tc).first() : null;
   const bayGio = new Date().toISOString();
   const gan = cot.map((c, i) => `${c} = ?${i + 3}`);
   // Đổi tên, hạn hoặc giờ thì báo cho lượt đồng bộ cập nhật Google Tasks và Lịch.
@@ -146,6 +164,7 @@ export async function suaViec(env, tc, id, than) {
       await ghiSuKien(env, tc, id, 'doi_du_an', ten ? `Chuyển vào dự án ${ten}` : 'Gỡ khỏi dự án', null, lyDo).catch(() => {});
     }
     // Các lần người dùng sửa việc: dữ liệu để đo AI tách việc đúng hay sai (xem src/danh-gia-tach-viec.js).
+    if ('giao_cho' in k.viec && k.viec.giao_cho !== (truoc.giao_cho || null)) await ghiSuKien(env, tc, id, 'giao', k.viec.giao_cho ? `Giao cho ${k.viec.giao_cho}` : `Không còn giao cho ${truoc.giao_cho}`).catch(() => {});
     if ('nhom' in k.viec && (k.viec.nhom || null) !== (truoc.nhom || null)) await ghiSuKien(env, tc, id, 'doi_nhom', `${truoc.nhom || 'trống'} -> ${k.viec.nhom || 'trống'}`, null, lyDo).catch(() => {});
     if ('tieu_de' in k.viec && k.viec.tieu_de !== truoc.tieu_de) await ghiSuKien(env, tc, id, 'sua_ten', `${truoc.tieu_de} -> ${k.viec.tieu_de}`, null, lyDo).catch(() => {});
     if ('han_ngay' in k.viec && (k.viec.han_ngay || null) !== (truoc.han_ngay || null)) await ghiSuKien(env, tc, id, 'sua_han', `${truoc.han_ngay || 'trống'} -> ${k.viec.han_ngay || 'trống'}`, null, lyDo).catch(() => {});
@@ -233,6 +252,12 @@ export async function xuLyViec(yeuCau, env, phien, url) {
     } catch (e) {
       return loi(502, `Chưa gợi ý được: ${String(e.message || e).slice(0, 150)}`);
     }
+  }
+  // Câu hỏi tiến độ soạn sẵn cho việc đã giao: chỉ trả chữ để trang đặt vào khung soạn, không gửi.
+  if ((khop = p.match(/^\/api\/viec\/(\d+)\/nhap-hoi$/)) && m === 'GET') {
+    const v = await env.CSDL.prepare('SELECT id, tieu_de, han_ngay, giao_cho, giao_khoa, so_lan_doi FROM viec WHERE id = ?1 AND to_chuc_id = ?2').bind(Number(khop[1]), tc).first();
+    if (!v?.giao_cho) return loi(404, 'Việc này chưa giao cho ai.');
+    return json({ giao_cho: v.giao_cho, khoa: v.giao_khoa, chu: nhapHoiTienDo(v) });
   }
   // Một việc theo mã: trang mở thẳng việc khi bấm thông báo.
   if ((khop = p.match(/^\/api\/viec\/(\d+)$/)) && m === 'GET') {
