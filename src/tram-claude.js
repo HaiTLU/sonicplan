@@ -4,7 +4,7 @@
 // Trên Cloudflare phòng là một Durable Object (lớp TramClaude, ngủ đông khi không có tin nên không tốn tiền),
 // trên máy chủ Node (may-chu/) phòng là một đối tượng trong tiến trình. Phòng không đọc ghi D1.
 
-import { bam, json, loi, maNgauNhien } from './tien-ich.js';
+import { bam, chuanHoa, json, loi, maNgauNhien } from './tien-ich.js';
 import { TEP_TOI_DA } from './hop-tin.js';
 
 export const MODEL_CLAUDE = ['opus', 'opusplan', 'sonnet', 'haiku', 'fable'];
@@ -49,7 +49,22 @@ export class PhongTram {
       return { dung: Boolean(luu && duLieu.khoa && (await bam(String(duLieu.khoa))) === luu) };
     }
     if (hanhDong === 'trang-thai') return this.trangThai();
+    if (hanhDong === 'tim') return { ds: await this.timChu(duLieu) };
     return { loi: 'Không có lệnh này.' };
+  }
+
+  // Tìm chữ người dùng gõ và chữ Claude trả lời trong các phiên gần nhất; mỗi phiên lấy một đoạn khớp.
+  async timChu({ q, gioi_han: gioiHan = 10 }) {
+    const tim = chuanHoa(q);
+    const ra = [];
+    if (!tim) return ra;
+    for (const p of await this.dsPhien()) {
+      if (ra.length >= gioiHan) break;
+      const sk = (await this.lichSu(p.id)).reverse().find((s) => (s.loai === 'nguoi' || s.loai === 'chu') && chuanHoa(s.noi_dung).includes(tim));
+      if (sk) ra.push({ phien: p.id, tieu_de: p.tieu_de, vai: sk.loai === 'nguoi' ? 'ban' : 'claude', noi_dung: String(sk.noi_dung), luc: sk.luc });
+      else if (chuanHoa(p.tieu_de).includes(tim)) ra.push({ phien: p.id, tieu_de: p.tieu_de, vai: 'ban', noi_dung: p.tieu_de, luc: p.cap_nhat });
+    }
+    return ra;
   }
 
   async trangThai() {
@@ -344,7 +359,7 @@ function phongCua(env, tc) {
   return null;
 }
 
-async function goiPhong(env, tc, hanhDong, duLieu = {}) {
+export async function goiPhong(env, tc, hanhDong, duLieu = {}) {
   const ph = phongCua(env, tc);
   if (!ph) return { loi: 'Máy chủ này chưa bật trang Claude.' };
   if (ph.loai === 'noi-bo') return ph.phong.xuLy(hanhDong, duLieu);

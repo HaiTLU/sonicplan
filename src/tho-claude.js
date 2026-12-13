@@ -119,7 +119,7 @@ export async function layGhiNhoSonicplan(env, tc, duAnTen, gioiHan = 15) {
   const ten = [...new Set((Array.isArray(duAnTen) ? duAnTen : [duAnTen]).map((x) => String(x || '').trim()).filter(Boolean))].slice(0, 5);
   const khop = ten.map((_, i) => `tieu_de LIKE '%' || ?${i + 3} || '%'`).join(' OR ');
   const { results } = await env.CSDL.prepare(
-    `SELECT loai, tieu_de, noi_dung FROM ghi_nho WHERE to_chuc_id = ?1 AND (ghim = 1 OR loai IN ('nguoi', 'quyet_dinh')${khop ? ` OR ${khop}` : ''})
+    `SELECT loai, tieu_de, noi_dung FROM ghi_nho WHERE to_chuc_id = ?1 AND thay_the_boi IS NULL AND (ghim = 1 OR loai IN ('nguoi', 'quyet_dinh')${khop ? ` OR ${khop}` : ''})
      ORDER BY ${khop ? `CASE WHEN ${khop} THEN 0 ELSE 1 END, ` : ''}ghim DESC, cap_nhat_luc DESC LIMIT ?2`,
   ).bind(tc, gioiHan, ...ten).all();
   // Thêm mục khớp tên dự án trong nội dung (FTS5, không dấu); giữ nguyên thứ tự các mục đã chọn ở trên.

@@ -322,7 +322,7 @@ async function luuTin(env, tc, token) {
 
 async function luuBoNho(env, tc, token) {
   const ghiNho = (await env.CSDL.prepare(
-    `SELECT loai, tieu_de, noi_dung, ghim, da_duyet FROM ghi_nho WHERE to_chuc_id = ?1 ORDER BY ghim DESC, id`,
+    `SELECT loai, tieu_de, noi_dung, ghim, da_duyet FROM ghi_nho WHERE to_chuc_id = ?1 AND thay_the_boi IS NULL ORDER BY ghim DESC, id`,
   ).bind(tc).all()).results;
   return (await luuVanBan(env, tc, token, { loai: 'bo_nho', ma: 'bo-nho-ai', ten: 'Bo-nho-AI.md', khoaThuMuc: 'bo_nho', noiDung: vanBanBoNho(await docHoSo(env, tc), ghiNho) })) ? 1 : 0;
 }

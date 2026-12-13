@@ -51,7 +51,7 @@ const KHUON_VIEC = {
       type: 'array',
       items: {
         type: 'object',
-        properties: { loai: { type: 'string' }, tieu_de: { type: 'string' }, noi_dung: { type: 'string' } },
+        properties: { loai: { type: 'string' }, tieu_de: { type: 'string' }, noi_dung: { type: 'string' }, ly_do: { type: 'string' }, da_loai: { type: 'string' } },
         required: ['loai', 'tieu_de', 'noi_dung'],
       },
     },
@@ -109,7 +109,7 @@ export function loiNhacTachViec(tin, homNay, tenNguoiDung, daCo = [], ghiNho = [
     'Nhiều tin trong lô cùng nói về MỘT hành động với MỘT đối tượng thì gộp thành một việc; hành động khác nhau (liên hệ xin tài liệu, tìm thêm đơn vị khác, gọi điện) thì tách. Ghi_chu nêu đủ ai, cái gì, hạn, vì sao. Dùng hồ sơ người dùng và phần "Đã nhớ" để đánh giá ai là người quan trọng, dự án nào đang gấp, rồi đặt uu_tien cho đúng.',
     'uu_tien: "cao" nếu có hạn trong 2 ngày hoặc người có vai trò quan trọng yêu cầu, "thap" nếu không gấp, còn lại "vua".',
     'nhom: 1 = AI tự làm được toàn bộ (soạn văn bản, tra cứu, tổng hợp); 2 = AI chỉ chuẩn bị, cần người dùng quyết định hoặc ký; 3 = người dùng phải tự làm (họp, gặp người, gọi điện). ly_do: một câu. Nhóm 3 thì chỉ cần ly_do, để cac_buoc là mảng rỗng và ban_nhap rỗng. Nhóm 1 và 2: cac_buoc 3-5 bước ngắn theo thứ tự, tính cả hạn; ban_nhap bản nháp ngắn dưới 600 ký tự nếu việc cần soạn chữ, còn không thì rỗng.',
-    'ghi_nho: những điều NÊN NHỚ lâu dài từ tin: loai là "nguoi" (tên, vai trò, cách liên hệ), "du_an" (tên, tình trạng), "quyet_dinh" (điều đã chốt, kèm ngày), hoặc "su_that" (thông tin ổn định khác). Tối đa 10 mục, mỗi mục ngắn. Không nhớ chuyện vụn, lời chào, việc một lần đã nằm trong danh sách việc. Tuyệt đối không nhớ mật khẩu, mã xác nhận, số thẻ, số tài khoản, số giấy tờ.',
+    'ghi_nho: những điều NÊN NHỚ lâu dài từ tin: loai là "nguoi" (tên, vai trò, cách liên hệ), "du_an" (tên, tình trạng), "quyet_dinh" (điều đã chốt, kèm ngày), hoặc "su_that" (thông tin ổn định khác). Tối đa 10 mục, mỗi mục ngắn. Với "quyet_dinh": thêm ly_do (vì sao chốt) và da_loai (phương án đã cân nhắc rồi bỏ, kèm lý do bỏ) CHỈ khi tin nói rõ, không có thì bỏ trống, không tự đoán. Không nhớ chuyện vụn, lời chào, việc một lần đã nằm trong danh sách việc. Tuyệt đối không nhớ mật khẩu, mã xác nhận, số thẻ, số tài khoản, số giấy tờ.',
     'Phần "Tin trước đó" là vài tin đã xử lý cùng cuộc trò chuyện hoặc cùng người gửi: chỉ để hiểu ngữ cảnh (ai đang nói về gì, "ok", "đồng ý", "như hôm qua" nghĩa là gì). KHÔNG trích việc từ phần đó.',
     'Phần "Đã nhớ" là điều hệ thống đã biết từ trước: dùng nó để hiểu bối cảnh, không ghi lại y nguyên; chỉ ghi khi có thông tin mới hoặc thay đổi.',
     'phan_tich: 1-2 câu chỉ khi có điều người dùng phải làm hoặc phải biết để hành động (rủi ro trễ hạn, trùng giờ, người đang chờ trả lời). Không giải thích vì sao không tạo việc, không kể lại tin. Không có thì để rỗng.',

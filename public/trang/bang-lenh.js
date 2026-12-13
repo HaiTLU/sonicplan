@@ -16,6 +16,7 @@ const LENH = [
   { nhan: 'Dự án và lịch sử', icon: 'du-an', lam: () => (location.hash = 'du-an') },
   { nhan: 'Claude (giao việc, chat như Claude Code)', icon: 'ai', lam: () => (location.hash = 'claude'), goi: 'G C' },
   { nhan: 'Ghi nhớ', icon: 'ghi-nho', lam: () => (location.hash = 'ghi-nho') },
+  { nhan: 'Người (tin, việc, quyết định theo từng người)', icon: 'ghi-nho', lam: () => (location.hash = 'nguoi') },
   { nhan: 'Tệp', icon: 'tep', lam: () => (location.hash = 'tep') },
   { nhan: 'Luồng (sơ đồ, chỉnh giờ)', icon: 'lap', lam: () => (location.hash = 'luong') },
   { nhan: 'Kết nối', icon: 'ket-noi', lam: () => (location.hash = 'ket-noi') },
@@ -29,7 +30,7 @@ let chonLenh = 0;
 function veLenh() {
   const q = oLenh.value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
   const khop = LENH.filter((l) => l.nhan.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').includes(q));
-  const ds = q ? [...khop, { nhan: `Tìm tin có "${oLenh.value.trim()}"`, icon: 'tim', lam: () => { trang.tin.q = oLenh.value.trim(); trang.tin.loc = 'tat-ca'; location.hash = 'hop-tin'; moMuc(); } }] : khop;
+  const ds = q ? [...khop, { nhan: `Tìm mọi nơi "${oLenh.value.trim()}"`, icon: 'tim', lam: () => (location.hash = `tim/${encodeURIComponent(oLenh.value.trim())}`) }, { nhan: `Tìm tin có "${oLenh.value.trim()}"`, icon: 'tim', lam: () => { trang.tin.q = oLenh.value.trim(); trang.tin.loc = 'tat-ca'; location.hash = 'hop-tin'; moMuc(); } }] : khop;
   chonLenh = Math.min(chonLenh, ds.length - 1);
   thay(dsLenh, ...ds.map((l, i) => {
     const li = h('li', { role: 'option', id: `lenh-${i}`, 'aria-selected': String(i === chonLenh) }, icon(l.icon), l.nhan, l.goi ? h('small', { text: l.goi }) : null);

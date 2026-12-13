@@ -225,3 +225,13 @@ test('luồng đủ: AI trả phan_van thì không tạo việc, chỉ hỏi; ti
   assert.equal(JSON.parse(dong[0].de_xuat).tieu_de, 'Đặt 10 ly trà sữa cho lớp');
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM viec').get().n, 1);
 });
+
+test('trả lời ô hỏi không chen chữ hệ thống vào mục người dùng tự gõ trùng tên', async () => {
+  const { db, env } = moiTruong();
+  themViec(db);
+  db.exec("INSERT INTO ghi_nho (to_chuc_id, loai, tieu_de, noi_dung, nguon, nhan, tao_luc, cap_nhat_luc) VALUES ('tc1', 'quyet_dinh', 'Cách anh xử lý giờ hẹn: Lớp AI', 'Luôn để buổi chiều', 'tay', 'loi_pm', '1', '1')");
+  const id = await taoCauHoi(env, 'tc1', { viecId: 1, chuaChac: { loai: 'gio', cau_hoi: 'Hẹn 5h30 sáng hay chiều?', lua_chon: ['05:30', '17:30'] }, boiCanh: 'Lớp AI', tinTrich: 'a 5h30 nhé' });
+  db.prepare("UPDATE cau_hoi_ai SET trang_thai = 'cho', tg_tin_id = 9 WHERE id = ?").run(id);
+  await apDungTraLoi(env, 'tc1', id, { chi_so: 1 });
+  assert.deepEqual(db.prepare('SELECT noi_dung, nhan FROM ghi_nho').all().map((r) => ({ ...r })), [{ noi_dung: 'Luôn để buổi chiều', nhan: 'loi_pm' }]);
+});

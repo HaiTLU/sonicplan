@@ -622,6 +622,30 @@ dialog::backdrop { background: rgba(6, 9, 15, .6); }
 .nhan-nho.thap { background: color-mix(in srgb, var(--loi) 18%, transparent); }
 .nut-icon.nguy:hover { color: var(--loi); }
 .meta-nho { margin: 0; font-size: 13px; color: var(--phu); }
+.noi-khoi-nho { display: grid; gap: 4px; }
+.phu-nho { font-size: 14px; }
+/* Ai nói điều này: lời bạn tô đậm hơn điều AI suy ra. */
+.nhan-nho.loi-ban { background: var(--on-nhat); color: var(--on); }
+.muc-trung { padding: 16px; margin-bottom: 14px; }
+.muc-trung .ai-suy { background: var(--mat); }
+.dau-nguoi a.nut { text-decoration: none; }
+.cap-trung { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px; margin-top: 10px; border-radius: 14px; background: var(--mat-2); }
+.cap-trung > .nut { justify-self: start; }
+.mot-trung { display: grid; gap: 6px; align-content: start; justify-items: start; min-width: 0; overflow-wrap: anywhere; }
+.ds-nguoi { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 10px; }
+.ds-nguoi a { display: grid; gap: 4px; padding: 14px 16px; color: inherit; text-decoration: none; min-height: 44px; overflow-wrap: anywhere; }
+.ds-nguoi small, .ds-lien-quan small { color: var(--phu); font-size: 13px; }
+.dau-nguoi { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 14px; }
+.dau-nguoi h2 { margin: 0; overflow-wrap: anywhere; }
+.luoi-nguoi { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 14px; align-items: start; }
+.khoi-nguoi { padding: 16px; min-width: 0; }
+.khoi-nguoi h2 { font-size: 17px; margin: 0 0 8px; }
+.ds-lien-quan { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.ds-lien-quan li { min-width: 0; overflow-wrap: anywhere; display: grid; gap: 3px; justify-items: start; }
+.ds-lien-quan a { color: inherit; text-decoration: none; display: grid; gap: 2px; min-height: 24px; }
+.ds-lien-quan a:hover strong { text-decoration: underline; }
+.ds-lien-quan p { margin: 0; color: var(--chu-2); font-size: 14.5px; }
+@media (max-width: 560px) { .cap-trung { grid-template-columns: 1fr; } }
 .nhom-nho { margin-bottom: 18px; }
 .tieu-nhom-nho { font-size: 14px; font-weight: 600; color: var(--phu); margin: 0 0 8px; letter-spacing: .02em; }
 .khoi-gap { padding: 0; margin-bottom: 10px; }

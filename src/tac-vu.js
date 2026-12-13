@@ -2,6 +2,7 @@
 
 import { docLuong, dangYenLang } from './luong.js';
 import { hocHangNgay } from './hoc-hang-ngay.js';
+import { deXuatGop } from './gop-ghi-nho.js';
 import { chamViecMoi } from './hieu-suat.js';
 import { moTaLucDatLai } from './han-muc-ai.js';
 import { donTepDaXoa } from './xoa-to-chuc.js';
@@ -33,6 +34,16 @@ export function dongViecMoi(v) {
 const NHAC_LAI_ZALO_MS = 23.5 * 3600000;
 
 export const CAC_TAC_VU = {
+  // Chỉ đề xuất; người dùng duyệt từng cặp ở trang Ghi nhớ.
+  'gop-ghi-nho': async (env, bayGio) => {
+    let so = 0;
+    const loi = [];
+    for (const tc of await cacToChuc(env)) {
+      try { so += await deXuatGop(env, tc.id, bayGio); } catch (e) { loi.push(`${tc.id}: ${String(e.message).slice(0, 100)}`); }
+    }
+    if (loi.length) throw new Error(`Tìm ghi nhớ trùng: ${loi.join('; ')}`);
+    return { so_muc: so, ghi_chu: `${so} cặp ghi nhớ mới có thể trùng, chờ duyệt` };
+  },
   'hoc-hang-ngay': async (env, bayGio) => {
     let so = 0;
     const loi = [];

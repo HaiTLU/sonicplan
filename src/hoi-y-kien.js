@@ -135,7 +135,8 @@ async function luuBaiHoc(env, tc, r, tra, khac, bayGio) {
      ON CONFLICT (to_chuc_id, loai, tieu_de) DO UPDATE SET noi_dung = excluded.noi_dung, cap_nhat_luc = excluded.cap_nhat_luc,
        so_lan_thay = ghi_nho.so_lan_thay + 1,
        do_tin_cay_so = CASE WHEN ghi_nho.so_lan_thay >= 2 THEN 0.8 ELSE ghi_nho.do_tin_cay_so END,
-       do_tin_cay = CASE WHEN ghi_nho.so_lan_thay >= 2 THEN 'cao' ELSE ghi_nho.do_tin_cay END`,
+       do_tin_cay = CASE WHEN ghi_nho.so_lan_thay >= 2 THEN 'cao' ELSE ghi_nho.do_tin_cay END
+       WHERE ghi_nho.nguon = 'ai' AND ghi_nho.thay_the_boi IS NULL`,
   ).bind(tc, tieuDe, noiDung, bayGio).run();
 }
 
