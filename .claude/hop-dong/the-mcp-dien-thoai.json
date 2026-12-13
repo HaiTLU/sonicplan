@@ -1,0 +1,23 @@
+{
+  "id": "the-mcp-dien-thoai",
+  "muc_dich": "Câu nhắc địa chỉ MCP tự xuống dòng ở màn hẹp, không đẩy trang cuộn ngang",
+  "duong_dan_duoc_sua": [
+    "public/trang/ket-noi.js",
+    "test/giao-dien.test.js",
+    "CHANGELOG.md"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 5,
+    "phut": 30,
+    "loai": "nho"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-13T10:20:28"
+}
