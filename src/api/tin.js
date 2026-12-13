@@ -87,6 +87,22 @@ const LOAI_TIN_ZALO = `CASE WHEN COALESCE(nhom, '') <> '' THEN 'nhom' ELSE 'ca-n
 // Khóa gom hội thoại: mã hội thoại Zalo khi có (tin mình gửi đi nằm cùng tin người kia), tin cũ thì theo loại và tên.
 const KHOA_TIN_ZALO = `COALESCE(NULLIF(ma_hoi_thoai, ''), ${LOAI_TIN_ZALO} || '~' || ${TEN_TIN_ZALO})`;
 
+// Tìm cuộc trò chuyện theo tên người được giao, so trên toàn bộ cuộc trò chuyện. Trùng tên thì không đoán.
+const gonTen = (s) => String(s || '').normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
+export async function timKhoaZalo(env, tc, ten) {
+  const can = gonTen(ten);
+  if (!can) return { khoa: null, trung: false };
+  const { results } = await env.CSDL.prepare(
+    `SELECT khoa, ten FROM (
+       SELECT ${KHOA_TIN_ZALO} AS khoa, ${TEN_TIN_ZALO} AS ten,
+         ROW_NUMBER() OVER (PARTITION BY ${KHOA_TIN_ZALO} ORDER BY CASE WHEN nguoi_gui = 'Tôi' THEN 1 ELSE 0 END, thoi_diem DESC, id DESC) AS rn
+       FROM tin_nhan WHERE to_chuc_id = ?1 AND nguon = 'zalo' AND an = 0
+     ) WHERE rn = 1`,
+  ).bind(tc).all();
+  const khop = results.filter((r) => /^(nhom|ca-nhan):\d{1,30}$/.test(r.khoa) && gonTen(r.ten) === can);
+  return { khoa: khop.length === 1 ? khop[0].khoa : null, trung: khop.length > 1 };
+}
+
 export async function dsHoiThoaiZalo(env, tc, url) {
   const q = (url.searchParams.get('q') || '').trim().replace(/[%_]/g, '');
   await xepTinGuiDiVaoHoiThoai(env, tc).catch((e) => console.error('Xếp tin gửi đi lỗi', e));
@@ -185,6 +201,7 @@ export async function xuLyTin(yeuCau, env, phien, url) {
   const tc = phien.to_chuc.id;
   let khop;
 
+  if (p === '/api/zalo/tim-khoa' && m === 'GET') return json(await timKhoaZalo(env, tc, url.searchParams.get('ten')));
   if (p === '/api/zalo/hoi-thoai' && m === 'GET') return json(await dsHoiThoaiZalo(env, tc, url));
   if (p === '/api/zalo/tin' && m === 'GET') return tinHoiThoaiZalo(env, tc, url);
   if ((khop = p.match(/^\/api\/anh\/([^/]+)$/)) && m === 'GET') return phucVuAnh(env, tc, decodeURIComponent(khop[1]));

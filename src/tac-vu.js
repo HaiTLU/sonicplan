@@ -6,6 +6,7 @@ import { chamViecMoi } from './hieu-suat.js';
 import { moTaLucDatLai } from './han-muc-ai.js';
 import { donTepDaXoa } from './xoa-to-chuc.js';
 import { SO_LAN_DOI_NHAC, banTinNgay, baoCaoTuan, cacToChuc, goiYMoi, gioDayDuVN } from './ban-tin.js';
+import { CON_HEN_HOI } from './viec-giao.js';
 import { taoIssue } from './github.js';
 import { dongBoGoogle } from './google.js';
 import { docCaiDat, ghiCaiDat, ghiTinHieu } from './hop-tin.js';
@@ -288,8 +289,9 @@ export const CAC_TAC_VU = {
     for (const tc of await cacToChuc(env)) {
       if (!(await docLuong(env, tc.id)).bat['don-cuoi-ngay']) continue;
       // PM dặn 12/12/2026: việc đã tự dời đủ 3 lần mà vẫn chưa bấm xong thì không dời lần thứ 4, mặc định là xong.
+      // Trừ việc đã giao người khác mà chưa nhắc hỏi lại: đóng thì lời hẹn hỏi lại mất theo.
       // Sự kiện ghi trước, cùng một lô với lệnh đóng, để lịch sử luôn phân biệt được việc tự đóng với việc người dùng bấm xong.
-      const dieuKien = "to_chuc_id = ?1 AND trang_thai = 'mo' AND han_ngay IS NOT NULL AND han_ngay <= ?2 AND so_lan_doi >= ?3";
+      const dieuKien = `to_chuc_id = ?1 AND trang_thai = 'mo' AND han_ngay IS NOT NULL AND han_ngay <= ?2 AND so_lan_doi >= ?3 AND NOT ${CON_HEN_HOI}`;
       const { results: tuXong } = await env.CSDL.prepare(`SELECT id FROM viec WHERE ${dieuKien}`).bind(tc.id, homNay, SO_LAN_DOI_NHAC).all();
       if (tuXong.length) {
         await env.CSDL.batch([

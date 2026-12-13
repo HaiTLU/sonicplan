@@ -1,0 +1,45 @@
+{
+  "id": "tro-ly-viec-giao",
+  "trang_thai": "DAT",
+  "luc": "2026-12-13T14:40:52",
+  "sha256_hop_dong": "0d5a37ef019dde2d54c2f1b4b7eb7aa8df962a6c32e03d6f217f5e790c58ebb8",
+  "lenh_kiem": [
+    {
+      "lenh": "npm test",
+      "ma_thoat": 0,
+      "dau_ra_cuoi": "ục hiện tên mới nhất của người kia (1.467417ms)\n✔ chương trình đọc Zalo gửi thread_id thì lưu thành mã hội thoại có loại; thiếu thì để trống (1.020542ms)\n✔ vá chương trình Zalo: thêm thread_id và tên người nhận, chạy lại không đổi, mã lạ thì từ chối (0.903ms)\n✔ Google báo Client Secret sai: thông báo tiếng Việt chỉ đúng chỗ sửa (1.204042ms)\n✔ tin cũ mình gửi dưới tên mình: xếp vào cuộc trò chuyện duy nhất quanh đó, mơ hồ thì để nguyên (2.033625ms)\n✔ chuyển tay tin mình gửi sang đúng người: chỉ đụng tin chưa có mã, không đụng nhóm hay tin đã xếp (1.491291ms)\n✔ khung tin đang mở lấy được tin mới hơn bằng sau_id, không lặp tin cũ (0.7785ms)\n✔ tin cũ chưa có mã cùng tên nhóm với một cuộc đã có mã thì nhập chung một mục (0.927125ms)\n✔ Google báo secret sai bằng mô tả khác mã lỗi vẫn ra thông báo tiếng Việt (0.326292ms)\n✔ tin tệp chat riêng (không mã, không tieu_de) nhập chung với cuộc trò chuyện của người gửi, không hiện hai mục (1.141709ms)\n✔ chỉ chủ tổ chức gửi được; mã hội thoại phải đúng dạng; phải có chữ hoặc tệp; giới hạn độ dài và số tệp (56.913917ms)\n✔ tạo lệnh, chương trình đọc Zalo lấy một lần, tải tệp khi đang gửi, báo xong; lệnh khác tổ chức không lấy được (47.581334ms)\n✔ lệnh chờ quá 3 phút thì bỏ, không gửi muộn; lệnh đã lấy mà im lặng thì báo không rõ đã gửi chưa (169.205917ms)\n✔ gửi dồn dập quá 20 lần trong 10 phút thì từ chối (31.135292ms)\n✔ máy chủ Linux: tìm thư mục theo dịch vụ systemd, ghi mã mới và khởi động lại đúng dịch vụ (276.005208ms)\n✔ máy Mac: vẫn dùng ~/.zalo-listener và launchctl như cũ (157.496417ms)\n✔ máy không có chương trình: báo rõ và thoát lỗi, không khởi động lại gì (166.606ms)\n✔ ảnh, tệp, thu hồi, nhãn dán, bình chọn (1.068042ms)\n✔ thẻ liên kết, danh thiếp, cuộc gọi (0.835709ms)\n✔ chữ có liên kết được tách, bỏ dấu câu cuối (0.227167ms)\n✔ chỉ tải từ máy chủ Zalo (0.132792ms)\n✔ dòng xem nhanh: tin đặc biệt thành câu ngắn (0.50725ms)\nℹ tests 537\nℹ suites 0\nℹ pass 536\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 1\nℹ duration_ms 10328.2845\n"
+    }
+  ],
+  "tep_ngoai_pham_vi": [],
+  "dau_ra_thieu": [],
+  "tep": {
+    "CHANGELOG.md": "ce44f3c35866ce1fa3c0de916fe5673955a3ba665db362a0d77c1acfb963a075",
+    "may-chu/chay.js": "60a9da675ffb2ce4cf0d7556e783e2369fe741bee60dc1ae18794a57eac7e2b7",
+    "migrations/0057_viec_giao.sql": "b7ea2426b1528054a37c753951bf45e06df76b0f7f7d8b41c4886d4e771f270c",
+    "public/index.html": "03f29d144ae8e2db897e3cae2b92b053d585f04bb3bd0da675eb58b0ab2e9fcf",
+    "public/kieu.css": "1e8b2a4e20c326bf482e5129481dc7ad8048a75ab7f20f44f9a1cbc12654f526",
+    "public/trang/dieu-huong.js": "896f7a417023a78afefd7c4d5179a8280f1cfdb3eea957fcbf2414790b078418",
+    "public/trang/tuy-chon-viec.js": "b6fe95a7c3fd9d9c4cddf7381ff3c4a098505245fe5db24e5a7a609efcafba98",
+    "public/trang/viec-giao.js": "14a95ff890cf98927d8a73968e1612b2802ba797823b7bbf76e0c0de641dd68c",
+    "public/trang/viec.js": "2de3edd66410692c79dae91e459a53a12055a20b7b556313b383560345188333",
+    "public/trang/zalo-soan.js": "a29a868722027656413c6e4c6fe9cd49f0bdecc42bf5f01c2d9c7ea1c00878df",
+    "public/trang/zalo.js": "fa3b18dc58394906c32045365ab9fa192316f539c793516d52334996caaf5680",
+    "spec.md": "0d309d41a6f82731ed7ce2e493cc5e090b1cf91afccb6bf21cf148f2682e0129",
+    "src/api/tin.js": "5c7e65b0124bbaab3200b53ab3ce2cd4c6bb63ea9800c47b08549b5cfe46d30d",
+    "src/api/viec.js": "92d29ca4c99f1beac3b3dcff321e182297c87108fc0e31b8d11bd049dc18747a",
+    "src/ban-tin.js": "217471141453231ca8046f210d81ddb84defe8eb75fdce7b5b6f3a15778aa527",
+    "src/goi-ngoai.js": "4238fbb8884426eaff06656c6415f000e39e8152d616b350d6039b13be86a00a",
+    "src/tac-vu.js": "5447b2c6c57fb861a098a60dcc0a508d7e1b7204538feefb27b39e6cd9b1c47c",
+    "src/telegram.js": "b6c5645dbe9881872b7eb6379008222403e0c8020f0f7b5580be4506e873ae2d",
+    "src/viec-giao.js": "b32a7dbbd06321c691523330a241a44bb6c57ab5accac2848996fa0d4a495529",
+    "test/tuy-chon-viec.test.js": "c2e87ce728136d3fbd5159c3cc77c52bbc86c05a615763c154be755b6a2eeedb",
+    "test/viec-giao.test.js": "81817aae05f8bb0bdb1b1fe19fe8c33eac09fffdd7bdf1144629047b08a6e22a"
+  },
+  "thay_the": {},
+  "phan_bien": {
+    "ket_luan": "APPROVED",
+    "bao_cao": "/private/tmp/claude-501/s/495832193302/scratchpad/pb2.md",
+    "sha256_bao_cao": "fad9b21769f4583ec0fe40c5cc3a2d58d1be51166b29b6473b5a058b86a52afa",
+    "luc": "2026-12-13T14:40:52"
+  }
+}

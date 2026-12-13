@@ -12,6 +12,7 @@ import { docHoSo, ghiNhoChoAi, nguCanhNgay } from './ghi-nho.js';
 import { docGoiYLoiDan } from './loi-dan-tuan.js';
 import { laViecRo } from './viec.js';
 import { dsDangCho, tinDangCho } from './dang-cho.js';
+import { CON_HEN_HOI, nhacViecGiao } from './viec-giao.js';
 import { khoiLich, lichHomNay } from './lich-hom-nay.js';
 import { baoToChuc, baoToChucNut } from './telegram.js';
 import { congNgay, doGiong, gioVN, ngayVN } from './tien-ich.js';
@@ -83,7 +84,7 @@ export async function banTinNgay(env, bayGio, { ep = false } = {}) {
     if (sang) {
       try {
         const { results: doiNhieu } = await env.CSDL.prepare(
-          `SELECT tieu_de, han_goc, so_lan_doi FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND so_lan_doi >= ?2 ORDER BY so_lan_doi DESC LIMIT 8`,
+          `SELECT tieu_de, han_goc, so_lan_doi FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND so_lan_doi >= ?2 AND NOT ${CON_HEN_HOI} ORDER BY so_lan_doi DESC LIMIT 8`,
         ).bind(tc.id, SO_LAN_DOI_NHAC).all();
         const khoiDoi = khoiDoiNhieu(doiNhieu);
         if (khoiDoi) noiDung = noiDung ? `${noiDung}\n\n${khoiDoi}` : `Bản tin sáng ${ngayNgan(homNay)}\n\n${khoiDoi}`;
@@ -114,6 +115,11 @@ export async function banTinNgay(env, bayGio, { ep = false } = {}) {
         if (tin && (await baoToChucNut(env, tc.id, tin.chu, tin.nut))) daBao = true;
       } catch (e) {
         console.error('Khối người đang chờ lỗi', e);
+      }
+      try {
+        if (await nhacViecGiao(env, tc.id, bayGio, env.PUBLIC_ORIGIN || null)) daBao = true;
+      } catch (e) {
+        console.error('Nhắc việc đã giao lỗi', e);
       }
     }
     if (daBao) soBao++;

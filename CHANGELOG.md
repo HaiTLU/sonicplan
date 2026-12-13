@@ -17,6 +17,7 @@ Memory của PM chuyển từ ThangLong_KB sang kho second-brain (18/10/2026). C
 
 ### Thêm
 - Bản tin sáng có lịch hôm nay (đọc thẳng Lịch Google, cả sự kiện lặp) và tin "Đang chờ trả lời": Zalo cá nhân và thư Gmail mà người kia nhắn cuối, quá 4 giờ (đổi ở trang Luồng), nút Bỏ qua từng người. Chỉ nhắc chủ tổ chức, không gửi cho người khác. Migration 0056.
+- Việc giao người khác: ô "Giao cho" và "Hỏi lại ngày" ở ngăn sửa việc, bộ lọc "Người làm" ở trang Việc. Tới ngày, bản tin sáng gửi thêm một tin Telegram kèm câu hỏi soạn sẵn và nút mở khung soạn Zalo; người dùng bấm mới gửi. Việc đã giao còn ngày hỏi lại ở phía trước thì 23h không tự đóng. Migration 0057.
 - Tài liệu dự án (13/12/2026): `spec.md`, `DEPLOY.md` (có cách quay lại bản cũ, đã diễn tập), `SECURITY.md`, `DECISIONS.md`, `docs/architecture.md`, bảng khai `sdlc-cham.json`. `.gitignore` chặn thêm `.env` ở thư mục gốc. Không đổi mã chạy.
 - Trợ năng (13/12/2026): bảy khung và nhãn ở trang Việc, Hộp tin, Zalo, Claude có thêm `role` để trình đọc màn hình đọc được nhãn; không đổi giao diện. Bước kiểm `tro-nang` chờ từng trang dựng xong mới kiểm, trang nào quá 20 giây chưa xong thì báo lỗi thay vì bỏ qua.
 - Ô "AI của bạn" ở trang Kết nối (13/12/2026): nút "Thay khóa" mở ô dán mà không phải gỡ dịch vụ đang dùng. Khóa mới vẫn được gọi thử trước; thử hỏng thì giữ khóa cũ và hiện câu lỗi ngay trong thẻ.

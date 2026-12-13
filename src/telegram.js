@@ -10,6 +10,7 @@ import { chonGhiNho, docHoSo, nguCanhNgay, nhayCam } from './ghi-nho.js';
 import { apDungTraLoi, boCauHoi, danhDauDaGui, docCauHoiMoi, dungTinHoi, nutHoi, phanTichNutHoi, timCauHoiTheoTin } from './hoi-y-kien.js';
 import { docCaiDat, ghiCaiDat, ghiTinHieu } from './hop-tin.js';
 import { giaiMaEnv, maHoa } from './ma-hoa.js';
+import { henHoiLai, phanTichNutGiao } from './viec-giao.js';
 import { boQuaDangCho, phanTichNutCho } from './dang-cho.js';
 import { docTichHop } from './tich-hop.js';
 import { bam, congNgay, maNgauNhien, ngayVN, sangUTC } from './tien-ich.js';
@@ -40,21 +41,21 @@ export async function biMatWebhook(token) {
   return (await bam(`sonicplan-webhook:${token}`)).slice(0, 64);
 }
 
-async function goiTelegram(token, phuongThuc, duLieu) {
+async function goiTelegram(token, phuongThuc, duLieu, tuyChon = {}) {
   const ph = await goiNgoai(`https://api.telegram.org/bot${token}/${phuongThuc}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(duLieu),
-  });
+  }, tuyChon);
   const kq = await ph.json().catch(() => ({}));
-  if (!kq.ok) throw new Error(`Telegram từ chối: ${kq.description || ph.status}`);
+  if (!kq.ok) throw Object.assign(new Error(`Telegram từ chối: ${kq.description || ph.status}`), { trangThai: ph.status });
   return kq.result;
 }
 
-export async function goiBot(env, phuongThuc, duLieu) {
+export async function goiBot(env, phuongThuc, duLieu, tuyChon = {}) {
   const bot = await layBot(env);
   if (!bot) throw new Error('Chưa cài bot Telegram');
-  return goiTelegram(bot.token, phuongThuc, duLieu);
+  return goiTelegram(bot.token, phuongThuc, duLieu, tuyChon);
 }
 
 // Người quản trị dán mã bot: kiểm mã với Telegram, lưu (đã mã hóa), đăng ký địa chỉ nhận tin. Trả tên bot.
@@ -82,12 +83,13 @@ export async function baoToChuc(env, toChucId, noiDung) {
 }
 
 // Gửi một tin kèm hàng nút bấm trả lời nhanh. nut: [[{ text, callback_data }]].
-export async function baoToChucNut(env, toChucId, noiDung, nut) {
+export async function baoToChucNut(env, toChucId, noiDung, nut, tuyChon = {}) {
   if (!(await layBot(env))) return false;
   const chat = await docCaiDat(env, toChucId, 'telegram_chat_id');
   if (!chat) return false;
-  await goiBot(env, 'sendMessage', { chat_id: chat, text: noiDung.slice(0, 3900), reply_markup: { inline_keyboard: nut } });
-  await ghiTinHieu(env, toChucId, 'telegram', 'Gửi tin');
+  await goiBot(env, 'sendMessage', { chat_id: chat, text: noiDung.slice(0, 3900), reply_markup: { inline_keyboard: nut } }, tuyChon);
+  // Tin đã tới Telegram: lỗi ghi tín hiệu không được biến thành "gửi hỏng", kẻo nơi gọi gửi lại lần nữa.
+  await ghiTinHieu(env, toChucId, 'telegram', 'Gửi tin').catch((e) => console.error('Ghi tín hiệu Telegram lỗi', e));
   return true;
 }
 
@@ -252,11 +254,12 @@ async function luotBamNut(env, ctx, cb) {
   const chat = String(cb.message?.chat?.id || '');
   const nutH = phanTichNutHoi(cb.data);
   const choId = phanTichNutCho(cb.data);
+  const nutG = phanTichNutGiao(cb.data);
   const nut = nutH ? null : phanTichNut(cb.data);
   const toChuc = chat && (await env.CSDL.prepare(`SELECT to_chuc_id FROM cai_dat WHERE khoa = 'telegram_chat_id' AND gia_tri = ?1`).bind(chat).first());
   const bot = await layBot(env);
   const tra = (van) => ctx.waitUntil(goiTelegram(bot.token, 'answerCallbackQuery', { callback_query_id: cb.id, text: van }).catch(() => {}));
-  if (!(nut || nutH || choId) || !toChuc) { tra('Nút này không còn dùng được.'); return new Response('ok'); }
+  if (!(nut || nutH || choId || nutG) || !toChuc) { tra('Nút này không còn dùng được.'); return new Response('ok'); }
   if (choId) {
     const ketQua = await boQuaDangCho(env, toChuc.to_chuc_id, choId);
     tra(ketQua || 'Không tìm thấy mục này nữa.');
@@ -274,7 +277,7 @@ async function luotBamNut(env, ctx, cb) {
     if (ketQua?.thongbao) ctx.waitUntil(goiTelegram(bot.token, 'editMessageText', { chat_id: chat, message_id: cb.message.message_id, text: `${cb.message.text}\n${ketQua.thongbao}` }).catch(() => {}));
     return new Response('ok');
   }
-  const ketQua = await apDungNutViec(env, toChuc.to_chuc_id, nut);
+  const ketQua = nutG ? await henHoiLai(env, toChuc.to_chuc_id, nutG) : await apDungNutViec(env, toChuc.to_chuc_id, nut);
   tra(ketQua || 'Không tìm thấy việc này nữa.');
   if (ketQua) {
     // Bỏ hàng nút và ghi kết quả vào tin để khỏi bấm lần hai.

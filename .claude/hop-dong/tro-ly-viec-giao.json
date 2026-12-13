@@ -1,0 +1,31 @@
+{
+  "id": "tro-ly-viec-giao",
+  "muc_dich": "Giao việc cho người khác: cột người làm, ngày hỏi lại, bộ lọc Đã giao; tới ngày Telegram báo chủ tổ chức kèm câu hỏi soạn sẵn và nút mở khung soạn Zalo; không có đường tự gửi, mỗi việc mỗi ngày nhắc một lần",
+  "duong_dan_duoc_sua": [
+    "src/*",
+    "public/*",
+    "migrations/*",
+    "test/*",
+    "may-chu/*",
+    "CHANGELOG.md",
+    "spec.md",
+    "README.md",
+    "docs/*",
+    "DECISIONS.md",
+    "SECURITY.md"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 15.0,
+    "phut": 120.0,
+    "loai": "lon"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-13T14:22:26"
+}

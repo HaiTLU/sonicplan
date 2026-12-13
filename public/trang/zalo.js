@@ -319,6 +319,8 @@ export async function veZalo(goc, thamSo) {
     try {
       const kq = await tai(null);
       tin = kq.tin; tep = kq.tep; conNua = kq.con_nua; nhoAnh(kq);
+      const nhap = z.nhap?.khoa === khoa ? z.nhap.chu : '';
+      z.nhap = null; // dùng một lần, mở lại hội thoại không hiện lại
       thay(khungDoc,
         h('header', { class: 'dau-zalo' },
           h('button', { class: 'nut nut-phu nut-nho nut-quay', type: 'button', 'aria-label': 'Quay lại danh sách', onclick: () => { location.hash = 'zalo'; } }, icon('mui-ten')),
@@ -328,7 +330,7 @@ export async function veZalo(goc, thamSo) {
         ),
         spamZalo.khung,
         luong,
-        khungSoan({ ten, khoa, vungTha: khungDoc, themTam, daGui, lamMoi: lamMoiSauGui }),
+        khungSoan({ ten, khoa, vungTha: khungDoc, themTam, daGui, lamMoi: lamMoiSauGui, nhap }),
       );
       veLuong();
       luong.scrollTop = luong.scrollHeight;
