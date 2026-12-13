@@ -17,8 +17,10 @@ Memory của PM chuyển từ ThangLong_KB sang kho second-brain (18/10/2026). C
 
 ### Thêm
 - Trợ năng (13/12/2026): bảy khung và nhãn ở trang Việc, Hộp tin, Zalo, Claude có thêm `role` để trình đọc màn hình đọc được nhãn; không đổi giao diện. Bước kiểm `tro-nang` chờ từng trang dựng xong mới kiểm, trang nào quá 20 giây chưa xong thì báo lỗi thay vì bỏ qua.
+- Ô "AI của bạn" ở trang Kết nối (13/12/2026): nút "Thay khóa" mở ô dán mà không phải gỡ dịch vụ đang dùng. Khóa mới vẫn được gọi thử trước; thử hỏng thì giữ khóa cũ và hiện câu lỗi ngay trong thẻ.
 - Trang Kết nối không còn cuộn ngang trên điện thoại (13/12/2026): cột thẻ co theo màn hình; nút "Mở Sonicplan kho trên Drive" kèm email dài tự xuống dòng.
 - Trang Kết nối (13/12/2026): thẻ "Nối thẳng với Claude (MCP)" đứng riêng ở nhóm Claude, không còn nằm trong mục gập "API trong luồng việc"; luôn nhắc dán cả địa chỉ có `/nhan/mcp/<mã>`. Thẻ Zalo đổi tên thành "Zalo trên VPS". Không đổi cách xác thực, không migration. Địa chỉ dài tự xuống dòng, không làm trang cuộn ngang trên điện thoại.
+- Canh tín hiệu Zalo (13/12/2026): khi đang mất tín hiệu, nhật ký ghi "Mất tín hiệu N giờ" thay cho "Tín hiệu ổn"; Telegram nhắc lại mỗi ngày một lần tới khi có tín hiệu. Trước đó chỉ báo một lần nên đợt mất từ 14/11 đến 13/12 bị bỏ qua. Chưa nối Telegram thì không còn ghi nhầm là đã báo.
 - Phần Zalo không còn ghi "máy Mac" (13/12/2026): cảnh báo Telegram, báo cáo tuần, lỗi gửi tin và trang Luồng chỉ đúng chỗ cần kiểm là dịch vụ `zalo-listener` trên VPS và mã QR. Không đổi luồng xử lý.
 - Thẻ Zalo ở trang Kết nối (13/12/2026): đổi tên "Zalo trên máy Mac" thành "Zalo cá nhân", ghi rõ "Mất từ ..." khi quá 6 tiếng không có tín hiệu kèm việc cần kiểm trước khi tạo lệnh mới. Lệnh cài chạy được cả trên máy chủ Linux (dịch vụ systemd `zalo-listener.service`), không chỉ máy Mac.
 - Việc đã tự dời đủ 3 lần mà chưa bấm xong thì lúc 23h mặc định là xong, không dời lần thứ 4 (PM dặn 12/12/2026). Lịch sử ghi "Tự xong sau N lần dời"; mở lại việc hoặc sửa hạn thì đếm lại từ 0. Bản tin sáng báo trước các việc này.
