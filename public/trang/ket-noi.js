@@ -403,7 +403,7 @@ export async function veKetNoi(goc, { moi = false } = {}) {
     dau('ai', 'Nối thẳng với Claude (MCP)', 'Cho Claude (claude.ai, ứng dụng điện thoại, Desktop, Claude Code) đọc việc, tin, dự án, ghi nhớ và tạo, sửa việc. Không xóa, không gửi tin.', mcp.co ? 'xanh' : 'xam', mcp.co ? 'Đã có mã' : 'Chưa nối'),
     h('div', { class: 'khoi-api' },
       mcp.co ? h('p', { class: 'mo-ta', text: `${mcp.lan_cuoi ? `${mcp.lan_cuoi.ghi_chu}, ${luc(mcp.lan_cuoi.lan_cuoi)}.` : 'Claude chưa tạo hay sửa việc nào.'} Mã chỉ hiện một lần lúc tạo; tạo mã mới thì mã cũ hết dùng.` }) : null,
-      h('p', { class: 'canh-bao-nho', style: 'margin:0 0 12px', text: `Dán vào Claude cả địa chỉ, dạng ${mcp.dia_chi}/<mã>. Chỉ dán tên miền thì Claude báo lỗi đăng nhập.` }),
+      h('p', { class: 'canh-bao-nho', style: 'margin:0 0 12px;overflow-wrap:anywhere', text: `Dán vào Claude cả địa chỉ, dạng ${mcp.dia_chi}/<mã>. Chỉ dán tên miền thì Claude báo lỗi đăng nhập.` }),
       laChu ? h('div', { class: 'hang-nut' },
         h('button', { class: 'nut nut-chinh', type: 'button', onclick: async (ev) => {
           ev.target.disabled = true;
