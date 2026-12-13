@@ -225,7 +225,7 @@ export const CAC_TAC_VU = {
       if (!lg.bat['canh-zalo'] || gioIm < lg.nguong.zalo_im_gio || dangYenLang(gio, lg.nguong)) continue;
       // Mỗi lần mất tín hiệu chỉ báo một lần: nhớ mốc đã báo.
       if ((await docCaiDat(env, r.to_chuc_id, 'zalo_da_bao')) === r.lan_cuoi) continue;
-      await baoToChuc(env, r.to_chuc_id, `Cảnh báo: ${Math.floor(gioIm)} tiếng không nhận được tin Zalo (lần cuối ${gioDayDuVN(r.lan_cuoi)}). Kiểm tra máy Mac và phiên Zalo (có mã QR chờ quét không).`);
+      await baoToChuc(env, r.to_chuc_id, `Cảnh báo: ${Math.floor(gioIm)} tiếng không nhận được tin Zalo (lần cuối ${gioDayDuVN(r.lan_cuoi)}). Kiểm tra dịch vụ zalo-listener trên VPS có đang chạy không và có mã QR chờ quét không.`);
       await ghiCaiDat(env, r.to_chuc_id, 'zalo_da_bao', r.lan_cuoi);
       soBao++;
     }
