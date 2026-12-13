@@ -10,7 +10,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { homedir, hostname } from 'node:os';
 import { basename, dirname, extname, join, relative, sep } from 'node:path';
 
-const PHIEN_BAN = '1.3.0';
+const PHIEN_BAN = '1.3.1';
 const TEP_TRAM = fileURLToPath(import.meta.url);
 
 // Việc đầu tiên khi chạy: nếu bản này vừa được tự cập nhật mà khởi động mãi không nhận được tin nào từ máy chủ
@@ -76,7 +76,7 @@ function noi() {
   ws = new WebSocket(url);
   ws.onopen = () => {
     choMo = 2000;
-    ws.send(JSON.stringify({ loai: 'chao', khoa: ch.khoa, may: hostname(), phien_ban: PHIEN_BAN, claude: banClaude, dang_lam: [...dangChay.values()].map((d) => d.luot) }));
+    ws.send(JSON.stringify({ loai: 'chao', khoa: ch.khoa, may: hostname(), phien_ban: PHIEN_BAN, claude: banClaude, dang_lam: luotDangGiu() }));
     clearInterval(henNhip);
     henNhip = setInterval(() => { try { ws.send('ping'); } catch {} }, 30000);
   };
@@ -112,14 +112,19 @@ function noi() {
   ws.onerror = () => {};
 }
 
+// Mọi lượt trạm còn giữ: đang chạy, đang chuẩn bị, đang chờ trong hàng, và đã xong nhưng kết quả chưa gửi được.
+let luotHienTai = null;
+const luotDangGiu = () => [...new Set([luotHienTai?.luot, ...hang.map((t) => t.luot), ...hopGui.filter((t) => t.loai === 'xong').map((t) => t.luot)].filter(Boolean))];
+
 function dung(phien, luot) {
-  const i = hang.findIndex((t) => t.phien === phien);
+  const i = hang.findIndex((t) => t.phien === phien && (!luot || t.luot === luot));
   if (i >= 0) {
     const [t] = hang.splice(i, 1);
     gui({ loai: 'xong', phien, luot: t.luot, thanh_cong: false, da_dung: true, loi: 'Đã dừng trước khi chạy.' });
     return;
   }
   const d = dangChay.get(phien);
+  if (!d && luotHienTai?.phien === phien && (!luot || luotHienTai.luot === luot)) luotHienTai.huy = true; // đang chuẩn bị, chưa mở Claude
   if (!d || (luot && d.luot !== luot)) return;
   d.daDung = true;
   for (const id of [...(d.cho?.keys() || [])]) traLoi({ phien, id, cho_phep: false, ly_do: 'Người dùng đã bấm Dừng.' });
@@ -133,10 +138,12 @@ async function chayHang() {
   dangBan = true;
   while (hang.length) {
     const t = hang.shift();
+    luotHienTai = t;
     try { await chayLuot(t); } catch (e) {
       ghiLog('Lượt lỗi', e);
       gui({ loai: 'xong', phien: t.phien, luot: t.luot, thanh_cong: false, loi: `Trạm gặp lỗi: ${e.message}` });
     }
+    luotHienTai = null;
   }
   dangBan = false;
 }
@@ -273,6 +280,7 @@ async function chayLuot(t) {
   }
   const loiNhac = (t.noi_dung || 'Xem các tệp đính kèm.') + (dinhKem.length ? `\n\nTệp đính kèm (đã lưu trong thư mục làm việc):\n${dinhKem.map((d) => `- ${d}`).join('\n')}` : '');
   const truoc = anhTep(thuMuc);
+  if (t.huy) { gui({ loai: 'xong', phien: t.phien, luot: t.luot, thanh_cong: false, da_dung: true, loi: 'Đã dừng trước khi chạy.' }); return; }
   ghiLog('Bắt đầu lượt', t.phien, t.luot);
 
   const ketQua = await new Promise((xong) => {

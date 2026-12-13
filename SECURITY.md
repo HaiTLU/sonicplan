@@ -20,6 +20,7 @@ Tin Zalo, thư, việc, ghi nhớ, tệp đính kèm; khóa Google, Telegram, AI
 | Gọi dồn dập từ ngoài | Giới hạn theo địa chỉ (`src/gioi-han.js`) | Bộ đếm mất khi khởi động lại |
 | Mất dữ liệu | Tác vụ `sao-luu` 23 giờ hằng đêm; bản sao trước mỗi lần triển khai; trên VPS có thêm `sonicplan-saoluu.timer` chép sang Google Drive mỗi giờ (đã thấy bản 04:00 UTC ngày 13/12/2026) | Bản sao trước triển khai nằm cùng VPS |
 | Claude ở trạm làm hỏng tệp | Lệnh máy và công cụ ngoài danh sách phải chờ bấm Cho phép (`public/tram-claude.mjs`) | Ghi và sửa tệp không hỏi trước; trạm chạy cùng tài khoản với web |
+| Người khác giao việc cho Claude qua Telegram | Chỉ nhận lệnh người đã nối bot tự gõ trong trò chuyện riêng, bỏ tin chuyển tiếp; chỉ chủ tổ chức thấy đường dẫn nối; trần lượt mỗi ngày, `/dung` dừng hết (`src/giao-claude.js`, `test/giao-claude.test.js`) | Ai chiếm được tài khoản Telegram của chủ tổ chức thì giao và cho phép lệnh được, trạm chạy cùng tài khoản với web; khi đó bấm Nối lại Telegram hoặc đổi mã trạm |
 | Đưa khóa lên git | `.gitignore` chặn `.env`, `.dev.vars`, `du-lieu/`; hook chặn khóa khi ghi tệp | Hook chỉ chạy trong phiên Claude Code |
 
 ## Khi nghi bị lộ

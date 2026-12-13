@@ -39,7 +39,8 @@ async function layKetNoi(env, tc, url, phien) {
     ...['ai', 'webhook', 'google_client', 'google', 'github', 'kho_drive', 'hop_drive', 'google_tlu'].map((loai) => giaiTichHop(env, cai[KHOA_TICH_HOP[loai]], loai)),
     layBot(env),
   ]);
-  const maNoi = bot ? cai.telegram_ma_noi || (await maNoiTelegram(env, tc)) : null;
+  // Ai nối được Telegram thì giao được việc cho Claude, nên chỉ chủ tổ chức thấy đường dẫn nối.
+  const maNoi = bot && phien.to_chuc.vai_tro === 'chu' ? cai.telegram_ma_noi || (await maNoiTelegram(env, tc)) : null;
   return {
     goc: url.origin,
     tich_hop: {
@@ -62,7 +63,7 @@ async function layKetNoi(env, tc, url, phien) {
       ten_bot: bot?.ten || null,
       quan_tri: laQuanTri(env, phien),
       da_noi: Boolean(chat),
-      duong_dan: bot ? `https://t.me/${bot.ten}?start=${maNoi}` : null,
+      duong_dan: maNoi ? `https://t.me/${bot.ten}?start=${maNoi}` : null,
       lan_cuoi: th.telegram || null,
     },
     ai: { co: Boolean(env.AI) },

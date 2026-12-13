@@ -65,7 +65,7 @@ Từ 19/10/2026 thợ Claude KHÔNG làm việc trực tiếp trong Sonicplan v�
 - **Biến môi trường (tùy chọn):** `THO_CLAUDE=0` tắt hẳn; `THO_DIR` (mặc định `~/.sonicplan-tho`), `KB_DIR` (bản sao KB, mặc định `$THO_DIR/ThangLong_KB`), `KB_REPO` (mặc định `HaiTLU/ThangLong_KB`), `SB_DIR` (bản sao second-brain, mặc định `$THO_DIR/second-brain`), `SB_REPO` (mặc định `HaiTLU/second-brain`), `CLAUDE_BIN` (mặc định `~/.local/bin/claude`), `DRIVE_CHO`, `DRIVE_GOC` (script chép Drive).
 - **Cần có sẵn:** Claude Code đã đăng nhập, `gh auth login` (quyền repo), git. Cả ba đã kiểm chạy được dưới launchd.
 
-Sonicplan không sử dụng Claude Code hoặc gói Max. Các biến AI_CLAUDE_CODE và THO_CLAUDE cũ không bật lại được các chức năng này. AI chỉ dùng API đã lưu và Workers AI dự phòng.
+Phần AI của Sonicplan (tách việc, tóm tắt, hỏi đáp) không sử dụng Claude Code hoặc gói Max. Các biến AI_CLAUDE_CODE và THO_CLAUDE cũ không bật lại được các chức năng này. AI chỉ dùng API đã lưu và Workers AI dự phòng. Trạm Claude là phần riêng: chỉ chạy khi chủ tổ chức tự giao việc ở trang Claude hoặc bằng `/lam` trên Telegram, dùng tài khoản Claude đã đăng nhập trên máy đặt trạm.
 
 ## Trung tâm điều hành
 

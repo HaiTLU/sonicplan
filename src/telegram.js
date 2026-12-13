@@ -6,6 +6,7 @@ import { ghiHanhDong } from './nhat-ky-hanh-dong.js';
 import { chatTuDo, traLoiTuBoNho } from './ai.js';
 import { goiNgoai } from './goi-ngoai.js';
 import { tongHopChoToChuc } from './tong-hop.js';
+import { LENH_CLAUDE, bamNutClaude, chinhChu, chinhChuBam, lenhClaude, phanTichNutClaude } from './giao-claude.js';
 import { luuChatTelegram } from './tim-chung.js';
 import { COT_NHO, CON_DUNG, luuLoiPm, chonGhiNho, docHoSo, nguCanhNgay, nhayCam } from './ghi-nho.js';
 import { apDungTraLoi, boCauHoi, danhDauDaGui, docCauHoiMoi, dungTinHoi, nutHoi, phanTichNutHoi, timCauHoiTheoTin } from './hoi-y-kien.js';
@@ -261,11 +262,19 @@ async function luotBamNut(env, ctx, cb) {
   const nutH = phanTichNutHoi(cb.data);
   const choId = phanTichNutCho(cb.data);
   const nutG = phanTichNutGiao(cb.data);
+  const nutC = phanTichNutClaude(cb.data);
   const nut = nutH ? null : phanTichNut(cb.data);
   const toChuc = chat && (await env.CSDL.prepare(`SELECT to_chuc_id FROM cai_dat WHERE khoa = 'telegram_chat_id' AND gia_tri = ?1`).bind(chat).first());
   const bot = await layBot(env);
   const tra = (van) => ctx.waitUntil(goiTelegram(bot.token, 'answerCallbackQuery', { callback_query_id: cb.id, text: van }).catch(() => {}));
-  if (!(nut || nutH || choId || nutG) || !toChuc) { tra('Nút này không còn dùng được.'); return new Response('ok'); }
+  if (nutC && !chinhChuBam(cb)) { tra('Chỉ người đã nối bot mới bấm được nút này.'); return new Response('ok'); }
+  if (!(nut || nutH || choId || nutG || nutC) || !toChuc) { tra('Nút này không còn dùng được.'); return new Response('ok'); }
+  if (nutC) {
+    const kq = await bamNutClaude(env, toChuc.to_chuc_id, nutC);
+    tra(kq.chu);
+    if (kq.xong) ctx.waitUntil(goiTelegram(bot.token, 'editMessageText', { chat_id: chat, message_id: cb.message.message_id, text: `${cb.message.text || ''}\n${kq.chu}`.slice(-4000) }).catch(() => {}));
+    return new Response('ok');
+  }
   if (choId) {
     const ketQua = await boQuaDangCho(env, toChuc.to_chuc_id, choId);
     tra(ketQua || 'Không tìm thấy mục này nữa.');
@@ -350,6 +359,14 @@ export async function nhanWebhook(yeuCau, env, ctx) {
   }
 
   const lam = (viec) => ctx.waitUntil(Promise.resolve().then(viec).then((nd) => nd && tra(nd), (e) => { console.error('Lệnh Telegram lỗi', e); tra(`Em chưa làm được: ${String(e.message || e).slice(0, 150)}`); }));
+  if (LENH_CLAUDE.has(lenh)) {
+    if (!chinhChu(tin)) { tra('Giao việc cho Claude chỉ nhận lệnh do chính người đã nối bot gõ trong cuộc trò chuyện riêng, không nhận tin chuyển tiếp hay nhóm.'); return new Response('ok'); }
+    lam(async () => {
+      const kq = await lenhClaude(env, toChuc.to_chuc_id, lenh, doiSo, tin.message_id);
+      if (kq) await goiBot(env, 'sendMessage', { chat_id: chat, text: kq.chu.slice(0, 3900), ...(kq.nut?.length ? { reply_markup: { inline_keyboard: kq.nut } } : {}) });
+    });
+    return new Response('ok');
+  }
   if (lenh === 'viec') { lam(() => lenhViec(env, toChuc.to_chuc_id)); return new Response('ok'); }
   if (lenh === 'tonghop') {
     lam(async () => {
@@ -384,6 +401,6 @@ export async function nhanWebhook(yeuCau, env, ctx) {
     return new Response('ok');
   }
 
-  tra('Nhắn bình thường, ví dụ "mai 9h họp với chị Lan", em sẽ tạo việc.\n/chat <câu hỏi> - hỏi đáp tự do như ChatGPT\n/viec - việc đang mở\n/nho <điều cần nhớ>\n/hoi <câu hỏi> - hỏi từ ghi nhớ\n/tonghop - bản tổng hợp việc, tin, rủi ro\n/tomtat - tóm tắt tin Zalo từ 0h hôm nay\n/tomtat 3h - tóm tắt 3 giờ qua');
+  tra('Nhắn bình thường, ví dụ "mai 9h họp với chị Lan", em sẽ tạo việc.\n/chat <câu hỏi> - hỏi đáp tự do như ChatGPT\n/viec - việc đang mở\n/nho <điều cần nhớ>\n/hoi <câu hỏi> - hỏi từ ghi nhớ\n/tonghop - bản tổng hợp việc, tin, rủi ro\n/tomtat - tóm tắt tin Zalo từ 0h hôm nay\n/tomtat 3h - tóm tắt 3 giờ qua\n/lam <việc> - giao cho Claude Code, /tiep <yêu cầu> - giao tiếp phiên gần nhất\n/phien - các phiên Claude, /dung - dừng hết, /tran <số> - trần lượt mỗi ngày');
   return new Response('ok');
 }

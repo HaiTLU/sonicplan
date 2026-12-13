@@ -13,6 +13,7 @@ import { docGoiYLoiDan } from './loi-dan-tuan.js';
 import { laViecRo } from './viec.js';
 import { dsDangCho, tinDangCho } from './dang-cho.js';
 import { CON_HEN_HOI, nhacViecGiao } from './viec-giao.js';
+import { khoiClaudeDem } from './giao-claude.js';
 import { khoiLich, lichHomNay } from './lich-hom-nay.js';
 import { baoToChuc, baoToChucNut } from './telegram.js';
 import { congNgay, doGiong, gioVN, ngayVN } from './tien-ich.js';
@@ -91,6 +92,10 @@ export async function banTinNgay(env, bayGio, { ep = false } = {}) {
       } catch (e) {
         console.error('Khối việc dời nhiều lần lỗi', e);
       }
+    }
+    if (sang) {
+      const khoiClaude = await khoiClaudeDem(env, tc.id, bayGio).catch((e) => { console.error('Khối Claude đêm qua lỗi', e); return ''; });
+      if (khoiClaude) noiDung = noiDung ? `${noiDung}\n\n${khoiClaude}` : `Bản tin sáng ${ngayNgan(homNay)}\n\n${khoiClaude}`;
     }
     // Kế hoạch trong ngày do AI lập; AI lỗi thì bản tin vẫn gửi như cũ.
     if (sang && noiDung) {

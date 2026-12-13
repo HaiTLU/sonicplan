@@ -42,6 +42,7 @@ Cập nhật 13/12/2026, viết lại từ mã đang chạy. Thêm hay đổi t�
 | CN12 | Báo ai đang chờ trả lời, kèm lịch hôm nay trong bản tin sáng | Đã trả lời thì không báo; bấm Bỏ qua thì chỉ báo lại khi người đó nhắn mới; không gửi gì cho người khác | `test/dang-cho.test.js` |
 | CN13 | Giao việc cho người khác và hẹn ngày hỏi lại | Tới ngày chỉ nhắc chủ tổ chức, mỗi việc mỗi ngày một lần; câu hỏi chỉ đặt sẵn trong khung soạn, không có đường tự gửi | `test/viec-giao.test.js` |
 | CN14 | Bộ nhớ theo người và việc, tìm mọi nơi, đề xuất gộp mục trùng | Điều AI suy ra không bao giờ mang nhãn lời người dùng; chưa duyệt thì không mục nào bị ẩn hay xóa; chat Telegram chỉ chủ tổ chức tìm thấy | `test/bo-nho-nguoi.test.js` |
+| CN15 | Giao việc cho Claude Code từ Telegram, trả lời bằng nút, báo kết quả | Chỉ người đã nối bot giao được; tin Zalo, thư, tin chuyển tiếp không kích hoạt được; quá trần lượt mỗi ngày thì từ chối; có lệnh dừng hết | `test/giao-claude.test.js` |
 
 ## Yêu cầu phi chức năng
 

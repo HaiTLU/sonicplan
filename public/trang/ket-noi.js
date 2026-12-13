@@ -287,7 +287,8 @@ export async function veKetNoi(goc, { moi = false } = {}) {
   const theTele = h('section', { class: 'bang the-kn' },
     dau('telegram', 'Báo qua Telegram', 'Nhắn thường để tạo việc, lệnh /viec /nho /hoi /tomtat; báo việc mới và cảnh báo khi máy Zalo im lặng.', kn.telegram.da_noi ? 'xanh' : 'xam', kn.telegram.da_noi ? 'Đã nối' : kn.telegram.co_bot ? 'Chưa nối' : 'Chưa cài bot'),
   );
-  if (kn.telegram.co_bot) {
+  if (kn.telegram.co_bot && !kn.telegram.duong_dan) theTele.append(h('p', { class: 'mo-ta', text: 'Chỉ chủ tổ chức nối được Telegram.' }));
+  else if (kn.telegram.co_bot) {
     theTele.append(
       h('ol', { class: 'buoc' }, h('li', {}, 'Bấm Nối Telegram, Telegram mở ra.'), h('li', {}, 'Bấm Start. Bot trả lời "Đã nối" là xong.')),
       h('div', { class: 'hang-nut' },

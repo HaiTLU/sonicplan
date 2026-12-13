@@ -139,6 +139,14 @@ function thoiGian(ms) {
   return g < 60 ? `${g} giây` : `${Math.floor(g / 60)} phút ${g % 60} giây`;
 }
 
+// Trang khác đặt sẵn yêu cầu vào ô soạn của một phiên mới; người dùng đọc rồi tự bấm gửi.
+export function datYeuCau(chu) {
+  const dangGo = st.o ? st.o.value : st.nhap;
+  if ((dangGo?.trim() || st.dinhKem.length) && !confirm('Ô soạn ở trang Claude đang có nội dung chưa gửi. Thay bằng prompt này?')) return;
+  Object.assign(st, { nhap: chu, chon: null, suKien: [], dangViet: '', dinhKem: [] });
+  if (st.o) st.o.value = chu;
+}
+
 export function veTram(goc, d, thamSo) {
   st.d = d;
   st.goc = goc;
