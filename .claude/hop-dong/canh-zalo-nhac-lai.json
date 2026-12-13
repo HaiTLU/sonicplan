@@ -1,0 +1,23 @@
+{
+  "id": "canh-zalo-nhac-lai",
+  "muc_dich": "canh-zalo ghi đúng số giờ mất tín hiệu, nhắc lại mỗi ngày một lần tới khi có tín hiệu",
+  "duong_dan_duoc_sua": [
+    "src/tac-vu.js",
+    "test/canh-zalo.test.js",
+    "CHANGELOG.md"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 5,
+    "phut": 30,
+    "loai": "nho"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-13T10:19:05"
+}

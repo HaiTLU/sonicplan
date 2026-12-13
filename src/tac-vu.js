@@ -28,6 +28,9 @@ export function dongViecMoi(v) {
   return `- ${v.tieu_de}${han}${nhom ? `: ${NHOM_NGAN[nhom]}` : ''}${buoc ? `. Bước tiếp: ${cat(buoc, 120)}` : ''}`;
 }
 
+// Tác vụ chạy mỗi giờ và lệch nhau vài phần nghìn giây, nên lấy 23,5 giờ để lượt cùng giờ hôm sau vẫn tính là đủ một ngày.
+const NHAC_LAI_ZALO_MS = 23.5 * 3600000;
+
 export const CAC_TAC_VU = {
   'hoc-hang-ngay': async (env, bayGio) => {
     let so = 0;
@@ -218,18 +221,29 @@ export const CAC_TAC_VU = {
        LEFT JOIN tin_hieu h ON h.to_chuc_id = k.to_chuc_id AND h.nguon = 'zalo'`,
     ).all();
     let soBao = 0;
+    const mat = []; // số giờ của từng máy đang mất tín hiệu, kể cả khi lượt này không gửi gì
+    let chuaNoi = false;
     for (const r of results) {
       if (!r.lan_cuoi) continue;
       const lg = await docLuong(env, r.to_chuc_id);
       const gioIm = (Date.parse(bayGio) - Date.parse(r.lan_cuoi)) / 3600000;
-      if (!lg.bat['canh-zalo'] || gioIm < lg.nguong.zalo_im_gio || dangYenLang(gio, lg.nguong)) continue;
-      // Mỗi lần mất tín hiệu chỉ báo một lần: nhớ mốc đã báo.
-      if ((await docCaiDat(env, r.to_chuc_id, 'zalo_da_bao')) === r.lan_cuoi) continue;
-      await baoToChuc(env, r.to_chuc_id, `Cảnh báo: ${Math.floor(gioIm)} tiếng không nhận được tin Zalo (lần cuối ${gioDayDuVN(r.lan_cuoi)}). Kiểm tra dịch vụ zalo-listener trên VPS có đang chạy không và có mã QR chờ quét không.`);
+      if (!lg.bat['canh-zalo'] || gioIm < lg.nguong.zalo_im_gio) continue;
+      mat.push(Math.floor(gioIm));
+      if (dangYenLang(gio, lg.nguong)) continue;
+      // Mỗi lần mất tín hiệu báo ngay một lần, rồi nhắc lại mỗi ngày một lần tới khi có tín hiệu.
+      const daBao = (await docCaiDat(env, r.to_chuc_id, 'zalo_da_bao')) === r.lan_cuoi;
+      const baoLuc = daBao ? Date.parse((await docCaiDat(env, r.to_chuc_id, 'zalo_bao_luc')) || '') : NaN;
+      if (Date.parse(bayGio) - baoLuc < NHAC_LAI_ZALO_MS) continue;
+      const dau = daBao ? `Nhắc lại: đã ${Math.floor(gioIm)} giờ chưa nhận được tin Zalo` : `Cảnh báo: ${Math.floor(gioIm)} giờ không nhận được tin Zalo`;
+      const daGui = await baoToChuc(env, r.to_chuc_id, `${dau} (lần cuối ${gioDayDuVN(r.lan_cuoi)}). Kiểm tra dịch vụ zalo-listener trên VPS có đang chạy không và có mã QR chờ quét không.`);
+      if (!daGui) { chuaNoi = true; continue; }
       await ghiCaiDat(env, r.to_chuc_id, 'zalo_da_bao', r.lan_cuoi);
+      await ghiCaiDat(env, r.to_chuc_id, 'zalo_bao_luc', bayGio);
       soBao++;
     }
-    return { so_muc: soBao, ghi_chu: soBao ? `Báo mất tín hiệu ${soBao} máy` : 'Tín hiệu ổn' };
+    if (!mat.length) return { so_muc: 0, ghi_chu: 'Tín hiệu ổn' };
+    const moTa = mat.length > 1 ? `Mất tín hiệu ${mat.length} máy, lâu nhất ${Math.max(...mat)} giờ` : `Mất tín hiệu ${mat[0]} giờ`;
+    return { so_muc: soBao, ghi_chu: `${moTa}${soBao ? ', đã báo Telegram' : ''}${chuaNoi ? ', chưa báo được vì chưa nối Telegram' : ''}` };
   },
 
   'canh-viec': async (env, bayGio) => {
