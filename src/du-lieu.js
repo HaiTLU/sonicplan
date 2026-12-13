@@ -18,6 +18,7 @@ export const BANG_XUAT = [
   ['cau_hoi_ai', 'SELECT * FROM cau_hoi_ai WHERE to_chuc_id = ?1'],
   ['luot_claude', 'SELECT id, viec_id, lo_id, trang_thai, dan, ket_qua, cau_hoi, nhanh, pr, nhat_ky, danh_gia, tao_luc, cap_nhat_luc FROM luot_claude WHERE to_chuc_id = ?1'],
   ['prompt_claude', 'SELECT id, viec_id, viec_ids, noi_dung, model, dan, tao_luc FROM prompt_claude WHERE to_chuc_id = ?1'],
+  ['dang_cho', 'SELECT * FROM dang_cho WHERE to_chuc_id = ?1'],
   ['nguon_chan', 'SELECT nguon, loai, gia_tri, nhan, tao_luc FROM nguon_chan WHERE to_chuc_id = ?1'],
   ['nhat_ky_truy_cap', 'SELECT email, hanh_dong, chi_tiet, luc FROM nhat_ky_truy_cap WHERE to_chuc_id = ?1 ORDER BY id DESC LIMIT 5000'],
   ['kho_da_luu', 'SELECT * FROM kho_da_luu WHERE to_chuc_id = ?1'],

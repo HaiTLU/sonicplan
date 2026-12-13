@@ -25,7 +25,7 @@ const NUT = [
   { id: 'nhac-viec', nhom: 'chay', ten: 'Nhắc việc', icon: 'dong-ho', ma_tv: 'nhac-viec', bat_nhan: 'Nhắc theo giờ hẹn', nguong: ['nhac_truoc_phut'], so: ['nhac_sap_toi', 'sắp tới'], mo_ta: 'Nhắc trước giờ hẹn và đúng giờ, mỗi lời một lần.' },
   { id: 'giao-github', nhom: 'chay', ten: 'Giao việc cho Claude', icon: 'ai', den: 'github', ma_tv: 'giao-github', bat_nhan: 'Mở issue cho việc AI tự làm', mo_ta: 'Mỗi giờ mở GitHub issue cho việc nhóm AI tự làm, tối đa 5 việc mỗi lượt. Cần nối GitHub ở trang Kết nối.', lien_ket: ['ket-noi', 'Mở trang Kết nối'] },
   { id: 'bao-viec-moi', nhom: 'chay', ten: 'Báo việc mới', icon: 'telegram', ma_tv: 'bao-viec-moi', bat_nhan: 'Báo việc mới mỗi giờ', mo_ta: 'Gom việc mới thành một tin mỗi giờ.' },
-  { id: 'ban-tin', nhom: 'chay', ten: 'Bản tin sáng và chiều', icon: 'lich', ma_tv: 'ban-tin', bat_nhan: 'Gửi bản tin', nguong: ['gio_ban_tin', 'gio_nhac_chieu'], mo_ta: 'Sáng: quá hạn, hạn hôm nay, 3 ngày tới và lưu ý từ tin mới. Chiều: việc còn mở.' },
+  { id: 'ban-tin', nhom: 'chay', ten: 'Bản tin sáng và chiều', icon: 'lich', ma_tv: 'ban-tin', bat_nhan: 'Gửi bản tin', nguong: ['gio_ban_tin', 'gio_nhac_chieu', 'cho_tra_loi_gio'], mo_ta: 'Sáng: lịch hôm nay, quá hạn, hạn hôm nay, 3 ngày tới, lưu ý từ tin mới và người đang chờ trả lời (Zalo cá nhân, Gmail). Chiều: việc còn mở.' },
   { id: 'bao-cao-tuan', nhom: 'chay', ten: 'Báo cáo tuần', icon: 'lich', ma_tv: 'bao-cao-tuan', bat_nhan: 'Gửi báo cáo tuần', mo_ta: 'Sáng thứ Hai: việc xong, còn mở, quá hạn, tín hiệu Zalo.' },
   { id: 'canh-viec', nhom: 'chay', ten: 'Canh việc mất', icon: 'he-thong', ma_tv: 'canh-viec', bat_nhan: 'Canh việc biến mất', nguong: ['mat_viec', 'mat_viec_mo'], mo_ta: 'So danh sách việc mỗi giờ, báo kèm tên khi mất bất thường.' },
   { id: 'don-cuoi-ngay', nhom: 'chay', ten: 'Dọn cuối ngày', icon: 'lap', ma_tv: 'don-cuoi-ngay', bat_nhan: 'Dời việc chưa xong sang mai', mo_ta: 'Lúc 23h dời việc có hạn chưa xong sang ngày mai. Việc đã dời đủ 3 lần thì tự đánh dấu xong.' },
@@ -58,6 +58,7 @@ const NHAN_NGUONG = {
   yen_den: ['đến', 'giờ sáng'],
   gio_ban_tin: ['Bản tin sáng lúc', 'giờ'],
   gio_nhac_chieu: ['Nhắc chiều lúc', 'giờ'],
+  cho_tra_loi_gio: ['Báo người chờ trả lời sau', 'giờ'],
 };
 
 const DEN_TEN = { xanh: 'Đang chạy', vang: 'Đang chờ', do: 'Đang lỗi', xam: 'Chưa nối', tat: 'Đã tắt' };

@@ -1,0 +1,31 @@
+{
+  "id": "tro-ly-dang-cho",
+  "muc_dich": "Bản tin sáng có lịch hôm nay và danh sách người đang chờ trả lời (Zalo cá nhân, Gmail), có nút Bỏ qua; không gửi gì cho người khác",
+  "duong_dan_duoc_sua": [
+    "src/*",
+    "public/*",
+    "migrations/*",
+    "test/*",
+    "CHANGELOG.md",
+    "spec.md",
+    "package.json",
+    "docs/*",
+    "README.md",
+    "DECISIONS.md",
+    "SECURITY.md"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 15.0,
+    "phut": 120.0,
+    "loai": "lon"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-13T14:04:31"
+}

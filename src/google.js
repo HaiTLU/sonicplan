@@ -221,7 +221,7 @@ export async function hoanTatDangNhap(env, tc, code, goiLai) {
   return email;
 }
 
-async function layTruyCap(env, tc) {
+export async function layTruyCap(env, tc) {
   const [client, tk] = [await docTichHop(env, tc, 'google_client'), await docTichHop(env, tc, 'google')];
   if (!client || !tk) return null;
   if (tk.truy_cap && tk.het_han > Date.now()) return tk.truy_cap;
