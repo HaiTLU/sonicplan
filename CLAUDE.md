@@ -2,9 +2,9 @@
 
 Gom tin Zalo và thư, AI tách việc, đặt lịch, nhắc, dọn cuối ngày, sao lưu, báo sự cố; có trang Claude (trạm gọi Claude Code), bộ nhớ dự án, phân hệ quản lý dự án Viện Hòa Lạc (`src/hoalac/`). Làm sẵn cho nhiều khách (mỗi khách một tổ chức).
 
-Nơi chạy (theo bộ nhớ chung, 05/11/2026): VPS tlu-prod-web-02, `plan.sonicapp.top`, mã ở `~/apps/sonicplan`, CSDL SQLite qua `may-chu/chay.js`. Bản Mac mini và runner GitHub trên Mac đã ngừng; luồng `.github/workflows/trien-khai-mac.yml` không còn máy nhận việc. README còn mô tả cách chạy trên Cloudflare Workers từ giai đoạn đầu.
+Nơi chạy (theo bộ nhớ chung, 05/11/2026): VPS tlu-prod-web-02, `plan.sonicapp.top`, mã ở `~/apps/sonicplan`, CSDL SQLite qua `may-chu/chay.js`. Bản Mac mini đã ngừng; luồng `.github/workflows/trien-khai-mac.yml` giữ tên cũ nhưng nay chạy trên VPS, nên gộp vào `main` là tự triển khai (xem `DEPLOY.md`). README còn mô tả cách chạy trên Cloudflare Workers từ giai đoạn đầu.
 
-Quy tắc chung của PM nạp từ `~/.claude/CLAUDE.md`. Tệp này chỉ ghi phần riêng của kho. Cấu trúc thư mục: `README.md`. Tiến độ và quyết định: `LO_TRINH.md`, `TIEN-DO.md` (phiên mới đọc trước). Lịch sử thay đổi: `CHANGELOG.md`.
+Quy tắc chung của PM nạp từ `~/.claude/CLAUDE.md`. Tệp này chỉ ghi phần riêng của kho. Yêu cầu và tiêu chí: `spec.md`. Kiến trúc: `docs/architecture.md`. Lý do kỹ thuật: `DECISIONS.md`. Rủi ro dữ liệu: `SECURITY.md`. Cấu trúc thư mục: `README.md`. Tiến độ và quyết định: `LO_TRINH.md`, `TIEN-DO.md` (phiên mới đọc trước). Lịch sử thay đổi: `CHANGELOG.md`.
 
 ## Lệnh
 

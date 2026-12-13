@@ -1,0 +1,35 @@
+{
+  "id": "sdlc-dot-1-3",
+  "trang_thai": "DAT",
+  "luc": "2026-12-13T11:29:01",
+  "sha256_hop_dong": "b3abbe4f47894ff15f82c77d8d7a8f416a4a633e5ccdc5d910598aacac257355",
+  "lenh_kiem": [
+    {
+      "lenh": "npm test",
+      "ma_thoat": 0,
+      "dau_ra_cuoi": "n tên mới nhất của người kia (0.764584ms)\n✔ chương trình đọc Zalo gửi thread_id thì lưu thành mã hội thoại có loại; thiếu thì để trống (1.489208ms)\n✔ vá chương trình Zalo: thêm thread_id và tên người nhận, chạy lại không đổi, mã lạ thì từ chối (2.906417ms)\n✔ Google báo Client Secret sai: thông báo tiếng Việt chỉ đúng chỗ sửa (0.87125ms)\n✔ tin cũ mình gửi dưới tên mình: xếp vào cuộc trò chuyện duy nhất quanh đó, mơ hồ thì để nguyên (1.555042ms)\n✔ chuyển tay tin mình gửi sang đúng người: chỉ đụng tin chưa có mã, không đụng nhóm hay tin đã xếp (1.600333ms)\n✔ khung tin đang mở lấy được tin mới hơn bằng sau_id, không lặp tin cũ (0.792958ms)\n✔ tin cũ chưa có mã cùng tên nhóm với một cuộc đã có mã thì nhập chung một mục (0.93975ms)\n✔ Google báo secret sai bằng mô tả khác mã lỗi vẫn ra thông báo tiếng Việt (0.904292ms)\n✔ tin tệp chat riêng (không mã, không tieu_de) nhập chung với cuộc trò chuyện của người gửi, không hiện hai mục (1.538334ms)\n✔ chỉ chủ tổ chức gửi được; mã hội thoại phải đúng dạng; phải có chữ hoặc tệp; giới hạn độ dài và số tệp (74.878792ms)\n✔ tạo lệnh, chương trình đọc Zalo lấy một lần, tải tệp khi đang gửi, báo xong; lệnh khác tổ chức không lấy được (43.563792ms)\n✔ lệnh chờ quá 3 phút thì bỏ, không gửi muộn; lệnh đã lấy mà im lặng thì báo không rõ đã gửi chưa (25.354375ms)\n✔ gửi dồn dập quá 20 lần trong 10 phút thì từ chối (30.270208ms)\n✔ máy chủ Linux: tìm thư mục theo dịch vụ systemd, ghi mã mới và khởi động lại đúng dịch vụ (179.589459ms)\n✔ máy Mac: vẫn dùng ~/.zalo-listener và launchctl như cũ (155.266375ms)\n✔ máy không có chương trình: báo rõ và thoát lỗi, không khởi động lại gì (72.282459ms)\n✔ ảnh, tệp, thu hồi, nhãn dán, bình chọn (1.059167ms)\n✔ thẻ liên kết, danh thiếp, cuộc gọi (0.763625ms)\n✔ chữ có liên kết được tách, bỏ dấu câu cuối (0.223834ms)\n✔ chỉ tải từ máy chủ Zalo (0.134833ms)\n✔ dòng xem nhanh: tin đặc biệt thành câu ngắn (0.520333ms)\nℹ tests 503\nℹ suites 0\nℹ pass 502\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 1\nℹ duration_ms 7396.334041\n"
+    }
+  ],
+  "tep_ngoai_pham_vi": [],
+  "dau_ra_thieu": [],
+  "tep": {
+    ".gitignore": "5fd86dd6473beabb70a5e6541d9f34ba4269992d89373e78a3c5276372e10d0b",
+    "CHANGELOG.md": "d6c03aebefa8c821d7bbd6c8f6b9238168bdf04e0d7b03c458f81ed36522aebb",
+    "CLAUDE.md": "6a6ce525c33f65bdc6abe24ab7a107d31fbf9dcb1119fe1039331234fc1c16be",
+    "DECISIONS.md": "bc3e94565791b445f375e0bbf744e1ba557d933ad8ce4dc50bcb75a7cb191e65",
+    "DEPLOY.md": "dfa20611d0f1b6373dbd4fad1f9831ec06bb39f21d8f9f31185a81eb851e9bdf",
+    "README.md": "6f7ad37a73e6550a2340b60ea9bc1736b87be9235c834863b4dae16b3eaad960",
+    "SECURITY.md": "5de6be774ebd8ac2ec363b51eae8c1e544d3458043ffb03017ca1d96fb994cda",
+    "docs/CHUAN-QUOC-TE.md": "3b48bfdd366b74a3cab2b604a0d5b48146dbb850c2f7603f85c08cba48852aee",
+    "docs/architecture.md": "8c6cc8105525fe0fc8bbe06862bc5daed88174b7af6d02177b025e35f1ceefd3",
+    "sdlc-cham.json": "239bd6977258bb05e1830e9684b6a5f38832c40cdc5e8dfe10a3380ea20be4d8",
+    "spec.md": "fec91094514668e6277347049beda30b9600850bebc674c64ae0b574a4a83c66"
+  },
+  "thay_the": {},
+  "phan_bien": {
+    "ket_luan": "APPROVED",
+    "bao_cao": "/private/tmp/claude-501/s/495832193302/scratchpad/pb-sdlc.md",
+    "sha256_bao_cao": "719466aecde96fbd27c7706b1aa14b09b76576904ce138a10abc7c7ee09eb5c4",
+    "luc": "2026-12-13T11:29:01"
+  }
+}

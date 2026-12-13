@@ -51,4 +51,4 @@ Thử khôi phục 13/10/2026: tải bản sao lưu `sao-luu/tc_namhai/2026-10-1
 |---|---|
 | Kiểm thử tự động cho mọi PR | Đạt (`.github/workflows/kiem-tra.yml`) |
 | Đánh số phiên bản SemVer, nhật ký thay đổi | Đạt (`package.json`, `CHANGELOG.md`) |
-| Quay lại bản cũ | Đạt (Cloudflare giữ các bản Worker trước) |
+| Quay lại bản cũ | Đạt: cách làm và lần diễn tập 13/12/2026 ở `DEPLOY.md` |

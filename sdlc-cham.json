@@ -1,0 +1,54 @@
+{
+  "kh3": {
+    "dat": true,
+    "bang_chung": "spec.md",
+    "_tieu_chi": "Có người duyệt và mốc thời gian"
+  },
+  "yc3": {
+    "dat": true,
+    "bang_chung": "spec.md",
+    "_tieu_chi": "Yêu cầu phi chức năng có số (tốc độ, số người dùng, bảo mật, trợ năng)"
+  },
+  "yc4": {
+    "dat": true,
+    "bang_chung": "spec.md",
+    "_tieu_chi": "Liệt kê vai trò người dùng (kể cả người duyệt, quản trị)"
+  },
+  "pt2": {
+    "dat": true,
+    "bang_chung": ".claude/bien-nhan/canh-zalo-nhac-lai.json",
+    "_tieu_chi": "Thay đổi đi qua PR có người hoặc trợ lý xem (phan-bien-ma)"
+  },
+  "kt3": {
+    "dat": false,
+    "bang_chung": "",
+    "_tieu_chi": "Có bảng kết quả PASS/FAIL theo tiêu chí nghiệm thu, kèm bằng chứng",
+    "ghi_chu": "Chưa làm, để đợt 4."
+  },
+  "kt4": {
+    "dat": true,
+    "bang_chung": "scripts/kiem-tro-nang.mjs",
+    "_tieu_chi": "Đã thử trên điện thoại và kiểm trợ năng (accesslint)",
+    "ghi_chu": "Trình duyệt giả lập điện thoại khổ 390 px, 14 trang, 13/12/2026 (spec.md, PCN6). Chưa thử trên điện thoại thật."
+  },
+  "kt5": {
+    "dat": false,
+    "bang_chung": "",
+    "_tieu_chi": "Đã rà bảo mật (security-audit hoặc tương đương)"
+  },
+  "td4": {
+    "dat": true,
+    "bang_chung": "may-chu/sao-luu-csdl.sh",
+    "_tieu_chi": "Sao lưu dữ liệu trước khi lên bản chính"
+  },
+  "bt1": {
+    "dat": true,
+    "bang_chung": "DEPLOY.md",
+    "_tieu_chi": "Người nhận bảo trì có tên"
+  },
+  "bt3": {
+    "dat": false,
+    "bang_chung": "",
+    "_tieu_chi": "Có kênh nhận báo lỗi và theo dõi lỗi"
+  }
+}
