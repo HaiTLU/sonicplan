@@ -65,3 +65,12 @@ test('trang Kết nối: thẻ MCP đứng riêng, nhắc dán đủ địa ch�
   assert.match(nd, /dau\('zalo', 'Zalo trên VPS'/);
   assert.doesNotMatch(nd, /Zalo trên máy Mac/);
 });
+
+test('trang Kết nối: thẻ và nút Drive kho co lại ở màn điện thoại, không đẩy trang cuộn ngang', () => {
+  const css = readFileSync(join(GOC, 'kieu.css'), 'utf8');
+  assert.match(css, /\.nhom-kn \.ds-kn \{ grid-template-columns: minmax\(0, 1fr\)/, '1fr trần giữ cột rộng theo chữ không ngắt');
+  const nut = css.match(/\.truy-cap-kho \.nut \{[^}]*\}/)[0];
+  assert.match(nut, /white-space: normal/);
+  assert.match(nut, /max-width: 100%/);
+  assert.match(nut, /overflow-wrap: anywhere/);
+});
