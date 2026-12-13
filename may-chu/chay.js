@@ -17,6 +17,7 @@ import { moTram } from './lop-tram.js';
 import { batTay, boc } from './lop-ws.js';
 import { xacDinhPhien } from '../src/phien.js';
 import { taoThongBao } from '../src/thong-bao.js';
+import { baoClaudeTelegram } from '../src/giao-claude.js';
 
 const GOC = resolve(fileURLToPath(import.meta.url), '../..');
 const TOI_DA_THAN = 55 * 1024 * 1024; // kho hồ sơ nhận tệp tới 50 MB, cộng phần đầu multipart
@@ -115,9 +116,12 @@ export function taoMayChu(cauHinh = {}) {
     ),
   };
   // Phòng chat của trang Claude: chạy ngay trong tiến trình này, lưu ở du-lieu/tram/.
-  const tram = moTram(resolve(thuMucDuLieu, 'tram'), { baoNguoi: (tc, tb) => taoThongBao(env, tc, { loai: 'claude', ...tb }) });
+  const tram = moTram(resolve(thuMucDuLieu, 'tram'), { baoNguoi: (tc, tb) => Promise.all([
+    taoThongBao(env, tc, { loai: 'claude', ...tb }),
+    baoClaudeTelegram(env, tc, tb).catch((e) => console.error('Báo Claude qua Telegram lỗi', e.message)),
+  ]) });
   env.TRAM_NOI_BO = tram;
-  // Không khởi tạo thợ Claude Code: Sonicplan không sử dụng gói Max.
+  // Không khởi tạo thợ Claude Code: phần AI của Sonicplan không dùng gói Max. Trạm Claude chỉ chạy khi chủ tổ chức tự giao việc.
   env.SECOND_BRAIN = moSecondBrain({ thuMuc: cfg.SECOND_BRAIN_DIR, toChucId: cfg.SECOND_BRAIN_TO_CHUC });
   const ai = moAi({ taiKhoan: cfg.CF_ACCOUNT_ID, token: cfg.CF_AI_TOKEN });
   if (ai) env.AI = ai;

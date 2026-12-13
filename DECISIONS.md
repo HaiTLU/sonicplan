@@ -14,3 +14,4 @@ Chỉ thêm dòng, không sửa dòng cũ. Quyết định đổi thì ghi dòng
 | 8 | 13/12/2026 | Sao lưu trước mỗi lần triển khai, lỗi thì dừng | Giữ bản đang chạy nguyên vẹn khi có sự cố | `may-chu/cap-nhat.sh` |
 | 9 | 13/12/2026 | Bước `tro-nang` chờ trang dựng xong mới kiểm | Chờ cứng 600 ms làm kết quả lúc có lỗi lúc không | PR 203 |
 | 10 | 13/12/2026 | Cho giao việc tới Claude Code từ Telegram và báo lại kết quả, thay dòng 4; thư và Zalo vẫn chỉ soạn nháp | PM chọn khi duyệt nhóm tính năng trợ lý. Chưa làm, chờ kế hoạch riêng | Trả lời của PM 13/12/2026 |
+| 11 | 13/12/2026 | Làm dòng 10: `/lam` chỉ nhận lệnh chủ tổ chức gõ trong trò chuyện riêng; trần 20 lượt mỗi ngày, 3 phiên cùng lúc; một tài khoản Claude, hết hạn mức thì báo lỗi, không đổi tài khoản | Trần là giả định của người làm, đổi bằng `/tran` | PM chọn "Làm cả bốn" 13/12/2026, `src/giao-claude.js` |
