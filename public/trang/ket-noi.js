@@ -241,7 +241,7 @@ export async function veKetNoi(goc, { moi = false } = {}) {
   const oLenhZalo = h('div');
   const zaloIm = !!(kn.zalo.khoa && kn.zalo.lan_cuoi) && Date.now() - Date.parse(kn.zalo.lan_cuoi.lan_cuoi) > 6 * 3600000;
   const theZalo = h('section', { class: 'bang the-kn' },
-    dau('zalo', 'Zalo cá nhân', 'Tin và tệp Zalo tự về hộp tin, qua chương trình đọc Zalo chạy trên máy chủ hoặc máy Mac.',
+    dau('zalo', 'Zalo trên VPS', 'Tin và tệp Zalo tự về hộp tin, qua chương trình đọc Zalo chạy trên VPS.',
       !kn.zalo.khoa ? 'xam' : !kn.zalo.lan_cuoi ? 'vang' : zaloIm ? 'do' : 'xanh',
       !kn.zalo.khoa ? 'Chưa nối' : !kn.zalo.lan_cuoi ? 'Chờ tín hiệu' : `${zaloIm ? 'Mất từ' : 'Tín hiệu'} ${luc(kn.zalo.lan_cuoi.lan_cuoi)}`),
     zaloIm ? h('p', { class: 'canh-bao-nho', text: 'Trước khi tạo lệnh mới, kiểm máy chạy chương trình đọc Zalo: chương trình có đang chạy không, có mã QR chờ quét không. Lệnh mới không thay được việc quét lại mã QR.' }) : null,
@@ -398,28 +398,31 @@ export async function veKetNoi(goc, { moi = false } = {}) {
     khungMa,
   );
   const mcp = kn.mcp || { co: false };
-  const khungMcp = h('div');
-  const khoiMcp = h('div', { class: 'khoi-api' },
-    h('h3', { text: 'Nối thẳng với Claude (MCP)' }),
-    h('p', { class: 'mo-ta', text: mcp.co ? `Đã có mã MCP. ${mcp.lan_cuoi ? `${mcp.lan_cuoi.ghi_chu}, ${luc(mcp.lan_cuoi.lan_cuoi)}.` : 'Claude chưa tạo hay sửa việc nào.'} Mã chỉ hiện một lần lúc tạo; tạo mã mới thì mã cũ hết dùng.` : 'Cho Claude (claude.ai, ứng dụng điện thoại, Desktop, Claude Code) đọc việc, tin, dự án, ghi nhớ và tạo, sửa việc. Không xóa, không gửi tin.' }),
-    laChu ? h('div', { class: 'hang-nut' },
-      h('button', { class: 'nut nut-chinh', type: 'button', onclick: async (ev) => {
-        ev.target.disabled = true;
-        try {
-          const kq = await api('/api/ket-noi/mcp', { method: 'POST' });
-          khungMcp.replaceChildren(
-            h('p', { class: 'canh-bao-nho', text: 'Chép ngay, sẽ không hiện lại. Địa chỉ dưới chứa mã: giữ kín như mật khẩu.' }),
-            h('p', { class: 'mo-ta', text: 'claude.ai, Desktop, điện thoại: Cài đặt, Connectors, Add custom connector, dán địa chỉ này:' }),
-            oChep(`${kq.dia_chi}/${kq.ma}`),
-            h('p', { class: 'mo-ta', text: 'Claude Code: chạy lệnh này trong Terminal:' }),
-            oChep(`claude mcp add --transport http sonicplan ${kq.dia_chi} --header "Authorization: Bearer ${kq.ma}"`),
-          );
-          ev.target.textContent = 'Tạo mã mới';
-        } catch (e) { bao(e.message, { loi: true }); }
-        ev.target.disabled = false;
-      } }, mcp.co ? 'Tạo mã mới' : 'Tạo mã MCP'),
-      mcp.co ? h('button', { class: 'nut nut-phu', type: 'button', onclick: async () => { await api('/api/ket-noi/mcp', { method: 'DELETE' }); bao('Đã gỡ mã MCP.'); ve(); } }, 'Gỡ mã') : null) : null,
-    khungMcp,
+  const khungMcp = h('div', { style: 'display:grid;gap:10px;min-width:0' });
+  const theMcp = h('section', { class: 'bang the-kn rong' },
+    dau('ai', 'Nối thẳng với Claude (MCP)', 'Cho Claude (claude.ai, ứng dụng điện thoại, Desktop, Claude Code) đọc việc, tin, dự án, ghi nhớ và tạo, sửa việc. Không xóa, không gửi tin.', mcp.co ? 'xanh' : 'xam', mcp.co ? 'Đã có mã' : 'Chưa nối'),
+    h('div', { class: 'khoi-api' },
+      mcp.co ? h('p', { class: 'mo-ta', text: `${mcp.lan_cuoi ? `${mcp.lan_cuoi.ghi_chu}, ${luc(mcp.lan_cuoi.lan_cuoi)}.` : 'Claude chưa tạo hay sửa việc nào.'} Mã chỉ hiện một lần lúc tạo; tạo mã mới thì mã cũ hết dùng.` }) : null,
+      h('p', { class: 'canh-bao-nho', style: 'margin:0 0 12px', text: `Dán vào Claude cả địa chỉ, dạng ${mcp.dia_chi}/<mã>. Chỉ dán tên miền thì Claude báo lỗi đăng nhập.` }),
+      laChu ? h('div', { class: 'hang-nut' },
+        h('button', { class: 'nut nut-chinh', type: 'button', onclick: async (ev) => {
+          ev.target.disabled = true;
+          try {
+            const kq = await api('/api/ket-noi/mcp', { method: 'POST' });
+            khungMcp.replaceChildren(
+              h('p', { class: 'canh-bao-nho', style: 'margin:12px 0 0', text: 'Chép ngay, sẽ không hiện lại. Địa chỉ dưới chứa mã: giữ kín như mật khẩu.' }),
+              h('p', { class: 'mo-ta', style: 'margin:0', text: 'claude.ai, Desktop, điện thoại: thêm trình kết nối tùy chỉnh (custom connector), bấm nút chép rồi dán nguyên địa chỉ này, không gõ tay:' }),
+              oChep(`${kq.dia_chi}/${kq.ma}`),
+              h('p', { class: 'mo-ta', style: 'margin:0', text: 'Claude Code: chạy lệnh này trong Terminal:' }),
+              oChep(`claude mcp add --transport http sonicplan ${kq.dia_chi} --header "Authorization: Bearer ${kq.ma}"`),
+            );
+            ev.target.textContent = 'Tạo mã mới';
+          } catch (e) { bao(e.message, { loi: true }); }
+          ev.target.disabled = false;
+        } }, mcp.co ? 'Tạo mã mới' : 'Tạo mã MCP'),
+        mcp.co ? h('button', { class: 'nut nut-phu', type: 'button', onclick: async () => { await api('/api/ket-noi/mcp', { method: 'DELETE' }); bao('Đã gỡ mã MCP.'); ve(); } }, 'Gỡ mã') : null) : null,
+      khungMcp,
+    ),
   );
   const gh = kn.github;
   const oTokenGh = h('input', { type: 'password', placeholder: 'Token GitHub (github_pat_…)', autocomplete: 'off', 'aria-label': 'Token GitHub' });
@@ -441,7 +444,7 @@ export async function veKetNoi(goc, { moi = false } = {}) {
   );
   const theApi = h('section', { class: 'bang the-kn rong' },
     dau('ai', 'API trong luồng việc', 'Tin về, AI đọc, việc mới ra, rồi báo tiếp tới dịch vụ bạn dùng.', th.ai || th.webhook || nv.co || gh ? 'xanh' : 'xam', th.ai || th.webhook || nv.co || gh ? 'Đã nối' : 'Chưa nối'),
-    h('div', { class: 'luoi-api' }, khoiAi, khoiNhan, khoiVao, khoiMcp, khoiGit),
+    h('div', { class: 'luoi-api' }, khoiAi, khoiNhan, khoiVao, khoiGit),
   );
 
   const theNen = h('section', { class: 'bang the-kn rong' },
@@ -460,6 +463,7 @@ export async function veKetNoi(goc, { moi = false } = {}) {
 
   const nhomThe = [
     ['Tài khoản Google', [['google', theGoogle], ['kho', theKho]]],
+    ['Claude', [['mcp', theMcp]]],
     ['Tin vào', [['zalo', theZalo], ['hop', theHop], ['lich-tlu', theTlu], ['telegram', theTele]]],
     ['Gửi ra', [['thong-bao', theTb], ['lich', theLich], ['api', theApi]]],
     ['Hệ thống', [['claude-may', theTho], ['nen', theNen]]],

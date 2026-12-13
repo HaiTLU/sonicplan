@@ -20,7 +20,7 @@ Tiến độ và quyết định: `LO_TRINH.md`. Kế hoạch đầy đủ nằm
 | `wrangler.jsonc` | Cấu hình Worker: trang tĩnh, D1, R2, Workers AI, hẹn giờ, biến |
 | `src/index.js` | Nhận yêu cầu, thư (Email Routing), chạy tác vụ hẹn giờ |
 | `src/api.js` | API cho giao diện: tổng quan, hộp tin, việc, tệp, kết nối |
-| `src/nhan-zalo.js`, `src/nhan-thu.js`, `src/doc-thu.js` | Nhận tin Zalo từ máy Mac, thư chuyển tiếp, bộ đọc thư MIME tự viết |
+| `src/nhan-zalo.js`, `src/nhan-thu.js`, `src/doc-thu.js` | Nhận tin từ chương trình đọc Zalo, thư chuyển tiếp, bộ đọc thư MIME tự viết |
 | `src/hop-tin.js` | Lưu tin, lưu tệp vào R2, cài đặt từng tổ chức |
 | `src/ai.js`, `src/viec.js` | AI tách việc từ tin, chống trùng việc |
 | `src/tac-vu.js` | Báo việc mới, canh Zalo, canh việc mất, dọn cuối ngày, sao lưu |

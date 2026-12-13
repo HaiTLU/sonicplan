@@ -1,5 +1,5 @@
-// Nhận tin và tệp Zalo từ chương trình trên máy Mac. Giữ đúng các địa chỉ và dạng dữ liệu
-// chương trình đang gửi (zalo-tong-hop, zalo-lenh, zalo-tomtat, zalo-tep), nên máy Mac chỉ cần
+// Nhận tin và tệp Zalo từ chương trình đọc Zalo. Giữ đúng các địa chỉ và dạng dữ liệu
+// chương trình đang gửi (zalo-tong-hop, zalo-lenh, zalo-tomtat, zalo-tep), nên chương trình đó chỉ cần
 // đổi ZALO_WEBHOOK_URL và ZALO_HEADER_VALUE (tên cũ N8N_* vẫn được nhận) trong tệp .env, không phải sửa mã.
 
 import { tomTatTin } from './ai.js';
@@ -28,7 +28,7 @@ function layKhoa(yeuCau) {
   return m ? m[1].trim() : '';
 }
 
-// Chuyển một tin từ máy Mac sang dạng lưu. Tin gửi đi từ chính mình ghi người gửi "Tôi".
+// Chuyển một tin từ chương trình đọc Zalo sang dạng lưu. Tin gửi đi từ chính mình ghi người gửi "Tôi".
 export function chuyenTinZalo(t) {
   return {
     nguon: 'zalo',
@@ -46,7 +46,7 @@ export function chuyenTinZalo(t) {
 // nhìn các tin người kia gửi quanh đó 30 phút. Chỉ khi toàn bộ chúng thuộc đúng một cuộc trò chuyện
 // thì xếp tin vào cuộc đó; có hai người trở lên thì để nguyên, không đoán bừa.
 export async function xepTinGuiDiVaoHoiThoai(env, toChucId) {
-  // Tin tệp từ máy Mac không kèm mã hội thoại và không có tieu_de, nên hiện thành một mục riêng cạnh cuộc trò chuyện của người gửi.
+  // Tin tệp từ chương trình đọc Zalo không kèm mã hội thoại và không có tieu_de, nên hiện thành một mục riêng cạnh cuộc trò chuyện của người gửi.
   // Chat riêng thì tên người gửi chính là tên cuộc trò chuyện: điền tieu_de để bước nhập chung bên dưới ghép đúng cuộc đã có mã.
   await env.CSDL.prepare(
     `UPDATE tin_nhan SET tieu_de = nguoi_gui WHERE to_chuc_id = ?1 AND nguon = 'zalo' AND ma_goc LIKE 'tep-%' AND COALESCE(nhom, '') = ''
@@ -95,7 +95,7 @@ export async function nhanZalo(yeuCau, env, ctx, duongDan) {
   if (!toChucId) return loi(401, 'Mã máy gửi Zalo không đúng. Tạo mã mới ở trang Kết nối.');
 
   if (duongDan === '/nhan/zalo-lenh' && yeuCau.method === 'GET') {
-    await ghiTinHieu(env, toChucId, 'zalo', 'Máy Mac hỏi lệnh');
+    await ghiTinHieu(env, toChucId, 'zalo', 'Chương trình đọc Zalo hỏi lệnh');
     const lenh = await env.CSDL.prepare('SELECT lenh, tu_luc, nhan, tao_luc FROM lenh_cho WHERE to_chuc_id = ?1').bind(toChucId).first();
     if (!lenh) return json({});
     await env.CSDL.prepare('DELETE FROM lenh_cho WHERE to_chuc_id = ?1').bind(toChucId).run();
@@ -103,7 +103,7 @@ export async function nhanZalo(yeuCau, env, ctx, duongDan) {
     return json({ cmd: lenh.lenh, since: lenh.tu_luc, label: lenh.nhan });
   }
 
-  // Gửi tin Zalo do chủ bấm trong Sonicplan: máy Mac lấy lệnh, tải tệp đính kèm, gửi rồi báo kết quả.
+  // Gửi tin Zalo do chủ bấm trong Sonicplan: chương trình đọc Zalo lấy lệnh, tải tệp đính kèm, gửi rồi báo kết quả.
   if (duongDan === '/nhan/zalo-gui-cho' && yeuCau.method === 'GET') return layLenhGui(env, toChucId);
   if (duongDan === '/nhan/zalo-gui-tep' && yeuCau.method === 'GET') return taiTepGui(env, toChucId, new URL(yeuCau.url));
   if (duongDan === '/nhan/zalo-gui-xong' && yeuCau.method === 'POST') return ketThucGui(env, toChucId, await yeuCau.json().catch(() => ({})));

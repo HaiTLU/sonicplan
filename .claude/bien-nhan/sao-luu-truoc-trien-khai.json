@@ -1,29 +1,58 @@
 {
   "id": "sao-luu-truoc-trien-khai",
-  "trang_thai": "DAT",
-  "luc": "2026-12-13T10:20:10",
+  "trang_thai": "KHONG-DAT",
+  "luc": "2026-12-13T10:21:03",
   "sha256_hop_dong": "2edd9ac61e9f630db58b33b206e8cd21c2e198615dad867e8da81fd6799cb93e",
   "lenh_kiem": [
     {
       "lenh": "npm test",
       "ma_thoat": 0,
-      "dau_ra_cuoi": "s)\n✔ tên đổi trên Zalo thì mục hiện tên mới nhất của người kia (0.77725ms)\n✔ máy Mac gửi thread_id thì lưu thành mã hội thoại có loại; thiếu thì để trống (1.64725ms)\n✔ vá chương trình Zalo: thêm thread_id và tên người nhận, chạy lại không đổi, mã lạ thì từ chối (0.891292ms)\n✔ Google báo Client Secret sai: thông báo tiếng Việt chỉ đúng chỗ sửa (1.462792ms)\n✔ tin cũ mình gửi dưới tên mình: xếp vào cuộc trò chuyện duy nhất quanh đó, mơ hồ thì để nguyên (1.582875ms)\n✔ chuyển tay tin mình gửi sang đúng người: chỉ đụng tin chưa có mã, không đụng nhóm hay tin đã xếp (2.3445ms)\n✔ khung tin đang mở lấy được tin mới hơn bằng sau_id, không lặp tin cũ (0.871541ms)\n✔ tin cũ chưa có mã cùng tên nhóm với một cuộc đã có mã thì nhập chung một mục (0.978375ms)\n✔ Google báo secret sai bằng mô tả khác mã lỗi vẫn ra thông báo tiếng Việt (0.354417ms)\n✔ tin tệp chat riêng (không mã, không tieu_de) nhập chung với cuộc trò chuyện của người gửi, không hiện hai mục (1.134875ms)\n✔ chỉ chủ tổ chức gửi được; mã hội thoại phải đúng dạng; phải có chữ hoặc tệp; giới hạn độ dài và số tệp (56.997916ms)\n✔ tạo lệnh, máy Mac lấy một lần, tải tệp khi đang gửi, báo xong; lệnh khác tổ chức không lấy được (26.553541ms)\n✔ lệnh chờ quá 3 phút thì bỏ, không gửi muộn; lệnh đã lấy mà im lặng thì báo không rõ đã gửi chưa (23.24825ms)\n✔ gửi dồn dập quá 20 lần trong 10 phút thì từ chối (27.351667ms)\n✔ máy chủ Linux: tìm thư mục theo dịch vụ systemd, ghi mã mới và khởi động lại đúng dịch vụ (121.752291ms)\n✔ máy Mac: vẫn dùng ~/.zalo-listener và launchctl như cũ (172.064875ms)\n✔ máy không có chương trình: báo rõ và thoát lỗi, không khởi động lại gì (90.210625ms)\n✔ ảnh, tệp, thu hồi, nhãn dán, bình chọn (1.066416ms)\n✔ thẻ liên kết, danh thiếp, cuộc gọi (0.823209ms)\n✔ chữ có liên kết được tách, bỏ dấu câu cuối (0.2275ms)\n✔ chỉ tải từ máy chủ Zalo (0.138208ms)\n✔ dòng xem nhanh: tin đặc biệt thành câu ngắn (0.500708ms)\nℹ tests 492\nℹ suites 0\nℹ pass 491\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 1\nℹ duration_ms 6365.26375\n"
+      "dau_ra_cuoi": " hiện tên mới nhất của người kia (0.80175ms)\n✔ chương trình đọc Zalo gửi thread_id thì lưu thành mã hội thoại có loại; thiếu thì để trống (5.683584ms)\n✔ vá chương trình Zalo: thêm thread_id và tên người nhận, chạy lại không đổi, mã lạ thì từ chối (0.671916ms)\n✔ Google báo Client Secret sai: thông báo tiếng Việt chỉ đúng chỗ sửa (0.691292ms)\n✔ tin cũ mình gửi dưới tên mình: xếp vào cuộc trò chuyện duy nhất quanh đó, mơ hồ thì để nguyên (2.33725ms)\n✔ chuyển tay tin mình gửi sang đúng người: chỉ đụng tin chưa có mã, không đụng nhóm hay tin đã xếp (1.669208ms)\n✔ khung tin đang mở lấy được tin mới hơn bằng sau_id, không lặp tin cũ (0.789625ms)\n✔ tin cũ chưa có mã cùng tên nhóm với một cuộc đã có mã thì nhập chung một mục (0.976291ms)\n✔ Google báo secret sai bằng mô tả khác mã lỗi vẫn ra thông báo tiếng Việt (0.335208ms)\n✔ tin tệp chat riêng (không mã, không tieu_de) nhập chung với cuộc trò chuyện của người gửi, không hiện hai mục (1.143667ms)\n✔ chỉ chủ tổ chức gửi được; mã hội thoại phải đúng dạng; phải có chữ hoặc tệp; giới hạn độ dài và số tệp (57.759417ms)\n✔ tạo lệnh, chương trình đọc Zalo lấy một lần, tải tệp khi đang gửi, báo xong; lệnh khác tổ chức không lấy được (26.939708ms)\n✔ lệnh chờ quá 3 phút thì bỏ, không gửi muộn; lệnh đã lấy mà im lặng thì báo không rõ đã gửi chưa (25.563041ms)\n✔ gửi dồn dập quá 20 lần trong 10 phút thì từ chối (25.2485ms)\n✔ máy chủ Linux: tìm thư mục theo dịch vụ systemd, ghi mã mới và khởi động lại đúng dịch vụ (132.308042ms)\n✔ máy Mac: vẫn dùng ~/.zalo-listener và launchctl như cũ (276.60775ms)\n✔ máy không có chương trình: báo rõ và thoát lỗi, không khởi động lại gì (76.910084ms)\n✔ ảnh, tệp, thu hồi, nhãn dán, bình chọn (1.071125ms)\n✔ thẻ liên kết, danh thiếp, cuộc gọi (0.781792ms)\n✔ chữ có liên kết được tách, bỏ dấu câu cuối (0.221667ms)\n✔ chỉ tải từ máy chủ Zalo (0.12775ms)\n✔ dòng xem nhanh: tin đặc biệt thành câu ngắn (0.473708ms)\nℹ tests 493\nℹ suites 0\nℹ pass 492\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 1\nℹ duration_ms 6385.432042\n"
     }
   ],
-  "tep_ngoai_pham_vi": [],
+  "tep_ngoai_pham_vi": [
+    "README.md",
+    "may-chu/zalo-listener/va-hoi-thoai.mjs",
+    "public/luong.js",
+    "public/trang/ket-noi.js",
+    "public/trang/zalo-soan.js",
+    "public/trang/zalo.js",
+    "src/anh-dai-dien.js",
+    "src/api/tong-quan.js",
+    "src/ban-tin.js",
+    "src/nhan-zalo.js",
+    "src/tac-vu.js",
+    "src/zalo-gui.js",
+    "test/giao-dien.test.js",
+    "test/nghiep-vu.test.js",
+    "test/zalo-gom-hoi-thoai.test.js",
+    "test/zalo-gui.test.js"
+  ],
   "dau_ra_thieu": [],
   "tep": {
-    "CHANGELOG.md": "b395f7ed885bc6c5b6b0be5008336e8df34f915945d98e1a2e563490d553e19e",
-    "may-chu/README.md": "64b5936f3f17ee9a1f00c53c84da59535c1602f9281629672c0d7ed0c9a79604",
-    "may-chu/cap-nhat.sh": "e91ddc564cfc636575ba9dcc3586f1a9b1e76b757fbd6d4f4eea255f8afe7606",
-    "may-chu/sao-luu-csdl.sh": "44ad4bd5fda6cd374826da92052f36f6448363eba92fbac1a1a15bcc46e6fd36",
-    "test/sao-luu-csdl.test.js": "f8258c6f6a3cf768e2ab682ee54088d629bf9217dda535848999da58a79abbb5"
+    "CHANGELOG.md": "51316a0806714399c2bb74fb95dd751b95c89bc5eaa7366ccdc2a5f11df87300",
+    "README.md": "d30e70abe7c4e66c0c03e6451e85210354d339501916fd3af046fb29f970eed2",
+    "may-chu/zalo-listener/va-hoi-thoai.mjs": "8cc2f67f9ee8b1c41db3543e10ec7ecf4a0795975058881e0a883d8b5fd182e0",
+    "public/luong.js": "791d4da43ec01e0e5965b66c06464f1e5834a6cefc35fa907c54a30b1ebfbd2a",
+    "public/trang/ket-noi.js": "fa235d13275c9e1cc6f34133933dc7dd2588834924dacea57d01cfbedae96035",
+    "public/trang/zalo-soan.js": "18973793b6c117cfe2823c246f8ac6a5598298d2c479537679dd93beb7354e9c",
+    "public/trang/zalo.js": "3dd38055a38f0ae3b1cd65f55ecad872b2f851a1d5bcfc24f181773971ad0599",
+    "src/anh-dai-dien.js": "1845b2f8db0ddff7e664f624e42bacacb3887b5f9ba7b1bd0f9c1e01feeb4bc8",
+    "src/api/tong-quan.js": "eafeae8c7e0e2e3427dc963fabe8d3a359df7c495c5690eb2da0be35e5a9725b",
+    "src/ban-tin.js": "109ca29de458c6282a6954f5ebca58e049d7d10e266a18cb31f974ffe0914f6d",
+    "src/nhan-zalo.js": "e6d989b81f5355edea08b90b5dcedda955b5553063e51f4f05e1f81e5204a12b",
+    "src/tac-vu.js": "0775d7328b137492cd37bf3aa2cb9613b09725170c9b1b4d826544258d65a2b4",
+    "src/zalo-gui.js": "1a1e1f99dd3a7dff7fcf786e931224e47629da44a14e58e79fe91f62163842ae",
+    "test/giao-dien.test.js": "51852602921fc00cb2ca842df4b391981ac199757cf8479bd457447e26c2180a",
+    "test/nghiep-vu.test.js": "75effa0e3191f0460fe32f577ba33c69d1a076f059fcd63906069052db934fbc",
+    "test/zalo-gom-hoi-thoai.test.js": "3b1051bd38dae08c4a1c8b346653c486d22ae70c369f17afcec771928ee771db",
+    "test/zalo-gui.test.js": "120951361f59e38a0b69d6f5a7435b388ab13b56ab164b14049dcc45c2967318"
   },
   "thay_the": {},
   "phan_bien": {
     "ket_luan": "APPROVED",
     "bao_cao": "/Users/hainguyen/Brain/Software/sonic/sonicplan/.claude/worktrees/sao-luu-truoc-trien-khai/.claude/bien-nhan/phan-bien-sao-luu-truoc-trien-khai.md",
     "sha256_bao_cao": "06c41a624bfc1da67096430efba06336da644bee1f40558cf67b1038556dc9bb",
-    "luc": "2026-12-13T10:20:10"
+    "luc": "2026-12-13T10:21:03"
   }
 }

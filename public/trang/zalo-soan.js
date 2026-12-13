@@ -1,5 +1,5 @@
 // Khung soạn tin Zalo: gõ chữ, chọn emoji, đính kèm ảnh và tệp (bấm kẹp giấy, kéo thả hoặc dán ảnh), Enter gửi.
-// Chủ tổ chức bấm gửi thì tin đi thật bằng tài khoản Zalo trên máy Mac; người khác hoặc cuộc trò chuyện chưa có mã Zalo
+// Chủ tổ chức bấm gửi thì tin đi thật bằng tài khoản Zalo của chủ, qua chương trình đọc Zalo; người khác hoặc cuộc trò chuyện chưa có mã Zalo
 // thì giữ cách cũ: chép tin và mở Zalo. Không có gì được gửi nếu không có thao tác bấm gửi của người dùng.
 import { api, bao, h, icon, kichThuoc, trang } from './chung.js';
 
@@ -103,7 +103,7 @@ export function khungSoan({ ten, khoa, vungTha, themTam, daGui, lamMoi }) {
     for (const f of tep) fd.append('tep', f, f.name);
     const { id } = await api('/api/zalo/gui', { method: 'POST', body: fd });
     const tam = themTam({ chu, soTep: tep.length });
-    // Theo dõi trạng thái tới khi máy Mac báo xong hoặc lỗi (tối đa khoảng 3 phút, khớp hạn chờ của máy chủ).
+    // Theo dõi trạng thái tới khi chương trình đọc Zalo báo xong hoặc lỗi (tối đa khoảng 3 phút, khớp hạn chờ của máy chủ).
     for (let i = 0; i < 120; i++) {
       await new Promise((x) => setTimeout(x, i < 10 ? 1000 : 2000));
       let tt;
