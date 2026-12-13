@@ -69,6 +69,6 @@ Cơ sở dữ liệu D1 `tro-ly-rieng` đã được tạo và dựng bảng ng�
 4. **Nhận thư.** Cần một tên miền đặt ở Cloudflare. Email, Email Routing, bật cho tên miền, Routing rules, Catch-all: Send to a Worker, chọn `sonicplan`. Gửi Claude tên miền để ghi vào `EMAIL_DOMAIN`. Sau đó trong Gmail đặt chuyển tiếp tới địa chỉ hiện ở trang Kết nối.
 5. **Khóa mã hóa:** `openssl rand -base64 32 | npx wrangler secret put KHOA_MA_HOA` (đã đặt ngày 11/10/2026). Không dán khóa vào chat.
 6. **Bot Telegram.** Nhắn @BotFather, `/newbot`, đặt tên. Người quản trị (email trong `QUAN_TRI`) dán mã bot vào ô ở trang Kết nối, bấm Lưu bot; hệ thống tự đăng ký địa chỉ nhận tin. Sau đó mỗi người bấm Nối Telegram rồi Start.
-7. **Máy Mac nghe Zalo.** Ở trang Kết nối bấm Tạo lệnh, dán lệnh vào Terminal trên máy Mac. Lệnh tự ghi địa chỉ và mã vào `~/.zalo-listener/.env` (giữ bản cũ) rồi khởi động lại chương trình.
+7. **Máy nghe Zalo.** Ở trang Kết nối bấm Tạo lệnh, dán lệnh vào Terminal trên đúng máy chạy chương trình đọc Zalo. Lệnh tự ghi địa chỉ và mã vào tệp `.env` của chương trình (giữ bản cũ) rồi khởi động lại nó. Máy Mac: `~/.zalo-listener`, launchd. Máy chủ Linux: thư mục khai ở dịch vụ `zalo-listener.service`, systemd --user.
 
 Hẹn giờ chạy theo giờ UTC: `0 16 * * *` là 23:00 giờ Việt Nam.

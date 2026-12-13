@@ -195,7 +195,7 @@ export async function nhanZalo(yeuCau, env, ctx, duongDan) {
 }
 
 // Lệnh cài một dòng hiện ở trang Kết nối: curl -fsSL <gốc>/nhan/zalo-cai/<mã> | bash
-// Trả một đoạn lệnh trỏ chương trình đọc Zalo trên Mac về Sonicplan rồi khởi động lại nó.
+// Trả một đoạn lệnh trỏ chương trình đọc Zalo (máy Mac dùng launchd, máy chủ Linux dùng systemd --user) về Sonicplan rồi khởi động lại nó.
 // Chỉ trả khi mã đúng, vì đoạn lệnh có chứa mã.
 export async function lenhCaiZalo(env, khoa, url) {
   if (!/^[a-z0-9]{20,64}$/.test(khoa) || !(await toChucTheoKhoa(env, khoa, 'zalo'))) {
@@ -206,9 +206,17 @@ export async function lenhCaiZalo(env, khoa, url) {
   }
   const diaChi = `${url.origin}/nhan/zalo-tong-hop`;
   const lenh = `#!/bin/bash
-# Nối chương trình đọc Zalo trên máy Mac với Sonicplan.
+# Nối chương trình đọc Zalo trên máy này (Mac hoặc máy chủ Linux) với Sonicplan.
 set -e
 THU_MUC="$HOME/.zalo-listener"
+DICH_VU="zalo-listener.service"
+# Máy chủ Linux: thư mục chương trình lấy theo dịch vụ systemd đang khai.
+THU_MUC_LINUX=$(systemctl --user show "$DICH_VU" -p WorkingDirectory --value 2>/dev/null || true)
+if [ -n "$THU_MUC_LINUX" ] && [ -f "$THU_MUC_LINUX/.env" ]; then
+  THU_MUC="$THU_MUC_LINUX"
+else
+  THU_MUC_LINUX=""
+fi
 if [ ! -f "$THU_MUC/.env" ]; then
   echo "Máy này chưa có chương trình đọc Zalo. Bản cài cho máy mới đang được chuẩn bị."
   exit 1
@@ -219,12 +227,17 @@ grep -vE '^(ZALO_|N8N_)(WEBHOOK_URL|HEADER_NAME|HEADER_VALUE|POLL_URL|SUMMARY_UR
 printf 'ZALO_WEBHOOK_URL=%s\\nZALO_HEADER_NAME=x-zalo-token\\nZALO_HEADER_VALUE=%s\\nN8N_WEBHOOK_URL=%s\\nN8N_HEADER_NAME=x-zalo-token\\nN8N_HEADER_VALUE=%s\\n' '${diaChi}' '${khoa}' '${diaChi}' '${khoa}' >> "$THU_MUC/.env.moi"
 mv "$THU_MUC/.env.moi" "$THU_MUC/.env"
 chmod 600 "$THU_MUC/.env"
+if [ -n "$THU_MUC_LINUX" ]; then
+  systemctl --user restart "$DICH_VU"
+  echo "Xong. Zalo trên máy này đã gửi về Sonicplan. Mở lại trang Kết nối sau vài phút để thấy đèn xanh."
+  exit 0
+fi
 NHAN=$(launchctl list | awk '/zalo/ {print $3; exit}')
 if [ -n "$NHAN" ]; then
   launchctl kickstart -k "gui/$(id -u)/$NHAN"
   echo "Xong. Zalo trên máy này đã gửi về Sonicplan. Mở lại trang Kết nối sau vài phút để thấy đèn xanh."
 else
-  echo "Đã ghi cấu hình nhưng không thấy chương trình đang chạy. Khởi động lại máy Mac để chương trình chạy lại."
+  echo "Đã ghi cấu hình nhưng không thấy chương trình đang chạy. Khởi động lại máy này để chương trình chạy lại."
 fi
 `;
   return new Response(lenh, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
