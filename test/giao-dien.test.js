@@ -52,3 +52,15 @@ test('giao diện: mọi khối prefers-color-scheme có luật tương ứng ch
   assert.match(html, /id="nut-tema"/);
   assert.ok(html.indexOf('/tema.js') < html.indexOf('/kieu.css'), 'tema.js phải nạp trước CSS để không nháy màu');
 });
+
+test('trang Kết nối: thẻ MCP đứng riêng, nhắc dán đủ địa chỉ, thẻ Zalo ghi đúng nơi chạy', () => {
+  const nd = readFileSync(join(GOC, 'trang/ket-noi.js'), 'utf8');
+  const theApi = nd.match(/const theApi = [\s\S]*?\n  \);/)[0];
+  assert.doesNotMatch(theApi, /mcp/i, 'thẻ MCP không nằm trong "API trong luồng việc"');
+  assert.match(nd, /\['mcp', theMcp\]/);
+  const theMcp = nd.match(/const theMcp = [\s\S]*?\n  \);/)[0];
+  assert.match(theMcp, /dau\('ai', 'Nối thẳng với Claude \(MCP\)'/);
+  assert.match(theMcp, /\$\{mcp\.dia_chi\}\/<mã>/, 'luôn hiện dạng địa chỉ đầy đủ, kể cả khi đã có mã');
+  assert.match(nd, /dau\('zalo', 'Zalo trên VPS'/);
+  assert.doesNotMatch(nd, /Zalo trên máy Mac/);
+});
