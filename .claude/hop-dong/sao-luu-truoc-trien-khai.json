@@ -1,0 +1,25 @@
+{
+  "id": "sao-luu-truoc-trien-khai",
+  "muc_dich": "Sao lưu sonicplan.sqlite trước mỗi lần triển khai, giữ 7 bản, lỗi thì dừng trước khi kéo mã mới",
+  "duong_dan_duoc_sua": [
+    "may-chu/cap-nhat.sh",
+    "may-chu/sao-luu-csdl.sh",
+    "may-chu/README.md",
+    "test/sao-luu-csdl.test.js",
+    "CHANGELOG.md"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 5,
+    "phut": 30,
+    "loai": "nho"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-13T10:11:24"
+}

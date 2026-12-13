@@ -1110,7 +1110,9 @@ body.dang-keo-tha, body.dang-keo-tha * { user-select: none; -webkit-user-select:
 .tai-khoan-kn small { color: var(--phu); font-size: 13.5px; }
 .ghi-nho-kn { margin: 0; color: var(--phu); font-size: 13.5px; line-height: 1.5; }
 @media (max-width: 640px) { .tom-tat-kn { grid-template-columns: repeat(2, minmax(0, 1fr)); } .the-kn > summary p { display: none; } }
-.nhom-kn .ds-kn { grid-template-columns: 1fr; gap: 10px; }
+.nhom-kn .ds-kn { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.truy-cap-kho .nut { height: auto; min-height: 40px; max-width: 100%; padding-block: 8px; line-height: 1.35; white-space: normal; overflow-wrap: anywhere; }
+.truy-cap-kho .nut svg { flex: none; }
 
 /* Khối Claude Code trong ngăn sửa việc (public/claude.js) */
 .khoi-claude { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--vach); border-radius: var(--r-vua); background: var(--nen-2); }

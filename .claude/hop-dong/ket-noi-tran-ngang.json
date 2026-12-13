@@ -1,0 +1,24 @@
+{
+  "id": "ket-noi-tran-ngang",
+  "muc_dich": "Trang Kết nối không cuộn ngang ở khổ 360px và 390px dù mở thẻ nào, kể cả Drive kho",
+  "duong_dan_duoc_sua": [
+    "public/trang/ket-noi.js",
+    "public/kieu.css",
+    "test/giao-dien.test.js",
+    "CHANGELOG.md"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 5,
+    "phut": 30,
+    "loai": "nho"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-13T10:33:11"
+}
