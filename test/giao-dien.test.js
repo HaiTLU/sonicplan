@@ -61,6 +61,7 @@ test('trang Kết nối: thẻ MCP đứng riêng, nhắc dán đủ địa ch�
   const theMcp = nd.match(/const theMcp = [\s\S]*?\n  \);/)[0];
   assert.match(theMcp, /dau\('ai', 'Nối thẳng với Claude \(MCP\)'/);
   assert.match(theMcp, /\$\{mcp\.dia_chi\}\/<mã>/, 'luôn hiện dạng địa chỉ đầy đủ, kể cả khi đã có mã');
+  assert.match(theMcp, /overflow-wrap:anywhere', text: `Dán vào Claude/, 'địa chỉ dài tự xuống dòng ở điện thoại');
   assert.match(nd, /dau\('zalo', 'Zalo trên VPS'/);
   assert.doesNotMatch(nd, /Zalo trên máy Mac/);
 });
