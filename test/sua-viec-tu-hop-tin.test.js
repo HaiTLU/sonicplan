@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { d1, dungCsdl } from './csdl-thu.js';
 import { xuLyTin } from '../src/api/tin.js';
+import { xuLyTongQuan } from '../src/api/tong-quan.js';
 import { xuLyViec } from '../src/api/viec.js';
 
 const PHIEN = { email: 'a@b', to_chuc: { id: 't', vai_tro: 'chu' } };
@@ -45,4 +46,15 @@ test('API tin trả đủ mọi cột mà ngăn sửa việc đọc, kể cả k
   const cot = new Set([...ds[1].matchAll(/'(\w+)'/g), ...ngan.matchAll(/\b(?:du|v)\.(\w+)/g)].map((m) => m[1]));
   assert.ok(cot.has('ghi_chu') && cot.has('du_an_id') && cot.has('mau'));
   assert.deepEqual([...cot, 'giao_cho', 'giao_khoa', 'hoi_lai_ngay'].filter((c) => !(c in v)), []);
+});
+
+test('Tổng quan cũ: việc sắp tới và việc đề xuất cũng trả đủ cột cho ngăn sửa việc', async () => {
+  const { db, env } = moi();
+  db.exec("UPDATE viec SET nhom = 'claude_tu_lam'");
+  const kq = await goi(xuLyTongQuan, env, 'GET', '/api/tong-quan');
+  for (const v of [kq.viec_sap_toi[0], kq.de_xuat_claude.viec[0]]) {
+    assert.deepEqual(['buoi', 'ghi_chu', 'du_an_id', 'mau', 'nguon', 'trang_thai', 'giao_cho', 'hoi_lai_ngay'].filter((c) => !(c in v)), []);
+    assert.deepEqual([v.buoi, v.du_an_id, v.mau], ['sang', 5, '3']);
+  }
+  assert.equal(kq.de_xuat_claude.tong, 1);
 });
