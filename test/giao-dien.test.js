@@ -74,3 +74,11 @@ test('trang Kết nối: thẻ và nút Drive kho co lại ở màn điện tho�
   assert.match(nut, /max-width: 100%/);
   assert.match(nut, /overflow-wrap: anywhere/);
 });
+
+test('trang Kết nối: thay khóa AI không phải gỡ trước, lỗi hiện ngay trong thẻ', () => {
+  const nd = readFileSync(join(GOC, 'trang/ket-noi.js'), 'utf8');
+  const khoiAi = nd.match(/const khoiAi = [\s\S]*?\n  \);/)[0];
+  assert.match(khoiAi, /nutThayKhoa, h\('button'[\s\S]*'Gỡ dịch vụ này'/);
+  assert.match(khoiAi, /laChu \? nhapAi : null/, 'ô dán luôn có trong thẻ, kể cả khi đã nối');
+  assert.match(nd, /const nhapAi = [^\n]*loiLuuAi, aiNut\)/, 'câu lỗi nằm cạnh nút lưu');
+});

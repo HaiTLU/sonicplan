@@ -1,0 +1,24 @@
+{
+  "id": "thay-khoa-ai",
+  "muc_dich": "Thay khóa AI không phải gỡ trước; khóa thử hỏng thì giữ khóa cũ và hiện lỗi trong thẻ",
+  "duong_dan_duoc_sua": [
+    "public/trang/ket-noi.js",
+    "test/giao-dien.test.js",
+    "test/thay-khoa-ai.test.js",
+    "CHANGELOG.md"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 5,
+    "phut": 30,
+    "loai": "nho"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-13T10:46:22"
+}
