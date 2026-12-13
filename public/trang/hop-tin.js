@@ -88,7 +88,7 @@ export async function veHopTin(goc, thamSo) {
   const t = trang.tin;
   if (t.loc === 'zalo') t.loc = 'tat-ca'; // bộ lọc Zalo đã chuyển thành tab Zalo
   if (thamSo) t.chon = Number(thamSo);
-  const khungDs = h('div', { class: 'bang ds-tin', 'aria-label': 'Danh sách tin' }, ...[1, 2, 3, 4, 5].map(() => h('div', { style: 'padding:12px 10px' }, xuong(14, '60%'), h('div', { style: 'height:8px' }), xuong(32))));
+  const khungDs = h('div', { class: 'bang ds-tin', role: 'group', 'aria-label': 'Danh sách tin' }, ...[1, 2, 3, 4, 5].map(() => h('div', { style: 'padding:12px 10px' }, xuong(14, '60%'), h('div', { style: 'height:8px' }), xuong(32))));
   const khungDoc = h('div', { class: 'bang doc-tin', 'aria-live': 'polite' });
   const hop = h('div', { class: `hop-tin${t.chon && thamSo ? ' dang-doc' : ''}` }, khungDs, khungDoc);
 

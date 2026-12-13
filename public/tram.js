@@ -169,7 +169,7 @@ function veDs() {
     st.ds.length ? h('ul', {}, ...st.ds.map((p) => h('li', {},
       h('a', { href: `#claude/${p.id}`, ...(p.id === st.chon ? { 'aria-current': 'page' } : {}), onclick: (e) => { e.preventDefault(); chonPhien(p.id); } },
         h('span', { class: 'tram-ds-ten', text: p.tieu_de || 'Phiên chưa đặt tên' }),
-        h('small', {}, p.cho_ban ? h('span', { class: 'tram-nhan-cho', text: 'chờ bạn' }) : p.dang_chay ? h('span', { class: 'cham-chay', 'aria-label': 'Đang chạy' }) : null, p.du_an?.ten ? `${p.du_an.ten} · ` : '', luc(p.cap_nhat)))))) : h('p', { class: 'tram-ds-trong', text: 'Chưa có phiên nào. Gõ yêu cầu ở khung bên phải để bắt đầu.' }),
+        h('small', {}, p.cho_ban ? h('span', { class: 'tram-nhan-cho', text: 'chờ bạn' }) : p.dang_chay ? h('span', { class: 'cham-chay', role: 'img', 'aria-label': 'Đang chạy' }) : null, p.du_an?.ten ? `${p.du_an.ten} · ` : '', luc(p.cap_nhat)))))) : h('p', { class: 'tram-ds-trong', text: 'Chưa có phiên nào. Gõ yêu cầu ở khung bên phải để bắt đầu.' }),
   );
 }
 

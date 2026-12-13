@@ -16,6 +16,7 @@ Memory của PM chuyển từ ThangLong_KB sang kho second-brain (18/10/2026). C
 - Bảng ghép dự án với thư mục ThangLong_KB (`kb_thu_muc`) vẫn còn nhưng thợ không còn ghi kết quả vào KB.
 
 ### Thêm
+- Trợ năng (13/12/2026): bảy khung và nhãn ở trang Việc, Hộp tin, Zalo, Claude có thêm `role` để trình đọc màn hình đọc được nhãn; không đổi giao diện. Bước kiểm `tro-nang` chờ từng trang dựng xong mới kiểm, trang nào quá 20 giây chưa xong thì báo lỗi thay vì bỏ qua.
 - Trang Kết nối (13/12/2026): thẻ "Nối thẳng với Claude (MCP)" đứng riêng ở nhóm Claude, không còn nằm trong mục gập "API trong luồng việc"; luôn nhắc dán cả địa chỉ có `/nhan/mcp/<mã>`. Thẻ Zalo đổi tên thành "Zalo trên VPS". Không đổi cách xác thực, không migration. Địa chỉ dài tự xuống dòng, không làm trang cuộn ngang trên điện thoại.
 - Phần Zalo không còn ghi "máy Mac" (13/12/2026): cảnh báo Telegram, báo cáo tuần, lỗi gửi tin và trang Luồng chỉ đúng chỗ cần kiểm là dịch vụ `zalo-listener` trên VPS và mã QR. Không đổi luồng xử lý.
 - Thẻ Zalo ở trang Kết nối (13/12/2026): đổi tên "Zalo trên máy Mac" thành "Zalo cá nhân", ghi rõ "Mất từ ..." khi quá 6 tiếng không có tín hiệu kèm việc cần kiểm trước khi tạo lệnh mới. Lệnh cài chạy được cả trên máy chủ Linux (dịch vụ systemd `zalo-listener.service`), không chỉ máy Mac.

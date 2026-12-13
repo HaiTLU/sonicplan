@@ -17,6 +17,7 @@ const GOC = path.resolve('public');
 const TRANG = ['tong-quan', 'viec', 'hieu-suat', 'hop-tin', 'hop-tin/1', 'zalo', 'du-an', 'claude', 'tep', 'ghi-nho', 'ket-noi', 'luong', 'nhat-ky', 'du-lieu'];
 const THE_WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const MUC_CHAN = new Set(['serious', 'critical']);
+const CHO_TOI_DA = 20000;
 const loiApi = new Set();
 
 async function dungDuLieu() {
@@ -85,6 +86,22 @@ const { chromium } = await napPlaywright();
 const trinhDuyet = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 const axe = maAxe();
 let soLoi = 0;
+const chuaDung = [];
+
+// Tải lại hẳn từng trang: chỉ đổi phần #... thì trình duyệt coi là cùng một trang và networkidle trả về ngay,
+// axe có lúc gặp khung còn trống nên kết quả lúc có lỗi lúc không. Dựng xong = hết yêu cầu mạng và hết khung xương.
+async function moTrang(tab, t) {
+  try {
+    await tab.goto('about:blank');
+    await tab.goto(`${goc}/#${t}`, { waitUntil: 'networkidle', timeout: CHO_TOI_DA });
+    await tab.waitForFunction(() => document.querySelector('main')?.innerText.trim() && !document.querySelector('main .xuong'), null, { timeout: CHO_TOI_DA });
+    await tab.waitForTimeout(600); // chờ hiệu ứng hiện dần chạy xong rồi mới đo tương phản
+    return true;
+  } catch (e) {
+    if (e.name !== 'TimeoutError') throw e;
+    return false;
+  }
+}
 const loiTrang = [];
 
 for (const cheDo of ['light', 'dark']) {
@@ -93,8 +110,7 @@ for (const cheDo of ['light', 'dark']) {
     const tab = await ctx.newPage();
     tab.on('pageerror', (e) => loiTrang.push(`${cheDo} ${rong}px: ${e.message}`));
     for (const t of TRANG) {
-      await tab.goto(`${goc}/#${t}`, { waitUntil: 'networkidle' });
-      await tab.waitForTimeout(600);
+      if (!await moTrang(tab, t)) { chuaDung.push(`${cheDo} ${rong}px #${t}`); continue; }
       if (process.env.CHUP) await tab.screenshot({ path: `${process.env.CHUP}/${cheDo}-${rong}-${t.replace('/', '-')}.png`, fullPage: false });
       await tab.addScriptTag({ content: axe });
       const kq = await tab.evaluate((the) => window.axe.run(document, { runOnly: { type: 'tag', values: the }, resultTypes: ['violations'] }), THE_WCAG);
@@ -117,4 +133,5 @@ if (loiTrang.length) {
 }
 if (loiApi.size) console.log(`\nAPI thử trả lỗi (chỉ nhắc): ${[...loiApi].join('; ')}`);
 console.log(soLoi ? `\n${soLoi} lỗi trợ năng mức nghiêm trọng.` : '\nKhông có lỗi trợ năng mức nghiêm trọng (WCAG 2.2 A, AA).');
-process.exit(soLoi || loiTrang.length ? 1 : 0);
+if (chuaDung.length) console.log(`\nTrang chưa dựng xong sau ${CHO_TOI_DA / 1000} giây, chưa kiểm được: ${chuaDung.join('; ')}`);
+process.exit(soLoi || loiTrang.length || chuaDung.length ? 1 : 0);
