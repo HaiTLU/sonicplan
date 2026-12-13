@@ -1,0 +1,29 @@
+{
+  "id": "sao-luu-truoc-trien-khai",
+  "trang_thai": "DAT",
+  "luc": "2026-12-13T10:20:10",
+  "sha256_hop_dong": "2edd9ac61e9f630db58b33b206e8cd21c2e198615dad867e8da81fd6799cb93e",
+  "lenh_kiem": [
+    {
+      "lenh": "npm test",
+      "ma_thoat": 0,
+      "dau_ra_cuoi": "s)\n✔ tên đổi trên Zalo thì mục hiện tên mới nhất của người kia (0.77725ms)\n✔ máy Mac gửi thread_id thì lưu thành mã hội thoại có loại; thiếu thì để trống (1.64725ms)\n✔ vá chương trình Zalo: thêm thread_id và tên người nhận, chạy lại không đổi, mã lạ thì từ chối (0.891292ms)\n✔ Google báo Client Secret sai: thông báo tiếng Việt chỉ đúng chỗ sửa (1.462792ms)\n✔ tin cũ mình gửi dưới tên mình: xếp vào cuộc trò chuyện duy nhất quanh đó, mơ hồ thì để nguyên (1.582875ms)\n✔ chuyển tay tin mình gửi sang đúng người: chỉ đụng tin chưa có mã, không đụng nhóm hay tin đã xếp (2.3445ms)\n✔ khung tin đang mở lấy được tin mới hơn bằng sau_id, không lặp tin cũ (0.871541ms)\n✔ tin cũ chưa có mã cùng tên nhóm với một cuộc đã có mã thì nhập chung một mục (0.978375ms)\n✔ Google báo secret sai bằng mô tả khác mã lỗi vẫn ra thông báo tiếng Việt (0.354417ms)\n✔ tin tệp chat riêng (không mã, không tieu_de) nhập chung với cuộc trò chuyện của người gửi, không hiện hai mục (1.134875ms)\n✔ chỉ chủ tổ chức gửi được; mã hội thoại phải đúng dạng; phải có chữ hoặc tệp; giới hạn độ dài và số tệp (56.997916ms)\n✔ tạo lệnh, máy Mac lấy một lần, tải tệp khi đang gửi, báo xong; lệnh khác tổ chức không lấy được (26.553541ms)\n✔ lệnh chờ quá 3 phút thì bỏ, không gửi muộn; lệnh đã lấy mà im lặng thì báo không rõ đã gửi chưa (23.24825ms)\n✔ gửi dồn dập quá 20 lần trong 10 phút thì từ chối (27.351667ms)\n✔ máy chủ Linux: tìm thư mục theo dịch vụ systemd, ghi mã mới và khởi động lại đúng dịch vụ (121.752291ms)\n✔ máy Mac: vẫn dùng ~/.zalo-listener và launchctl như cũ (172.064875ms)\n✔ máy không có chương trình: báo rõ và thoát lỗi, không khởi động lại gì (90.210625ms)\n✔ ảnh, tệp, thu hồi, nhãn dán, bình chọn (1.066416ms)\n✔ thẻ liên kết, danh thiếp, cuộc gọi (0.823209ms)\n✔ chữ có liên kết được tách, bỏ dấu câu cuối (0.2275ms)\n✔ chỉ tải từ máy chủ Zalo (0.138208ms)\n✔ dòng xem nhanh: tin đặc biệt thành câu ngắn (0.500708ms)\nℹ tests 492\nℹ suites 0\nℹ pass 491\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 1\nℹ duration_ms 6365.26375\n"
+    }
+  ],
+  "tep_ngoai_pham_vi": [],
+  "dau_ra_thieu": [],
+  "tep": {
+    "CHANGELOG.md": "b395f7ed885bc6c5b6b0be5008336e8df34f915945d98e1a2e563490d553e19e",
+    "may-chu/README.md": "64b5936f3f17ee9a1f00c53c84da59535c1602f9281629672c0d7ed0c9a79604",
+    "may-chu/cap-nhat.sh": "e91ddc564cfc636575ba9dcc3586f1a9b1e76b757fbd6d4f4eea255f8afe7606",
+    "may-chu/sao-luu-csdl.sh": "44ad4bd5fda6cd374826da92052f36f6448363eba92fbac1a1a15bcc46e6fd36",
+    "test/sao-luu-csdl.test.js": "f8258c6f6a3cf768e2ab682ee54088d629bf9217dda535848999da58a79abbb5"
+  },
+  "thay_the": {},
+  "phan_bien": {
+    "ket_luan": "APPROVED",
+    "bao_cao": "/Users/hainguyen/Brain/Software/sonic/sonicplan/.claude/worktrees/sao-luu-truoc-trien-khai/.claude/bien-nhan/phan-bien-sao-luu-truoc-trien-khai.md",
+    "sha256_bao_cao": "06c41a624bfc1da67096430efba06336da644bee1f40558cf67b1038556dc9bb",
+    "luc": "2026-12-13T10:20:10"
+  }
+}
