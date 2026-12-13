@@ -27,7 +27,7 @@ test('chỉ chủ tổ chức gửi được; mã hội thoại phải đúng d�
   assert.equal((await doc(await taoLenhGui(env, 't', chu, yeuCau({ khoa: 'nhom:1', noi_dung: 'a' }, Array.from({ length: 6 }, (_, i) => ({ ten: `f${i}.pdf` })))))).ma, 400);
 });
 
-test('tạo lệnh, máy Mac lấy một lần, tải tệp khi đang gửi, báo xong; lệnh khác tổ chức không lấy được', async () => {
+test('tạo lệnh, chương trình đọc Zalo lấy một lần, tải tệp khi đang gửi, báo xong; lệnh khác tổ chức không lấy được', async () => {
   const { env, db } = dung();
   const r = await doc(await taoLenhGui(env, 't', chu, yeuCau({ khoa: 'nhom:77', noi_dung: 'Chào cả nhà 😀' }, [{ ten: 'bao-cao.pdf', nd: 'PDFDATA' }])));
   assert.ok(r.id);

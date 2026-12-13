@@ -1,4 +1,4 @@
-// Gửi tin Zalo từ Sonicplan. Chỉ chủ tổ chức bấm gửi trong giao diện mới tạo lệnh; chương trình Zalo trên máy Mac
+// Gửi tin Zalo từ Sonicplan. Chỉ chủ tổ chức bấm gửi trong giao diện mới tạo lệnh; chương trình đọc Zalo
 // lấy lệnh bằng mã riêng của nó và gửi thật bằng tài khoản Zalo của chủ. Không có lệnh nào được tạo tự động:
 // thợ Claude và các tác vụ hẹn giờ không gọi hàm tạo lệnh ở đây.
 
@@ -7,7 +7,7 @@ import { json, loi } from './tien-ich.js';
 
 export const TOI_DA_CHU = 2000;
 export const TOI_DA_TEP = 5;
-const HET_HAN_CHO_MS = 3 * 60_000; // máy Mac không lấy lệnh trong 3 phút thì bỏ, không gửi muộn bất ngờ
+const HET_HAN_CHO_MS = 3 * 60_000; // chương trình đọc Zalo không lấy lệnh trong 3 phút thì bỏ, không gửi muộn bất ngờ
 const HET_HAN_DANG_MS = 3 * 60_000; // đã lấy mà không báo kết quả: không rõ đã gửi chưa, để chủ tự kiểm trong Zalo
 const TOI_DA_MOI_10_PHUT = 20;
 const RE_KHOA = /^(nhom|ca-nhan):(\d{1,30})$/;
@@ -17,9 +17,9 @@ async function donQuaHan(env, tc, bayGio = Date.now()) {
   const dang = new Date(bayGio - HET_HAN_DANG_MS).toISOString();
   const luc = new Date(bayGio).toISOString();
   await env.CSDL.prepare(`UPDATE zalo_gui SET trang_thai = 'loi', loi = ?1, cap_nhat_luc = ?2 WHERE to_chuc_id = ?3 AND trang_thai = 'cho' AND tao_luc < ?4`)
-    .bind('Máy Mac không nhận lệnh trong 3 phút nên tin chưa được gửi. Kiểm chương trình Zalo ở trang Kết nối.', luc, tc, cho).run();
+    .bind('Chương trình đọc Zalo không nhận lệnh trong 3 phút nên tin chưa được gửi. Kiểm dịch vụ zalo-listener trên VPS và mã QR.', luc, tc, cho).run();
   await env.CSDL.prepare(`UPDATE zalo_gui SET trang_thai = 'loi', loi = ?1, cap_nhat_luc = ?2 WHERE to_chuc_id = ?3 AND trang_thai = 'dang' AND cap_nhat_luc < ?4`)
-    .bind('Máy Mac đã nhận lệnh nhưng không báo kết quả. Mở Zalo xem tin đã gửi chưa trước khi gửi lại.', luc, tc, dang).run();
+    .bind('Chương trình đọc Zalo đã nhận lệnh nhưng không báo kết quả. Mở Zalo xem tin đã gửi chưa trước khi gửi lại.', luc, tc, dang).run();
 }
 
 // Giao diện: tạo một lệnh gửi (multipart: khoa, noi_dung, tep). Trả { id }.
@@ -62,7 +62,7 @@ export async function trangThaiGui(env, tc, url) {
   return json({ ds: results });
 }
 
-// ---- Phía máy Mac (mã riêng của chương trình Zalo) ----
+// ---- Phía chương trình đọc Zalo (dùng mã riêng) ----
 
 // Lấy lệnh cũ nhất đang chờ và đánh dấu đang gửi; không có thì trả {}.
 export async function layLenhGui(env, tc) {

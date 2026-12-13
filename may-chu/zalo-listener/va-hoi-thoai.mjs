@@ -1,4 +1,4 @@
-// Vá chương trình đọc Zalo trên máy Mac để mỗi cuộc trò chuyện chỉ là một mục trong Sonicplan:
+// Vá chương trình đọc Zalo để mỗi cuộc trò chuyện chỉ là một mục trong Sonicplan:
 //  - gửi kèm mã hội thoại (thread_id), Sonicplan gom tin theo mã chứ không theo tên;
 //  - tin mình gửi đi được ghi dưới tên người nhận, không còn thành một "người" riêng mang tên mình;
 //  - gửi tin về Sonicplan mỗi 30 giây khi có tin mới, thay vì chờ lô hàng giờ;

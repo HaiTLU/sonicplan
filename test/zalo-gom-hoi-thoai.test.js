@@ -51,7 +51,7 @@ test('tên đổi trên Zalo thì mục hiện tên mới nhất của người 
   assert.equal(ds[0].ten, 'An Nguyễn');
 });
 
-test('máy Mac gửi thread_id thì lưu thành mã hội thoại có loại; thiếu thì để trống', () => {
+test('chương trình đọc Zalo gửi thread_id thì lưu thành mã hội thoại có loại; thiếu thì để trống', () => {
   assert.equal(chuyenTinZalo({ id: 1, thread: 'Minh', thread_id: '123', type: 'ca-nhan', sender: 'Tôi', time: '2026-10-14T01:00:00Z', text: 'x' }).ma_hoi_thoai, 'ca-nhan:123');
   assert.equal(chuyenTinZalo({ id: 2, thread: 'Nhóm', thread_id: '77', type: 'nhom', sender: 'A', time: '2026-10-14T01:00:00Z', text: 'x' }).ma_hoi_thoai, 'nhom:77');
   assert.equal(chuyenTinZalo({ id: 3, thread: 'Minh', type: 'ca-nhan', sender: 'Minh', time: '2026-10-14T01:00:00Z', text: 'x' }).ma_hoi_thoai, null);

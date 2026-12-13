@@ -91,7 +91,7 @@ test('lịch .ics: mốc dự án (loai=moc) dùng mã UID riêng, không trùng
   assert.equal((ics.match(/BEGIN:VEVENT/g) || []).length, 2);
 });
 
-test('tin Zalo từ máy Mac: nhóm và tin riêng được tách đúng', () => {
+test('tin từ chương trình đọc Zalo: nhóm và tin riêng được tách đúng', () => {
   const nhom = chuyenTinZalo({ id: '9', thread: 'Phòng Đào tạo', type: 'nhom', sender: 'Lan', time: '2026-10-11T01:00:00Z', text: 'Họp 14h' });
   assert.equal(nhom.nhom, 'Phòng Đào tạo');
   assert.equal(nhom.tieu_de, null);

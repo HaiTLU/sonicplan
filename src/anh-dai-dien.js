@@ -1,4 +1,4 @@
-// Ảnh đại diện Zalo: chương trình trên máy Mac gửi kèm địa chỉ ảnh của cuộc trò chuyện và của người gửi.
+// Ảnh đại diện Zalo: chương trình đọc Zalo gửi kèm địa chỉ ảnh của cuộc trò chuyện và của người gửi.
 // Tải về một lần, lưu vào kho tệp rồi phục vụ qua /api/anh/<mã>; đổi ảnh trên Zalo thì địa chỉ đổi và ảnh được tải lại.
 
 import { choPhepMayChu } from './zalo-ngoai.js';
