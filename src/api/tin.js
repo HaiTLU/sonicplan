@@ -56,7 +56,8 @@ async function motTin(env, tc, id) {
   if (!tin) return loi(404, 'Không tìm thấy tin này.');
   const [tep, viec] = await env.CSDL.batch([
     env.CSDL.prepare(`SELECT id, ten, loai, kich_thuoc, ${COT_DRIVE} FROM tep WHERE tin_nhan_id = ?1 AND to_chuc_id = ?2`).bind(id, tc),
-    env.CSDL.prepare('SELECT id, tieu_de, han_ngay, gio_hen, trang_thai FROM viec WHERE tin_nhan_id = ?1 AND to_chuc_id = ?2').bind(id, tc),
+    // Trả trọn việc như GET /api/viec/<id>: ngăn sửa việc gửi lại mọi ô, thiếu cột nào thì lưu sẽ xóa trống cột đó.
+    env.CSDL.prepare('SELECT * FROM viec WHERE tin_nhan_id = ?1 AND to_chuc_id = ?2').bind(id, tc),
     env.CSDL.prepare('UPDATE tin_nhan SET da_xem = 1 WHERE id = ?1 AND to_chuc_id = ?2').bind(id, tc),
   ]);
   return json({ tin: { ...tin, da_xem: 1 }, tep: tep.results, viec: viec.results, chan: tuyChonChan(tin) });
