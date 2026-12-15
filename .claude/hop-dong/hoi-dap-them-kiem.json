@@ -1,0 +1,21 @@
+{
+  "id": "hoi-dap-them-kiem",
+  "muc_dich": "Thêm kiểm thử hỏi đáp Telegram: báo lỗi khi bỏ điều kiện laCauHoi ở src/telegram.js hoặc bỏ luuChatTelegram sau khi trả lời; không đổi mã chạy thật",
+  "duong_dan_duoc_sua": [
+    "test/hoi-dap-telegram.test.js"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 5,
+    "phut": 30,
+    "loai": "nho"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-15T21:21:42"
+}
