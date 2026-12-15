@@ -1,7 +1,7 @@
 // Trang Trợ lý: đề xuất đang chờ duyệt và lịch sử 7 ngày. Mọi hành động chỉ chạy khi bấm Duyệt (xem src/de-xuat-tro-ly.js).
 import { api, bao, h, khungLoi, luc, thay, trang, xuong } from './chung.js';
 
-const TEN_LOAI = { nhap_tra_loi: 'Nháp trả lời', doi_han: 'Dời hạn', xep_du_an: 'Xếp dự án', tao_viec: 'Tạo việc' };
+const TEN_LOAI = { nhap_tra_loi: 'Nháp trả lời', doi_han: 'Dời hạn', xep_du_an: 'Xếp dự án', tao_viec: 'Tạo việc', dat_lich: 'Đặt giờ' };
 const TEN_TT = { duyet: 'Đã duyệt', bo: 'Đã bỏ', het_han: 'Hết hạn', loi: 'Chưa làm được', dang_chay: 'Đang chạy' };
 const ngay = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : 'chưa có');
 
@@ -23,16 +23,23 @@ function chiTiet(dx) {
       laySua: () => (o.value.trim() !== d.ban_nhap ? { ban_nhap: o.value.trim() } : null),
     };
   }
-  if (dx.loai === 'doi_han' || dx.loai === 'tao_viec') {
-    const cu = dx.loai === 'doi_han' ? d.han_moi : d.han_ngay;
-    const o = h('input', { type: 'date', value: cu || '', 'aria-label': 'Hạn' });
+  if (dx.loai === 'doi_han' || dx.loai === 'tao_viec' || dx.loai === 'dat_lich') {
+    const cu = { doi_han: d.han_moi, tao_viec: d.han_ngay, dat_lich: d.ngay }[dx.loai];
+    const gioCu = dx.loai === 'dat_lich' ? d.gio : d.gio_hen;
+    const o = h('input', { type: 'date', value: cu || '', 'aria-label': 'Ngày' });
+    const g = dx.loai === 'doi_han' ? null : h('input', { type: 'time', value: gioCu || '', 'aria-label': 'Giờ' });
     const ten = dx.loai === 'tao_viec' ? h('input', { type: 'text', value: d.tieu_de, maxlength: 200, 'aria-label': 'Tên việc' }) : null;
-    const moTa = dx.loai === 'doi_han' ? `Việc: ${d.viec}. Hạn cũ ${ngay(d.han_cu)}.` : `Từ tin của ${d.nguoi}: "${d.trich}"`;
+    const moTa = {
+      doi_han: `Việc: ${d.viec}. Hạn cũ ${ngay(d.han_cu)}.`,
+      tao_viec: `Từ tin của ${d.nguoi}: "${d.trich}"`,
+      dat_lich: `Việc: ${d.viec}. Giờ cũ: ${d.gio_cu ? `${d.gio_cu} ngày ${ngay(d.ngay_cu)}` : 'chưa có'}. Duyệt thì Google Lịch đổi theo, không mời ai.`,
+    }[dx.loai];
     return {
-      phan: [h('p', { class: 'mo-ta', text: moTa }), h('div', { class: 'hang-sua-dx' }, ten, h('label', {}, 'Hạn ', o))],
+      phan: [h('p', { class: 'mo-ta', text: moTa }), h('div', { class: 'hang-sua-dx' }, ten, h('label', {}, dx.loai === 'doi_han' ? 'Hạn ' : 'Ngày ', o), g ? h('label', {}, 'Giờ ', g) : null)],
       laySua: () => {
         const s = {};
         if (o.value !== (cu || '')) s.han_moi = o.value || null;
+        if (g && g.value !== (gioCu || '')) s.gio = g.value || null;
         if (ten && ten.value.trim() !== d.tieu_de) s.tieu_de = ten.value.trim();
         return Object.keys(s).length ? s : null;
       },

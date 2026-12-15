@@ -1,0 +1,25 @@
+{
+  "id": "duet-b-lich",
+  "muc_dich": "Duet B: trợ lý đề xuất đặt hoặc dời giờ một việc (sự kiện Google Lịch đồng bộ qua dongBoViec có sẵn), chỉ chạy sau khi duyệt; không mời khách, không xóa sự kiện, không gọi Google trước khi duyệt",
+  "duong_dan_duoc_sua": [
+    "src/de-xuat-tro-ly.js",
+    "public/trang/tro-ly.js",
+    "public/kieu.css",
+    "test/de-xuat-tro-ly.test.js",
+    "CHANGELOG.md"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 5,
+    "phut": 30,
+    "loai": "nho"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-15T10:30:33"
+}

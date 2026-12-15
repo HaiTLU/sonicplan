@@ -7,6 +7,7 @@ import { boDeXuat, dsDeXuat, duyetDeXuat, motDeXuat, gomDauVao, kiemDeXuat, laNh
 import { biMatWebhook, nhanWebhook } from '../src/telegram.js';
 import { xuLyDeXuatTroLy } from '../src/api/de-xuat-tro-ly.js';
 import { maHoa } from '../src/ma-hoa.js';
+import { dongBoViec } from '../src/google.js';
 
 const KHOA = Buffer.alloc(32, 7).toString('base64');
 const BAY = '2026-12-15T03:00:00.000Z'; // 10h sáng 15/12 giờ Việt Nam
@@ -302,6 +303,72 @@ test('xếp dự án không ghi đè dự án thầy đã tự xếp', async () 
   const id = await coDeXuat(env, db, 'xep_du_an', { viec_id: v, du_an_id: b });
   assert.equal((await duyetDeXuat(env, 't', id, {}, BAY)).ma, 422);
   assert.equal(db.prepare('SELECT du_an_id FROM viec WHERE id = ?').get(v).du_an_id, a);
+});
+
+test('đặt giờ: kiểm ngày giờ, nhận việc trong lịch 7 ngày, tạo việc kèm giờ hẹn', async () => {
+  const dv = {
+    homNay: '2026-12-15', gioNay: '10:00', tin: [{ id: 5, chu: 'Mai 9h họp nhé', nguoi: 'Lan' }], cho: [], du_an: [],
+    viec: [{ id: 1, tieu_de: 'Báo cáo', han_ngay: '2026-12-10' }],
+    lich: [{ id: 2, tieu_de: 'Họp giao ban', han_ngay: '2026-12-16', gio_hen: '09:00' }],
+  };
+  const k = (x) => kiemDeXuat({ tieu_de: 'T', ly_do: 'L', ...x }, dv);
+  assert.equal(k({ loai: 'dat_lich', viec_id: 2, han_moi: '2026-12-16', gio: '14:00' }).khoa, 'dat_lich:2:2026-12-16T14:00');
+  assert.equal(k({ loai: 'dat_lich', viec_id: 1, han_moi: '2026-12-17', gio: '08:30' }).du_lieu.gio_cu, null);
+  assert.equal(k({ loai: 'dat_lich', viec_id: 2, han_moi: '2026-12-16', gio: '09:00' }), null, 'không đổi gì');
+  assert.equal(k({ loai: 'dat_lich', viec_id: 2, han_moi: '2026-12-15', gio: '09:30' }), null, 'giờ đã qua');
+  assert.equal(k({ loai: 'dat_lich', viec_id: 2, han_moi: '2026-12-16', gio: '9h' }), null);
+  assert.equal(k({ loai: 'dat_lich', viec_id: 2, han_moi: '2026-12-16', gio: '24:00' }), null);
+  assert.equal(k({ loai: 'dat_lich', viec_id: 9, han_moi: '2026-12-16', gio: '14:00' }), null);
+  assert.equal(k({ loai: 'tao_viec', tin_id: 5, han_moi: '2026-12-16', gio: '09:00' }).du_lieu.gio_hen, '09:00');
+  assert.equal(k({ loai: 'tao_viec', tin_id: 5, gio: '09:00' }).du_lieu.gio_hen, null, 'giờ không có ngày thì bỏ');
+});
+
+test('đặt giờ: quét không gọi Google; chỉ sau Duyệt việc mới đổi; đồng bộ Lịch không mời khách, không xóa sự kiện', async () => {
+  const { db, env } = await moi();
+  db.prepare(`INSERT INTO viec (id, to_chuc_id, tieu_de, han_ngay, gio_hen, trang_thai, tao_luc, cap_nhat_luc, google_task_id, lich_event_id, can_dong_bo)
+    VALUES (7, 't', 'Họp giao ban', '2026-12-16', '09:00', 'mo', '2026-12-10', '2026-12-10', 'gt', 'ev7', 0)`).run();
+  const ai = aiTra([{ loai: 'dat_lich', tieu_de: 'Dời họp giao ban sang 14h', ly_do: 'Trùng giờ', viec_id: 7, han_moi: '2026-12-16', gio: '14:00' }]);
+  await voiMang(async () => { assert.equal((await quetMotToChuc(env, 't', BAY, { goiAi: ai })).moi.length, 1); });
+  const v0 = db.prepare('SELECT gio_hen, can_dong_bo FROM viec WHERE id = 7').get();
+  assert.deepEqual({ ...v0 }, { gio_hen: '09:00', can_dong_bo: 0 }, 'chưa duyệt thì không đổi');
+  const id = db.prepare("SELECT id FROM de_xuat_tro_ly WHERE loai = 'dat_lich'").get().id;
+  assert.equal((await duyetDeXuat(env, 't', id, { sua: { gio: '15:30' } }, BAY)).ok, true);
+  const v1 = db.prepare('SELECT han_ngay, gio_hen, can_dong_bo FROM viec WHERE id = 7').get();
+  assert.deepEqual({ ...v1 }, { han_ngay: '2026-12-16', gio_hen: '15:30', can_dong_bo: 1 });
+  assert.equal((await duyetDeXuat(env, 't', id, { sua: { gio: '25:00' } }, BAY)).ma, 409);
+  const goi = [];
+  const that = globalThis.fetch;
+  globalThis.fetch = async (u, o = {}) => {
+    goi.push({ u: String(u), m: o.method || 'GET', b: o.body ? JSON.parse(o.body) : null });
+    return Response.json({ id: 'ev7', items: [], updated: new Date().toISOString() });
+  };
+  try { await dongBoViec(env, 't', 'tok'); } finally { globalThis.fetch = that; }
+  const lich = goi.filter((x) => x.u.includes('/calendar/v3/'));
+  const sua = lich.find((x) => x.u.includes('/events/ev7') && x.m !== 'GET');
+  assert.ok(sua, 'sự kiện ev7 phải được cập nhật');
+  assert.equal(sua.b.start.dateTime, '2026-12-16T15:30:00');
+  for (const x of lich) {
+    assert.notEqual(x.m, 'DELETE');
+    assert.equal(x.b?.attendees, undefined, 'không mời khách');
+    assert.doesNotMatch(x.u, /sendUpdates/);
+  }
+});
+
+test('đặt giờ: sửa sai bị từ chối; giờ đã qua lúc duyệt thì không chạy', async () => {
+  const { db, env } = await moi();
+  db.prepare(`INSERT INTO viec (id, to_chuc_id, tieu_de, han_ngay, gio_hen, trang_thai, tao_luc, cap_nhat_luc) VALUES (8, 't', 'Họp', '2026-12-15', '16:00', 'mo', '2026-12-10', '2026-12-10')`).run();
+  const id = await coDeXuat(env, db, 'dat_lich', { viec_id: 8, ngay: '2026-12-15', gio: '10:30', ngay_cu: '2026-12-15', gio_cu: '16:00', viec: 'Họp' });
+  for (const s of [{ gio: '25:00' }, { gio: '9h' }, { han_moi: '2026-02-30' }, { han_moi: '2027-06-01' }, { gio: '09:00' }]) {
+    assert.equal((await duyetDeXuat(env, 't', id, { sua: s }, BAY)).ma, 400, JSON.stringify(s));
+  }
+  // Đề xuất 10:30 hôm nay, duyệt lúc 14:00: không đổi việc.
+  const kq = await duyetDeXuat(env, 't', id, {}, '2026-12-15T07:00:00.000Z');
+  assert.equal(kq.ma, 422);
+  assert.equal(db.prepare('SELECT gio_hen FROM viec WHERE id = 8').get().gio_hen, '16:00');
+});
+
+test('quét mã: không có đường mời khách hay gửi thông báo lịch trong mã', () => {
+  for (const tep of ['src/google.js', 'src/de-xuat-tro-ly.js']) assert.doesNotMatch(readFileSync(tep, 'utf8'), /attendees\s*:|sendUpdates|sendNotifications/); // chỉ được đọc sk.attendees, không ghi
 });
 
 function congNgayVN(n) {

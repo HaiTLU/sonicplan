@@ -1635,6 +1635,7 @@ input, textarea, select, [contenteditable], pre, code, .oChep { user-select: tex
 .o-nhap-dx { width: 100%; min-height: 72px; padding: 10px 12px; resize: vertical; line-height: 1.5; }
 .hang-sua-dx { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .hang-sua-dx input[type='text'] { flex: 1 1 200px; min-width: 0; }
+.hang-sua-dx label { display: inline-flex; align-items: center; gap: 6px; }
 .nut-dx { display: flex; gap: 8px; }
 .nut-dx .nut { min-height: 44px; }
 .ds-lich-su-dx { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
