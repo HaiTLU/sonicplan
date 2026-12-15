@@ -1,6 +1,7 @@
 // Các bản tin theo giờ: bản tin 8h sáng, nhắc 17h, báo cáo tuần thứ Hai, gợi ý cho việc mới.
 // Cả ba cùng chạy mỗi giờ và tự xem giờ Việt Nam; không đúng giờ thì trả bo_qua để khỏi ghi nhật ký.
 
+import { demDeXuatCho } from './de-xuat-tro-ly.js';
 import { docThoiQuen } from './rut-kinh-nghiem.js';
 import { goiYViec, NHOM_THEO_SO } from './ai.js';
 import { keHoachNgayAi, phanTichTuanAi } from './ai.js';
@@ -96,6 +97,9 @@ export async function banTinNgay(env, bayGio, { ep = false } = {}) {
     if (sang) {
       const khoiClaude = await khoiClaudeDem(env, tc.id, bayGio).catch((e) => { console.error('Khối Claude đêm qua lỗi', e); return ''; });
       if (khoiClaude) noiDung = noiDung ? `${noiDung}\n\n${khoiClaude}` : `Bản tin sáng ${ngayNgan(homNay)}\n\n${khoiClaude}`;
+      // Chỉ thêm vào bản tin sẵn có: không tự sinh bản tin (và lượt AI lập kế hoạch ngày) chỉ vì còn đề xuất chờ.
+      const soDx = noiDung ? await demDeXuatCho(env, tc.id, bayGio).catch(() => 0) : 0;
+      if (soDx) noiDung = `${noiDung}\n\nTrợ lý có ${soDx} đề xuất đang chờ duyệt (xem ở Telegram hoặc trang Trợ lý).`;
     }
     // Kế hoạch trong ngày do AI lập; AI lỗi thì bản tin vẫn gửi như cũ.
     if (sang && noiDung) {

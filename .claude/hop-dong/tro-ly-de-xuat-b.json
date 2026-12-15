@@ -1,0 +1,42 @@
+{
+  "id": "tro-ly-de-xuat-b",
+  "muc_dich": "Hộp duyệt đề xuất kiểu Claude Duet: quét 3 giờ một lần, AI đề xuất hành động, chỉ chạy khi PM bấm Duyệt (web hoặc Telegram), mỗi đề xuất chạy đúng một lần, nháp thư và Zalo không tự gửi; kèm sửa kiểm thử /phien phụ thuộc giờ thật",
+  "duong_dan_duoc_sua": [
+    "migrations/0060_de_xuat_tro_ly.sql",
+    "src/de-xuat-tro-ly.js",
+    "src/api/de-xuat-tro-ly.js",
+    "src/api.js",
+    "src/tac-vu.js",
+    "src/lich-chay.js",
+    "src/luong.js",
+    "src/telegram.js",
+    "src/xoa-to-chuc.js",
+    "src/du-lieu.js",
+    "src/ban-tin.js",
+    "public/luong.js",
+    "public/trang/tro-ly.js",
+    "public/trang/chung.js",
+    "public/trang/dieu-huong.js",
+    "public/trang/bang-lenh.js",
+    "public/index.html",
+    "public/*.css",
+    "test/de-xuat-tro-ly.test.js",
+    "test/khung.test.js",
+    "test/giao-claude.test.js",
+    "CHANGELOG.md"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 5,
+    "phut": 30,
+    "loai": "nho"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-15T10:16:49"
+}
