@@ -6,6 +6,7 @@ import { deXuatGop } from './gop-ghi-nho.js';
 import { chamViecMoi } from './hieu-suat.js';
 import { moTaLucDatLai } from './han-muc-ai.js';
 import { donTepDaXoa } from './xoa-to-chuc.js';
+import { quetDeXuat } from './de-xuat-tro-ly.js';
 import { SO_LAN_DOI_NHAC, banTinNgay, baoCaoTuan, cacToChuc, goiYMoi, gioDayDuVN } from './ban-tin.js';
 import { CON_HEN_HOI } from './viec-giao.js';
 import { taoIssue } from './github.js';
@@ -288,6 +289,7 @@ export const CAC_TAC_VU = {
   'nhac-viec': nhacViec,
   'ban-tin': banTinNgay,
   'goi-y': goiYMoi,
+  'quet-de-xuat': (env, bayGio) => quetDeXuat(env, bayGio),
   'cham-viec': chamViecMoi,
   'bao-cao-tuan': baoCaoTuan,
 

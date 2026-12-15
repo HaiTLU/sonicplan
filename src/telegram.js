@@ -2,6 +2,7 @@
 // một lần ở trang Kết nối, mã được mã hóa rồi lưu trong D1. Mỗi tổ chức nối bằng cách bấm đường dẫn
 // t.me/<bot>?start=<mã nối> rồi bấm Start.
 
+import { laCauHoi, traLoiHoiDap } from './hoi-dap.js';
 import { ghiHanhDong } from './nhat-ky-hanh-dong.js';
 import { chatTuDo, traLoiTuBoNho } from './ai.js';
 import { goiNgoai } from './goi-ngoai.js';
@@ -14,6 +15,7 @@ import { docCaiDat, ghiCaiDat, ghiTinHieu } from './hop-tin.js';
 import { giaiMaEnv, maHoa } from './ma-hoa.js';
 import { henHoiLai, phanTichNutGiao } from './viec-giao.js';
 import { boQuaDangCho, phanTichNutCho } from './dang-cho.js';
+import { boDeXuat, duyetDeXuat, phanTichNutDeXuat } from './de-xuat-tro-ly.js';
 import { docTichHop } from './tich-hop.js';
 import { bam, congNgay, maNgauNhien, ngayVN, sangUTC } from './tien-ich.js';
 import { xuLyVanBanTrucTiep } from './viec.js';
@@ -122,12 +124,17 @@ export async function apDungNutViec(env, tc, { viec_id: id, hanh_dong: hanhDong 
   }
   const goc = v.han_ngay && v.han_ngay > ngayVN(bayGio) ? v.han_ngay : ngayVN(bayGio);
   const moi = congNgay(goc, hanhDong === 'mai' ? 1 : 7);
-  // can_dong_bo = 1: Google Tasks và Lịch dời theo. so_lan_doi = 0: người dùng chủ động hoãn thì đếm lại, không để việc bị tự đánh dấu xong.
-  await env.CSDL.prepare(`UPDATE viec SET han_ngay = ?3, so_lan_doi = 0, cap_nhat_luc = ?4, can_dong_bo = 1 WHERE id = ?1 AND to_chuc_id = ?2`).bind(id, tc, moi, bayGio).run();
-  // Hạn đổi thì lời nhắc cũ hết nghĩa: xóa dấu đã nhắc để nhắc lại theo hạn mới.
-  await env.CSDL.prepare('DELETE FROM nhac_da_gui WHERE viec_id = ?1').bind(id).run();
-  if (v.trang_thai === 'mo') await ghiHanhDong(env, tc, { nguon: 'telegram', loai: hanhDong === 'mai' ? 'nut_doi_mai' : 'nut_doi_tuan', viecId: id, truoc: v.han_ngay, sau: moi, luc: bayGio });
+  await doiHanViec(env, tc, v, moi, bayGio, { nguon: 'telegram', loai: hanhDong === 'mai' ? 'nut_doi_mai' : 'nut_doi_tuan' });
   return `Đã dời sang ${moi.slice(8, 10)}/${moi.slice(5, 7)}.`;
+}
+
+// Đặt hạn mới cho một việc (nút dời hạn, đề xuất của trợ lý). v: { id, han_ngay, trang_thai } đã đọc theo to_chuc_id.
+export async function doiHanViec(env, tc, v, moi, bayGio, { nguon, loai }) {
+  // can_dong_bo = 1: Google Tasks và Lịch dời theo. so_lan_doi = 0: người dùng chủ động hoãn thì đếm lại, không để việc bị tự đánh dấu xong.
+  await env.CSDL.prepare(`UPDATE viec SET han_ngay = ?3, so_lan_doi = 0, cap_nhat_luc = ?4, can_dong_bo = 1 WHERE id = ?1 AND to_chuc_id = ?2`).bind(v.id, tc, moi, bayGio).run();
+  // Hạn đổi thì lời nhắc cũ hết nghĩa: xóa dấu đã nhắc để nhắc lại theo hạn mới.
+  await env.CSDL.prepare('DELETE FROM nhac_da_gui WHERE viec_id = ?1').bind(v.id).run();
+  if (v.trang_thai === 'mo') await ghiHanhDong(env, tc, { nguon, loai, viecId: v.id, truoc: v.han_ngay, sau: moi, luc: bayGio });
 }
 
 // Gửi các ô hỏi ý kiến đang chờ của tổ chức (AI chưa chắc, xem src/hoi-y-kien.js). Chưa nối Telegram thì bỏ, không để dồn lại.
@@ -244,7 +251,13 @@ async function nhanTinThuong(env, tc, van, tenNguoi, chat, tuyChon = {}) {
   const kq = await xuLyVanBanTrucTiep(env, tc, { nguon: 'telegram', nguoi_gui: tenNguoi || 'Tôi', noi_dung: van });
   if (kq.tat) return 'Khâu đọc tin và tách việc đang tắt ở trang Luồng nên em chưa tạo việc được.';
   if (!kq.viec.length) {
-    // Không có việc → chat tự do, dùng ghi nhớ và việc đang mở làm ngữ cảnh.
+    // Không có việc. Câu hỏi trong chat riêng: trả lời từ việc, tin, thư, ghi nhớ kèm nguồn.
+    // Khâu tách việc luôn chạy trước, nên câu giao việc có từ hỏi không bị mất việc.
+    if (tuyChon.rieng && laCauHoi(van)) {
+      const tra = await traLoiHoiDap(env, tc, van, tuyChon).catch((e) => { console.error('Hỏi đáp lỗi', e); return null; });
+      if (tra) { await luuChatTelegram(env, tc, van, tra); return tra; }
+    }
+    // Còn lại → chat tự do, dùng ghi nhớ và việc đang mở làm ngữ cảnh.
     return lenhChat(env, tc, van, tuyChon);
   }
   const moi = kq.viec.filter((v) => !v.trung);
@@ -263,12 +276,26 @@ async function luotBamNut(env, ctx, cb) {
   const choId = phanTichNutCho(cb.data);
   const nutG = phanTichNutGiao(cb.data);
   const nutC = phanTichNutClaude(cb.data);
+  const nutDx = phanTichNutDeXuat(cb.data);
   const nut = nutH ? null : phanTichNut(cb.data);
   const toChuc = chat && (await env.CSDL.prepare(`SELECT to_chuc_id FROM cai_dat WHERE khoa = 'telegram_chat_id' AND gia_tri = ?1`).bind(chat).first());
   const bot = await layBot(env);
   const tra = (van) => ctx.waitUntil(goiTelegram(bot.token, 'answerCallbackQuery', { callback_query_id: cb.id, text: van }).catch(() => {}));
-  if (nutC && !chinhChuBam(cb)) { tra('Chỉ người đã nối bot mới bấm được nút này.'); return new Response('ok'); }
-  if (!(nut || nutH || choId || nutG || nutC) || !toChuc) { tra('Nút này không còn dùng được.'); return new Response('ok'); }
+  if ((nutC || nutDx) && !chinhChuBam(cb)) { tra('Chỉ người đã nối bot mới bấm được nút này.'); return new Response('ok'); }
+  if (!(nut || nutH || choId || nutG || nutC || nutDx) || !toChuc) { tra('Nút này không còn dùng được.'); return new Response('ok'); }
+  if (nutDx) {
+    const kq = nutDx.chon === 'ok'
+      ? await duyetDeXuat(env, toChuc.to_chuc_id, nutDx.id, { qua: 'telegram' })
+      : await boDeXuat(env, toChuc.to_chuc_id, nutDx.id, { qua: 'telegram' });
+    const chu = kq.chu || kq.loi;
+    tra(chu);
+    // Xong hoặc đã xử lý ở nơi khác thì gỡ hai nút Duyệt, Bỏ để khỏi bấm lần hai; giữ nút mở web.
+    if (kq.ok || kq.ma === 409 || kq.ma === 404) {
+      const con = (cb.message.reply_markup?.inline_keyboard || []).map((h) => h.filter((n) => !String(n.callback_data || '').startsWith('dx:'))).filter((h) => h.length);
+      ctx.waitUntil(goiTelegram(bot.token, 'editMessageText', { chat_id: chat, message_id: cb.message.message_id, text: `${cb.message.text || ''}\n${chu}`.slice(-4000), reply_markup: { inline_keyboard: con } }).catch(() => {}));
+    }
+    return new Response('ok');
+  }
   if (nutC) {
     const kq = await bamNutClaude(env, toChuc.to_chuc_id, nutC);
     tra(kq.chu);
@@ -397,7 +424,7 @@ export async function nhanWebhook(yeuCau, env, ctx) {
   }
   if (!lenh && String(doiSo).trim().length >= 4) {
     await ghiTinHieu(env, toChuc.to_chuc_id, 'telegram', 'Nhận tin nhắn');
-    lam(async () => nhanTinThuong(env, toChuc.to_chuc_id, doiSo, [tin.from?.first_name, tin.from?.last_name].filter(Boolean).join(' '), chat, { ngoai: await docTichHop(env, toChuc.to_chuc_id, 'ai'), hoSo: await docHoSo(env, toChuc.to_chuc_id) }));
+    lam(async () => nhanTinThuong(env, toChuc.to_chuc_id, doiSo, [tin.from?.first_name, tin.from?.last_name].filter(Boolean).join(' '), chat, { ngoai: await docTichHop(env, toChuc.to_chuc_id, 'ai'), hoSo: await docHoSo(env, toChuc.to_chuc_id), rieng: tin.chat?.type === 'private' }));
     return new Response('ok');
   }
 

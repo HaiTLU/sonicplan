@@ -113,7 +113,10 @@ test('/dung dừng mọi phiên; trạm tắt thì hủy ngay lượt đang ch�
   const t = await moi({ coTram: false });
   assert.match((await t.go('/lam c')).b.text, /Trạm Claude đang tắt/);
   await t.go('/dung');
-  assert.match((await t.go('/phien')).b.text, /c: đã dừng/);
+  // /phien lọc 24 giờ theo giờ thật (Date.now) còn phòng giả dừng ở 13/12: ghim giờ thật về cùng lúc để kiểm thử không hỏng theo ngày chạy.
+  const that = Date.now;
+  Date.now = () => Date.parse('2026-12-13T15:00:00.000Z');
+  try { assert.match((await t.go('/phien')).b.text, /c: đã dừng/); } finally { Date.now = that; }
 });
 
 test('xin phép và câu hỏi: bấm nút trả lời được, người khác bấm thì không, bấm lại sau khi xong thì hết hạn', async () => {

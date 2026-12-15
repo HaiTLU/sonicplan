@@ -1620,3 +1620,35 @@ input, textarea, select, [contenteditable], pre, code, .oChep { user-select: tex
 /* Cờ nghi trùng trên thẻ việc */
 .the-viec .nghi-trung { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 6px 0 0; padding: 6px 8px; border: 1px dashed var(--vach-2); border-radius: 8px; font-size: 13px; color: var(--phu); }
 .the-viec .nghi-trung-chu { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+
+/* Trang Trợ lý: đề xuất chờ duyệt (public/trang/tro-ly.js). Tô nền cả thẻ, không vạch màu cạnh trái. */
+.trang-tro-ly h2 { margin: 18px 0 8px; font-size: 17px; }
+.ds-dx { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+.the-dx { display: grid; gap: 8px; padding: 14px 16px; overflow-wrap: anywhere; }
+.the-dx h3 { margin: 0; font-size: 15.5px; line-height: 1.4; }
+.dau-dx { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dau-dx small, .ly-do-dx, .dong-dx small { color: var(--phu); font-size: 13px; }
+.ly-do-dx { margin: 0; }
+.nhan-dx { display: inline-block; padding: 2px 10px; border-radius: 999px; background: var(--mat-2); font-size: 12.5px; font-weight: 600; }
+.the-dx input, .the-dx textarea { box-sizing: border-box; border: 1px solid var(--vach-2); border-radius: 11px; background: var(--mat); color: var(--chu); font: inherit; font-size: 15px; }
+.the-dx input { height: 40px; padding: 0 12px; }
+.o-nhap-dx { width: 100%; min-height: 72px; padding: 10px 12px; resize: vertical; line-height: 1.5; }
+.hang-sua-dx { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.hang-sua-dx input[type='text'] { flex: 1 1 200px; min-width: 0; }
+.hang-sua-dx label { display: inline-flex; align-items: center; gap: 6px; }
+.nut-dx { display: flex; gap: 8px; }
+.nut-dx .nut { min-height: 44px; }
+.ds-lich-su-dx { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.dong-dx { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 14px; flex-wrap: wrap; }
+.dong-dx > div { display: grid; gap: 2px; min-width: 0; }
+
+/* Trang Trợ lý: phần "Trợ lý đang làm". */
+.luoi-dang-lam { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
+.o-dang-lam { display: grid; gap: 6px; align-content: start; padding: 14px 16px; overflow-wrap: anywhere; }
+.o-dang-lam h3 { margin: 0; font-size: 15px; }
+.o-dang-lam .mo-ta { margin: 0; }
+.ds-dang-lam { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ds-dang-lam li { display: grid; gap: 1px; }
+.ds-dang-lam small { color: var(--phu); font-size: 12.5px; }
+.ds-dang-lam a, .lien-ket-dl { color: var(--chu); }
+.lien-ket-dl { font-size: 13.5px; margin-top: 2px; }

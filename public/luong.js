@@ -26,6 +26,7 @@ const NUT = [
   { id: 'giao-github', nhom: 'chay', ten: 'Giao việc cho Claude', icon: 'ai', den: 'github', ma_tv: 'giao-github', bat_nhan: 'Mở issue cho việc AI tự làm', mo_ta: 'Mỗi giờ mở GitHub issue cho việc nhóm AI tự làm, tối đa 5 việc mỗi lượt. Cần nối GitHub ở trang Kết nối.', lien_ket: ['ket-noi', 'Mở trang Kết nối'] },
   { id: 'bao-viec-moi', nhom: 'chay', ten: 'Báo việc mới', icon: 'telegram', ma_tv: 'bao-viec-moi', bat_nhan: 'Báo việc mới mỗi giờ', mo_ta: 'Gom việc mới thành một tin mỗi giờ.' },
   { id: 'ban-tin', nhom: 'chay', ten: 'Bản tin sáng và chiều', icon: 'lich', ma_tv: 'ban-tin', bat_nhan: 'Gửi bản tin', nguong: ['gio_ban_tin', 'gio_nhac_chieu', 'cho_tra_loi_gio'], mo_ta: 'Sáng: lịch hôm nay, quá hạn, hạn hôm nay, 3 ngày tới, lưu ý từ tin mới và người đang chờ trả lời (Zalo cá nhân, Gmail). Chiều: việc còn mở.' },
+  { id: 'quet-de-xuat', nhom: 'chay', ten: 'Trợ lý đề xuất', icon: 'ai', ma_tv: 'quet-de-xuat', bat_nhan: 'Quét và đề xuất 3 giờ một lần', mo_ta: 'Ngoài giờ yên lặng, mỗi 3 giờ AI đọc tin Zalo mới, người đang chờ trả lời, việc quá hạn hoặc chưa có dự án, rồi đề xuất tối đa 5 hành động. Không làm gì khi bạn chưa bấm Duyệt; nháp thư và Zalo không tự gửi.' },
   { id: 'bao-cao-tuan', nhom: 'chay', ten: 'Báo cáo tuần', icon: 'lich', ma_tv: 'bao-cao-tuan', bat_nhan: 'Gửi báo cáo tuần', mo_ta: 'Sáng thứ Hai: việc xong, còn mở, quá hạn, tín hiệu Zalo.' },
   { id: 'canh-viec', nhom: 'chay', ten: 'Canh việc mất', icon: 'he-thong', ma_tv: 'canh-viec', bat_nhan: 'Canh việc biến mất', nguong: ['mat_viec', 'mat_viec_mo'], mo_ta: 'So danh sách việc mỗi giờ, báo kèm tên khi mất bất thường.' },
   { id: 'don-cuoi-ngay', nhom: 'chay', ten: 'Dọn cuối ngày', icon: 'lap', ma_tv: 'don-cuoi-ngay', bat_nhan: 'Dời việc chưa xong sang mai', mo_ta: 'Lúc 23h dời việc có hạn chưa xong sang ngày mai. Việc đã dời đủ 3 lần thì tự đánh dấu xong.' },
@@ -42,8 +43,8 @@ const LIEN_KET = [
   ['zalo', 'ai'], ['google', 'ai'], ['hop', 'ai'], ['thu', 'ai'], ['telegram-vao', 'ai'], ['api-vao', 'ai'],
   ['ai', 'ghi-nho'], ['ai', 'viec'], ['ghi-nho', 'ai'],
   ['viec', 'hoc-hang-ngay'], ['hoc-hang-ngay', 'ghi-nho'],
-  ['viec', 'nhac-viec'], ['viec', 'giao-github'], ['viec', 'bao-viec-moi'], ['viec', 'ban-tin'], ['viec', 'bao-cao-tuan'], ['viec', 'canh-viec'], ['viec', 'don-cuoi-ngay'], ['viec', 'sao-luu'],
-  ['nhac-viec', 'telegram-ra'], ['bao-viec-moi', 'telegram-ra'], ['ban-tin', 'telegram-ra'], ['bao-cao-tuan', 'telegram-ra'], ['canh-viec', 'telegram-ra'],
+  ['viec', 'nhac-viec'], ['viec', 'giao-github'], ['viec', 'bao-viec-moi'], ['viec', 'ban-tin'], ['viec', 'quet-de-xuat'], ['viec', 'bao-cao-tuan'], ['viec', 'canh-viec'], ['viec', 'don-cuoi-ngay'], ['viec', 'sao-luu'],
+  ['nhac-viec', 'telegram-ra'], ['bao-viec-moi', 'telegram-ra'], ['ban-tin', 'telegram-ra'], ['quet-de-xuat', 'telegram-ra'], ['bao-cao-tuan', 'telegram-ra'], ['canh-viec', 'telegram-ra'],
   ['viec', 'google-tasks'], ['google-tasks', 'viec'], ['viec', 'google-lich'],
   ['viec', 'webhook-ra'], ['viec', 'kho-drive'], ['ghi-nho', 'kho-drive'], ['zalo', 'kho-drive'], ['google', 'kho-drive'], ['hop', 'kho-drive'],
 ];
