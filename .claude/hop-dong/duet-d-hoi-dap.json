@@ -1,0 +1,24 @@
+{
+  "id": "duet-d-hoi-dap",
+  "muc_dich": "Duet D: tin Telegram là câu hỏi thì không tạo việc mà trả lời bằng tìm chung (việc, tin, thư, ghi nhớ, chat cũ, phiên Claude) kèm nguồn; câu giao việc vẫn tạo việc như cũ; chỉ chat đã nối",
+  "duong_dan_duoc_sua": [
+    "src/hoi-dap.js",
+    "src/telegram.js",
+    "test/hoi-dap-telegram.test.js",
+    "CHANGELOG.md"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 5,
+    "phut": 30,
+    "loai": "nho"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-15T10:42:42"
+}

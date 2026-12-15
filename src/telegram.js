@@ -2,6 +2,7 @@
 // một lần ở trang Kết nối, mã được mã hóa rồi lưu trong D1. Mỗi tổ chức nối bằng cách bấm đường dẫn
 // t.me/<bot>?start=<mã nối> rồi bấm Start.
 
+import { laCauHoi, traLoiHoiDap } from './hoi-dap.js';
 import { ghiHanhDong } from './nhat-ky-hanh-dong.js';
 import { chatTuDo, traLoiTuBoNho } from './ai.js';
 import { goiNgoai } from './goi-ngoai.js';
@@ -250,7 +251,13 @@ async function nhanTinThuong(env, tc, van, tenNguoi, chat, tuyChon = {}) {
   const kq = await xuLyVanBanTrucTiep(env, tc, { nguon: 'telegram', nguoi_gui: tenNguoi || 'Tôi', noi_dung: van });
   if (kq.tat) return 'Khâu đọc tin và tách việc đang tắt ở trang Luồng nên em chưa tạo việc được.';
   if (!kq.viec.length) {
-    // Không có việc → chat tự do, dùng ghi nhớ và việc đang mở làm ngữ cảnh.
+    // Không có việc. Câu hỏi trong chat riêng: trả lời từ việc, tin, thư, ghi nhớ kèm nguồn.
+    // Khâu tách việc luôn chạy trước, nên câu giao việc có từ hỏi không bị mất việc.
+    if (tuyChon.rieng && laCauHoi(van)) {
+      const tra = await traLoiHoiDap(env, tc, van, tuyChon).catch((e) => { console.error('Hỏi đáp lỗi', e); return null; });
+      if (tra) { await luuChatTelegram(env, tc, van, tra); return tra; }
+    }
+    // Còn lại → chat tự do, dùng ghi nhớ và việc đang mở làm ngữ cảnh.
     return lenhChat(env, tc, van, tuyChon);
   }
   const moi = kq.viec.filter((v) => !v.trung);
@@ -417,7 +424,7 @@ export async function nhanWebhook(yeuCau, env, ctx) {
   }
   if (!lenh && String(doiSo).trim().length >= 4) {
     await ghiTinHieu(env, toChuc.to_chuc_id, 'telegram', 'Nhận tin nhắn');
-    lam(async () => nhanTinThuong(env, toChuc.to_chuc_id, doiSo, [tin.from?.first_name, tin.from?.last_name].filter(Boolean).join(' '), chat, { ngoai: await docTichHop(env, toChuc.to_chuc_id, 'ai'), hoSo: await docHoSo(env, toChuc.to_chuc_id) }));
+    lam(async () => nhanTinThuong(env, toChuc.to_chuc_id, doiSo, [tin.from?.first_name, tin.from?.last_name].filter(Boolean).join(' '), chat, { ngoai: await docTichHop(env, toChuc.to_chuc_id, 'ai'), hoSo: await docHoSo(env, toChuc.to_chuc_id), rieng: tin.chat?.type === 'private' }));
     return new Response('ok');
   }
 
