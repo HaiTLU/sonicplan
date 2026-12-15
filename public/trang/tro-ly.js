@@ -83,13 +83,54 @@ function dongLichSu(dx) {
     moZalo);
 }
 
+// Mốc trong tương lai (luc() chỉ dành cho mốc đã qua): "14:00 hôm nay" hoặc "08:00 16/12".
+const GIO_VN = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false });
+const NGAY_VN = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
+function gioToi(iso) {
+  const d = new Date(iso);
+  const n = NGAY_VN.format(d);
+  return `${GIO_VN.format(d)} ${n === NGAY_VN.format(new Date()) ? 'hôm nay' : ngay(n)}`;
+}
+
+const TEN_CLAUDE = { dang_chay: 'đang chạy', cho_tram: 'chờ trạm bật', cho_ban: 'chờ bạn trả lời' };
+
+function oDangLam(tieuDe, dem, noiDung, lienKet) {
+  return h('section', { class: 'bang o-dang-lam' },
+    h('div', { class: 'dau-dx' }, h('h3', { text: tieuDe }), dem === null ? null : h('span', { class: 'nhan-dx', text: String(dem) })),
+    ...noiDung,
+    lienKet ? h('a', { class: 'lien-ket-dl', href: lienKet[0] }, lienKet[1]) : null);
+}
+
+// Phần "Trợ lý đang làm": những gì trợ lý đang theo dõi, chỉ để xem.
+function veDangLam(dl) {
+  const q = dl.quet;
+  const dsNho = (ds, f, rong) => (ds.length ? [h('ul', { class: 'ds-dang-lam' }, ...ds.slice(0, 6).map(f))] : [h('p', { class: 'mo-ta', text: rong })]);
+  const quet = oDangLam('Lượt đọc tin', null, q.bat
+    ? [h('p', { class: 'mo-ta', text: `Gần nhất: ${q.lan_truoc ? luc(q.lan_truoc) : 'chưa có'}.` }), h('p', { class: 'mo-ta', text: `Kế tiếp: ${q.lan_tiep ? gioToi(q.lan_tiep) : 'chưa định được'}.` })]
+    : [h('p', { class: 'mo-ta', text: 'Đang tắt. Bật lại ở trang Luồng, khâu "Quét đề xuất".' })], ['#luong', 'Mở trang Luồng']);
+  const cho = oDangLam('Người đang chờ trả lời', dl.cho.length, dsNho(dl.cho, (c) => h('li', {},
+    c.kenh === 'zalo' ? h('a', { href: `#zalo/${encodeURIComponent(c.ma)}`, text: c.ten }) : h('span', { text: c.ten }),
+    h('small', { text: `${c.kenh === 'zalo' ? 'Zalo' : 'Thư'} · chờ ${c.cho_bao_lau}` })), 'Không ai đang chờ.'));
+  const giao = oDangLam('Việc đã giao người khác', dl.giao.length, dsNho(dl.giao, (v) => h('li', {},
+    h('a', { href: `#viec/${v.id}`, text: v.tieu_de }),
+    h('small', { text: [v.giao_cho, v.hoi_lai_ngay ? `hỏi lại ${ngay(v.hoi_lai_ngay)}` : null, v.han_ngay ? `hạn ${ngay(v.han_ngay)}` : null].filter(Boolean).join(' · ') })), 'Chưa giao việc nào.'));
+  const cl = dl.claude;
+  const claude = oDangLam('Claude đang làm', cl ? cl.dang_chay.length : null, !cl
+    ? [h('p', { class: 'mo-ta', text: 'Máy chủ này chưa bật trang Claude.' })]
+    : [...(cl.tram_mo ? [] : [h('p', { class: 'mo-ta', text: 'Trạm Claude đang tắt.' })]),
+      ...dsNho(cl.dang_chay, (p) => h('li', {}, h('span', { text: p.tieu_de || 'Phiên không tên' }), h('small', { text: TEN_CLAUDE[p.trang_thai] || p.trang_thai })), 'Không có phiên nào đang chạy.')], ['#claude', 'Mở trang Claude']);
+  return h('div', { class: 'luoi-dang-lam' }, quet, cho, giao, claude);
+}
+
 export async function veTroLy(goc, thamSo) {
   thay(goc, h('div', { class: 'bang' }, xuong(16, '40%'), xuong(14, '80%')));
   let r;
   try { r = await api('/api/de-xuat-tro-ly'); } catch (e) { thay(goc, khungLoi(e, () => veTroLy(goc, thamSo))); return; }
   const veLai = () => veTroLy(goc);
   thay(goc, h('div', { class: 'vao trang-tro-ly' },
-    h('p', { class: 'mo-ta', text: `Trợ lý đọc tin Zalo, người đang chờ trả lời và việc quá hạn mỗi 3 giờ rồi đề xuất ở đây và trên Telegram. Không có gì chạy khi bạn chưa bấm Duyệt; nháp thư và Zalo không tự gửi. Lần quét gần nhất: ${r.lan_quet ? luc(r.lan_quet) : 'chưa có'}.` }),
+    h('p', { class: 'mo-ta', text: `Trợ lý đọc tin Zalo, người đang chờ trả lời và việc quá hạn mỗi 3 giờ rồi đề xuất ở đây và trên Telegram. Không có gì chạy khi bạn chưa bấm Duyệt; nháp thư và Zalo không tự gửi.` }),
+    h('h2', { text: 'Trợ lý đang làm' }),
+    r.dang_lam ? veDangLam(r.dang_lam) : null,
     h('h2', { text: `Đang chờ duyệt (${r.cho.length})` }),
     r.cho.length ? h('div', { class: 'ds-dx' }, ...r.cho.map((dx) => theCho(dx, veLai))) : h('p', { class: 'mo-ta', text: 'Không có đề xuất nào đang chờ.' }),
     h('h2', { text: '7 ngày qua' }),

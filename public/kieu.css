@@ -1641,3 +1641,14 @@ input, textarea, select, [contenteditable], pre, code, .oChep { user-select: tex
 .ds-lich-su-dx { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .dong-dx { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 14px; flex-wrap: wrap; }
 .dong-dx > div { display: grid; gap: 2px; min-width: 0; }
+
+/* Trang Trợ lý: phần "Trợ lý đang làm". */
+.luoi-dang-lam { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
+.o-dang-lam { display: grid; gap: 6px; align-content: start; padding: 14px 16px; overflow-wrap: anywhere; }
+.o-dang-lam h3 { margin: 0; font-size: 15px; }
+.o-dang-lam .mo-ta { margin: 0; }
+.ds-dang-lam { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ds-dang-lam li { display: grid; gap: 1px; }
+.ds-dang-lam small { color: var(--phu); font-size: 12.5px; }
+.ds-dang-lam a, .lien-ket-dl { color: var(--chu); }
+.lien-ket-dl { font-size: 13.5px; margin-top: 2px; }
