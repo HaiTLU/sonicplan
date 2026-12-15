@@ -129,6 +129,8 @@ test('Telegram: tách việc chạy trước; câu hỏi không ra việc thì t
     await nhan(-77, 'Chị Lan gửi danh sách học viên chưa?', 'group');
     await nhan(99, 'Hỏi chị Lan xem đã gửi danh sách chưa');
     await nhan(99, 'Nhắc tôi gọi Lan chiều nay nhé?');
+    // Câu kể, không phải câu hỏi, có từ khớp dữ liệu: không được chạy hỏi đáp (giữ điều kiện laCauHoi).
+    await nhan(99, 'Danh sách học viên lớp Excel đã nhận đủ');
   } finally { globalThis.fetch = that; }
   assert.equal(laCauHoi('Nhắc tôi gọi Lan chiều nay nhé?'), true);
   const viec = db.prepare('SELECT to_chuc_id, tieu_de FROM viec WHERE to_chuc_id = ?').all('t').map((v) => ({ ...v }));
@@ -137,7 +139,12 @@ test('Telegram: tách việc chạy trước; câu hỏi không ra việc thì t
   assert.equal(tra.length, 1, 'chỉ chat riêng đã nối nhận trả lời kèm nguồn');
   assert.equal(String(tra[0].b.chat_id), '99');
   assert.match(tra[0].b.text, /\[1\] Tin Zalo 14\/12\/2026: Lan/);
-  assert.equal(hoiDap.length, 1, 'nhóm và chat lạ không chạy hỏi đáp');
+  assert.equal(laCauHoi('Danh sách học viên lớp Excel đã nhận đủ'), false);
+  assert.equal(hoiDap.length, 1, 'nhóm, chat lạ và câu kể không chạy hỏi đáp');
+  // Câu trả lời hỏi đáp được lưu vào lịch sử chat Telegram (luuChatTelegram).
+  const daLuu = db.prepare("SELECT cau, tra_loi FROM chat_telegram WHERE to_chuc_id = 't' AND tra_loi LIKE '%Nguồn:%'").all();
+  assert.equal(daLuu.length, 1, 'lưu đúng một câu trả lời kèm nguồn');
+  assert.equal(daLuu[0].cau, 'Chị Lan gửi danh sách học viên chưa?');
   assert.doesNotMatch(hoiDap[0], /Bí mật G|Người của G|Việc của G/, 'nguồn gửi AI chỉ của tổ chức đã nối');
   // AI hỏng ở bước hỏi đáp: không nuốt tin, quay về chat tự do (không phải câu báo lỗi).
   hongHoiDap = true;
