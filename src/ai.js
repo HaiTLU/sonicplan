@@ -1,13 +1,22 @@
 // Tách việc từ tin nhắn và tóm tắt tin. Mặc định dùng Workers AI của Cloudflare, không cần khóa.
 // Tổ chức dán khóa Claude hoặc loại tương thích OpenAI ở trang Kết nối thì dùng dịch vụ đó,
 // lỗi thì tự quay về Workers AI. Đổi mô hình mặc định bằng biến AI_MODEL trong wrangler.jsonc.
-// Không sử dụng Claude Code hoặc hạn mức gói Max.
+// Riêng lượt quét đề xuất và hỏi đáp (tuyChon.tram) hỏi trạm Claude trước, tức gói Claude của chủ tổ chức (thầy quyết 17/12/2026).
 
 import { chuanHoaGhiNho } from './ghi-nho.js';
 import { cat, DS_BUOI, doGiong, ngayCoThat } from './tien-ich.js';
 import { chayAiNgoai } from './tich-hop.js';
 import { trichBienBan } from './ghi-am-hop.js';
 import { TamDungHanMuc, docHetHanMuc, ghiHetHanMuc, laHetHanMucNgay } from './han-muc-ai.js';
+import { goiPhong } from './tram-claude.js';
+
+// Lời nhắc một khối cho claude -p: lời dặn hệ thống, khuôn JSON nếu có, rồi phần hỏi.
+export function loiNhacTram(messages, khuon) {
+  const he = messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n');
+  const hoi = messages.filter((m) => m.role !== 'system').map((m) => m.content).join('\n\n');
+  const json = khuon ? `\n\nChỉ trả về đúng một đối tượng JSON hợp lệ theo khuôn sau, không thêm chữ nào khác:\n${JSON.stringify(khuon)}` : '';
+  return `${he}${json}\n\n---\n\n${hoi}`;
+}
 
 const MO_HINH_MAC_DINH = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 
@@ -228,7 +237,7 @@ export function ghiChuKeHoach(v) {
   return dong.join('\n');
 }
 
-// Chạy API đã cấu hình, rồi Workers AI; không gọi Claude Code.
+// Chạy trạm Claude nếu chỗ gọi bật tuyChon.tram (lượt quét đề xuất, hỏi đáp), rồi API đã cấu hình, rồi Workers AI.
 // Bước nào lỗi thì gọi baoLoi(thongBao) rồi sang bước sau.
 export function themHoSo(messages, hoSo) {
   const ho = String(hoSo || '').trim();
@@ -240,6 +249,12 @@ export function themHoSo(messages, hoSo) {
 export async function chayAi(env, tuyChon, messages, { maxTokens, nhietDo, khuon }) {
   const { ngoai, baoLoi } = tuyChon;
   messages = themHoSo(messages, tuyChon?.hoSo);
+  if (tuyChon?.tram?.tc) {
+    const kq = await goiPhong(env, tuyChon.tram.tc, 'hoi-ai', { loi_nhac: loiNhacTram(messages, khuon), model: 'sonnet', hen: tuyChon.tram.hen })
+      .catch((e) => ({ loi: String(e.message || e) }));
+    if (kq && !kq.loi && String(kq.ket_qua || '').trim()) return String(kq.ket_qua);
+    console.error('Trạm Claude chưa trả lời, dùng đường cũ:', kq?.loi || 'rỗng');
+  }
   if (ngoai) {
     try {
       return await chayAiNgoai(ngoai, messages, { maxTokens, nhietDo, json: Boolean(khuon) });

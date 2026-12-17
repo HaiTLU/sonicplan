@@ -76,7 +76,7 @@ export function loiNhacHoiDap(cauHoi, nguon) {
 export async function traLoiHoiDap(env, tc, cauHoi, tuyChon = {}, { goiAi = chayAi, tim = timChung } = {}) {
   const nguon = await gomNguon(env, tc, tuKhoaHoi(cauHoi), { tim });
   if (!nguon.length) return null;
-  const tra = await goiAi(env, tuyChon, loiNhacHoiDap(cauHoi, nguon), { maxTokens: 700, nhietDo: 0.2 });
+  const tra = await goiAi(env, { ...tuyChon, tram: { tc, hen: 60000 } }, loiNhacHoiDap(cauHoi, nguon), { maxTokens: 700, nhietDo: 0.2 });
   const chu = String(typeof tra === 'string' ? tra : tra?.response ?? '').trim().slice(0, 1500);
   // AI tự viết khối nguồn thì bỏ, chỉ giữ khối do mã dựng từ nguồn thật.
   let than = chu.split(/(?:^|\s)Nguồn\s*:/i)[0].trim();

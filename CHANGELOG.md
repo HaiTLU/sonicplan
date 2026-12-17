@@ -62,6 +62,7 @@ Memory của PM chuyển từ ThangLong_KB sang kho second-brain (18/10/2026). C
 - Workflow bấm tay `Tach lai tin`: đưa vài tin về hàng chờ tách việc trên Mac mini để AI đọc lại bằng bản mới.
 
 ### Sửa
+- Lượt quét đề xuất và hỏi đáp Telegram hỏi AI qua trạm Claude (gói Claude của thầy, `claude -p` không công cụ) trước; trạm tắt, lỗi hay quá giờ thì dùng khóa API rồi Workers AI như cũ. Trạm lên 1.4.0, tự cập nhật. Tách việc không đổi. Thầy quyết 17/12/2026, vì từ 16/12 khóa Claude API báo 401 và Workers AI hết hạn mức trước lượt quét 8 giờ nên chưa có đề xuất nào.
 - Dọn cuối ngày (23 giờ): sự kiện lấy từ Lịch (cuộc họp có giờ hoặc sự kiện cả ngày) đã qua thì tự đóng, giữ đúng ngày diễn ra, không dời sang mai nữa. Việc thường và việc con tách từ cuộc họp vẫn dời như cũ. Việc lấy từ Lịch đã xong thì đồng bộ Google không xóa sự kiện gốc. Thầy dặn 17/12/2026.
 - Sửa một việc mở từ Hộp tin không còn làm mất ghi chú, dự án, buổi và màu của việc đó: API tin nay trả đủ thông tin của việc.
 - Lưu việc khi danh sách dự án chưa tải xong hoặc tải lỗi không còn làm việc mất dự án; trang Tổng quan cũ cũng giữ đủ buổi, dự án, màu khi sửa việc.

@@ -10,7 +10,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { homedir, hostname } from 'node:os';
 import { basename, dirname, extname, join, relative, sep } from 'node:path';
 
-const PHIEN_BAN = '1.3.1';
+const PHIEN_BAN = '1.4.0';
 const TEP_TRAM = fileURLToPath(import.meta.url);
 
 // Việc đầu tiên khi chạy: nếu bản này vừa được tự cập nhật mà khởi động mãi không nhận được tin nào từ máy chủ
@@ -86,6 +86,7 @@ function noi() {
     let tin;
     try { tin = JSON.parse(e.data); } catch { return; }
     if (typeof tin.loai === 'string' && tin.loai.startsWith('bn_')) { xuLyBn(tin); return; }
+    if (tin.loai === 'ai_hoi') { xuLyAiHoi(tin, { gui, cwd: join(THU_MUC_LAM, '.ai-hoi') }); return; }
     if (tin.loai === 'da_nhan') {
       daNhan = true;
       ghiLog('Đã nối với Sonicplan');
@@ -628,6 +629,21 @@ export async function gopBoNho(d, chay = chayMotLan, ten = '') {
       return { ok: true, da_gop: anh.hang.length };
     });
   } finally { dangGop.delete(d); }
+}
+
+// Sonicplan hỏi AI bằng gói Claude (lượt quét đề xuất, hỏi đáp Telegram; thầy quyết 17/12/2026). Không công cụ, không lưu phiên.
+// Tối đa 2 lượt cùng lúc để không chiếm hết hạn mức của nút Giao Claude.
+let aiDangChay = 0;
+export async function xuLyAiHoi(tin, { chay = chayMotLan, gui: g, cwd }) {
+  const rid = String(tin.rid || '').slice(0, 40);
+  if (aiDangChay >= 2) { g({ loai: 'ai_tra', rid, loi: 'Trạm đang bận hai lượt AI, thử lại sau.' }); return; }
+  aiDangChay++;
+  try {
+    const ket = await chay(String(tin.loi_nhac || '').slice(0, 60000), { model: tin.model === 'haiku' ? 'haiku' : 'sonnet', effort: 'low', cwd });
+    g({ loai: 'ai_tra', rid, ket_qua: ket });
+  } catch (e) {
+    g({ loai: 'ai_tra', rid, loi: String(e.message || e).slice(0, 300) });
+  } finally { aiDangChay--; }
 }
 
 const banTin = (tin, d, them = {}) => ({ loai: 'bn', du_an: tin.du_an, rid: tin.rid || null, ...docBoNho(d), dang_gop: dangGop.has(d), ...them });
