@@ -1,0 +1,22 @@
+{
+  "id": "lich-da-qua-tu-dong",
+  "trang_thai": "DAT",
+  "luc": "2026-12-17T10:47:10",
+  "sha256_hop_dong": "4248a3de53ca5c480979961e1503cc5d4f76d42b95367920668b9514675b4555",
+  "lenh_kiem": [
+    {
+      "lenh": "npm test",
+      "ma_thoat": 0,
+      "dau_ra_cuoi": "n tên mới nhất của người kia (0.751084ms)\n✔ chương trình đọc Zalo gửi thread_id thì lưu thành mã hội thoại có loại; thiếu thì để trống (1.079291ms)\n✔ vá chương trình Zalo: thêm thread_id và tên người nhận, chạy lại không đổi, mã lạ thì từ chối (0.68675ms)\n✔ Google báo Client Secret sai: thông báo tiếng Việt chỉ đúng chỗ sửa (0.986208ms)\n✔ tin cũ mình gửi dưới tên mình: xếp vào cuộc trò chuyện duy nhất quanh đó, mơ hồ thì để nguyên (1.527208ms)\n✔ chuyển tay tin mình gửi sang đúng người: chỉ đụng tin chưa có mã, không đụng nhóm hay tin đã xếp (1.471167ms)\n✔ khung tin đang mở lấy được tin mới hơn bằng sau_id, không lặp tin cũ (0.736125ms)\n✔ tin cũ chưa có mã cùng tên nhóm với một cuộc đã có mã thì nhập chung một mục (0.902625ms)\n✔ Google báo secret sai bằng mô tả khác mã lỗi vẫn ra thông báo tiếng Việt (3.778333ms)\n✔ tin tệp chat riêng (không mã, không tieu_de) nhập chung với cuộc trò chuyện của người gửi, không hiện hai mục (1.821791ms)\n✔ chỉ chủ tổ chức gửi được; mã hội thoại phải đúng dạng; phải có chữ hoặc tệp; giới hạn độ dài và số tệp (56.806125ms)\n✔ tạo lệnh, chương trình đọc Zalo lấy một lần, tải tệp khi đang gửi, báo xong; lệnh khác tổ chức không lấy được (32.073458ms)\n✔ lệnh chờ quá 3 phút thì bỏ, không gửi muộn; lệnh đã lấy mà im lặng thì báo không rõ đã gửi chưa (26.926875ms)\n✔ gửi dồn dập quá 20 lần trong 10 phút thì từ chối (30.374833ms)\n✔ máy chủ Linux: tìm thư mục theo dịch vụ systemd, ghi mã mới và khởi động lại đúng dịch vụ (133.754792ms)\n✔ máy Mac: vẫn dùng ~/.zalo-listener và launchctl như cũ (150.025167ms)\n✔ máy không có chương trình: báo rõ và thoát lỗi, không khởi động lại gì (77.88275ms)\n✔ ảnh, tệp, thu hồi, nhãn dán, bình chọn (1.120542ms)\n✔ thẻ liên kết, danh thiếp, cuộc gọi (0.827416ms)\n✔ chữ có liên kết được tách, bỏ dấu câu cuối (0.248125ms)\n✔ chỉ tải từ máy chủ Zalo (0.132208ms)\n✔ dòng xem nhanh: tin đặc biệt thành câu ngắn (0.510666ms)\nℹ tests 607\nℹ suites 0\nℹ pass 606\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 1\nℹ duration_ms 5962.571875\n"
+    }
+  ],
+  "tep_ngoai_pham_vi": [],
+  "dau_ra_thieu": [],
+  "tep": {
+    "CHANGELOG.md": "8fa430ce3e1abaac763aadb73228d80a89b5d516f965319780927edd4ec7b336",
+    "src/tac-vu.js": "cf06582563aa7eba65b32ec63cf68330b0ffc99958ef3df8284730e262eaaa7d",
+    "test/luong-phan-viec.test.js": "6f025d7385cbd8a82d7f0073f062cc842b6c5b604af26012198e4a36299c820a"
+  },
+  "thay_the": {},
+  "phan_bien": null
+}

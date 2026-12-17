@@ -62,6 +62,7 @@ Memory của PM chuyển từ ThangLong_KB sang kho second-brain (18/10/2026). C
 - Workflow bấm tay `Tach lai tin`: đưa vài tin về hàng chờ tách việc trên Mac mini để AI đọc lại bằng bản mới.
 
 ### Sửa
+- Dọn cuối ngày (23 giờ): sự kiện lấy từ Lịch (cuộc họp có giờ hoặc sự kiện cả ngày) đã qua thì tự đóng, giữ đúng ngày diễn ra, không dời sang mai nữa. Việc thường và việc con tách từ cuộc họp vẫn dời như cũ. Việc lấy từ Lịch đã xong thì đồng bộ Google không xóa sự kiện gốc. Thầy dặn 17/12/2026.
 - Sửa một việc mở từ Hộp tin không còn làm mất ghi chú, dự án, buổi và màu của việc đó: API tin nay trả đủ thông tin của việc.
 - Lưu việc khi danh sách dự án chưa tải xong hoặc tải lỗi không còn làm việc mất dự án; trang Tổng quan cũ cũng giữ đủ buổi, dự án, màu khi sửa việc.
 - Trợ năng: chữ phụ trên nền màu (`--mat-3`) ở giao diện sáng chỉ đạt 4.33:1, dưới ngưỡng WCAG AA 4.5:1 (nút "Tìm, chuyển mục" và chip "chưa" của trang Hiệu suất). Đổi token `--c-ink-2` bản sáng từ `#6e6e73` sang `#5f5f64`: 5.42:1 trên `--mat-3`, 6.35:1 trên nền trắng. Giao diện tối giữ nguyên, không đổi bố cục hay hành vi.

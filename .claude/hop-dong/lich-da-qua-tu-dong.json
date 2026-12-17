@@ -1,0 +1,23 @@
+{
+  "id": "lich-da-qua-tu-dong",
+  "muc_dich": "PM dặn 17/12/2026: việc lấy từ Lịch (nguon lich, lich_tlu), có giờ hoặc cả ngày, đã qua thì dọn cuối ngày tự đóng, không dời sang mai; việc thường vẫn dời như cũ",
+  "duong_dan_duoc_sua": [
+    "src/tac-vu.js",
+    "test/luong-phan-viec.test.js",
+    "CHANGELOG.md"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 5,
+    "phut": 30,
+    "loai": "nho"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-17T10:46:21"
+}
