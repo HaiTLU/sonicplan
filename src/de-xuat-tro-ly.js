@@ -260,7 +260,7 @@ export async function quetMotToChuc(env, tc, bayGio, phu = {}) {
   // Đếm lượt trước khi gọi AI: AI hỏng kéo dài cũng chỉ bị gọi tối đa 6 lần mỗi ngày.
   await ghiCaiDat(env, tc, 'de_xuat_luot_ngay', `${ngay}|${daChay + 1}`);
   const goiAi = phu.goiAi || chayAi;
-  const tuyChon = { ngoai: await docTichHop(env, tc, 'ai'), hoSo: await docHoSo(env, tc) };
+  const tuyChon = { ngoai: await docTichHop(env, tc, 'ai'), hoSo: await docHoSo(env, tc), tram: { tc, hen: 120000 } };
   const tra = await goiAi(env, tuyChon, loiNhacDeXuat(dv), { maxTokens: 1500, nhietDo: 0.2, khuon: KHUON_DE_XUAT });
   await ghiCaiDat(env, tc, 'de_xuat_quet_luc', bayGio);
   await ghiCaiDat(env, tc, 'de_xuat_dau_vao', dau);

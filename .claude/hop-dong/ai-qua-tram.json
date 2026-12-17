@@ -1,0 +1,28 @@
+{
+  "id": "ai-qua-tram",
+  "muc_dich": "PM quyết 17/12/2026: lượt quét đề xuất và hỏi đáp Telegram gọi AI qua trạm Claude (gói Claude của PM, claude -p không công cụ) trước; trạm tắt, lỗi, quá giờ thì quay về đường cũ (khóa API, Workers AI). Lệnh hoi-ai không chặn hàng đợi phòng. Tách việc không đổi.",
+  "duong_dan_duoc_sua": [
+    "public/tram-claude.mjs",
+    "src/tram-claude.js",
+    "src/ai.js",
+    "src/de-xuat-tro-ly.js",
+    "src/hoi-dap.js",
+    "test/ai-qua-tram.test.js",
+    "CHANGELOG.md",
+    "DECISIONS.md"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 5,
+    "phut": 30,
+    "loai": "nho"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-17T11:13:10"
+}

@@ -36,7 +36,23 @@ export class PhongTram {
 
   // Lệnh từ Worker (HTTP nội bộ), không qua WebSocket.
   xuLy(hanhDong, duLieu = {}) {
+    // Hỏi AI qua trạm chờ Claude 30-60 giây: chạy ngoài hàng đợi để không chặn chat và nút Giao Claude.
+    if (hanhDong === 'hoi-ai') return this.hoiAi(duLieu);
     return this.xepHang(() => this.lamLenh(hanhDong, duLieu));
+  }
+
+  // Một lượt AI bằng gói Claude của chủ trạm (claude -p, không công cụ). Trả { ket_qua } hoặc { loi }; không bao giờ treo.
+  hoiAi({ loi_nhac: loiNhac, model, hen } = {}) {
+    const tram = this.tramDangMo();
+    if (!tram) return Promise.resolve({ loi: 'Trạm Claude đang tắt.' });
+    if (!this.choAi) this.choAi = new Map();
+    const rid = maNgauNhien(16);
+    const gioi = Math.min(Math.max(Number(hen) || 90000, 10), 170000);
+    return new Promise((xong) => {
+      const h = setTimeout(() => { this.choAi.delete(rid); xong({ loi: 'Trạm Claude trả lời quá giờ.' }); }, gioi);
+      this.choAi.set(rid, (kq) => { clearTimeout(h); this.choAi.delete(rid); xong(kq); });
+      this.gui(tram, { loai: 'ai_hoi', rid, loi_nhac: String(loiNhac || '').slice(0, 60000), model: ['sonnet', 'haiku'].includes(model) ? model : 'sonnet' });
+    });
   }
 
   // Mọi tin và lệnh của một phòng chạy lần lượt: mỗi việc đọc phiên, sửa rồi ghi lại, chạy chồng nhau thì số thứ tự trùng và
@@ -395,6 +411,11 @@ export class PhongTram {
       }
       if (doi) await this.mt.kho.put(`phien:${p.id}`, p);
       if (doiMeta) this.phat({ loai: 'phien', phien: this.metaPhien(p) });
+      return;
+    }
+    if (tin.loai === 'ai_tra') {
+      const xong = this.choAi?.get(String(tin.rid || ''));
+      if (xong) xong(tin.loi ? { loi: String(tin.loi).slice(0, 300) } : { ket_qua: String(tin.ket_qua || '').slice(0, 100000) });
       return;
     }
     if (tin.loai === 'bn') return this.phat({ ...tin, noi_dung: String(tin.noi_dung || '').slice(0, 40000) });
