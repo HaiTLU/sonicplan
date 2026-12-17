@@ -1,0 +1,24 @@
+{
+  "id": "lich-da-qua-tu-dong-b",
+  "muc_dich": "Như lich-da-qua-tu-dong (PM 17/12/2026: sự kiện từ Lịch đã qua thì tự đóng, không dời), thêm: việc nguon lich xong thì đồng bộ không xóa sự kiện gốc trên Google Lịch; không đóng việc con; kiểm thử việc giao vẫn dời và có ghi hanh_dong",
+  "duong_dan_duoc_sua": [
+    "src/tac-vu.js",
+    "src/google.js",
+    "test/luong-phan-viec.test.js",
+    "CHANGELOG.md"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 5,
+    "phut": 30,
+    "loai": "nho"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-17T10:52:18"
+}

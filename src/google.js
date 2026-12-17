@@ -501,7 +501,8 @@ export async function dongBoViec(env, tc, token) {
       const thanT = { ...thanTask(dung), due: v.han_ngay ? `${v.han_ngay}T00:00:00.000Z` : null };
       await goiGoogle(token, `tasks.googleapis.com/tasks/v1/lists/@default/tasks/${v.google_task_id}`, { method: 'PATCH', body: { ...thanT, notes: thanT.notes ?? '' } }).catch((e) => { if (e.trangThai !== 404) throw e; });
     }
-    if (v.lich_event_id) {
+    // Chỉ dùng Tasks mà việc lấy từ Lịch: lich_event_id là sự kiện gốc của người dùng, để nguyên (17/12/2026).
+    if (v.lich_event_id && !(ch.che_do === 'tasks' && v.nguon === 'lich')) {
       const dich = `www.googleapis.com/calendar/v3/calendars/primary/events/${v.lich_event_id}`;
       if (!ngayCoThat(v.han_ngay) || ch.che_do === 'tasks') {
         await goiGoogle(token, dich, { method: 'DELETE' }).catch((e) => { if (e.trangThai !== 404 && e.trangThai !== 410) throw e; });
@@ -528,9 +529,10 @@ export async function dongBoViec(env, tc, token) {
     await env.CSDL.prepare('UPDATE viec SET lich_event_id = ?1, nhan_gg = ?2, lich_cap_nhat = ?5 WHERE id = ?3 AND to_chuc_id = ?4').bind(s.id, dauVet(g), v.id, tc, s.updated || null).run();
   });
   // Việc xong hoặc hủy thì gỡ sự kiện, trừ khi bật nhãn Xong (khi đó sự kiện giữ lại, đổi màu xám).
+  // Việc lấy từ Lịch (nguon 'lich') mà xong: lich_event_id là sự kiện gốc của người dùng, không bao giờ xóa (17/12/2026).
   const giuXong = ch.bat.includes('xong') && ch.che_do !== 'tasks';
   const canGo = (await env.CSDL.prepare(
-    `SELECT id, lich_event_id FROM viec WHERE to_chuc_id = ?1 AND ${giuXong ? "trang_thai = 'huy'" : "trang_thai IN ('xong','huy')"} AND lich_event_id IS NOT NULL LIMIT 25`,
+    `SELECT id, lich_event_id FROM viec WHERE to_chuc_id = ?1 AND ${giuXong ? "trang_thai = 'huy'" : "(trang_thai = 'huy' OR (trang_thai = 'xong' AND COALESCE(nguon, '') <> 'lich'))"} AND lich_event_id IS NOT NULL LIMIT 25`,
   ).bind(tc).all()).results;
   for (const v of canGo) {
     await goiGoogle(token, `www.googleapis.com/calendar/v3/calendars/primary/events/${v.lich_event_id}`, { method: 'DELETE' }).catch((e) => { if (e.trangThai !== 404 && e.trangThai !== 410) throw e; });
@@ -538,7 +540,7 @@ export async function dongBoViec(env, tc, token) {
   }
   // Chỉ dùng Tasks: sự kiện Lịch còn sót thì gỡ để không hiện hai mục.
   if (ch.che_do === 'tasks') {
-    const sot = (await env.CSDL.prepare(`SELECT id, lich_event_id FROM viec WHERE to_chuc_id = ?1 AND lich_event_id IS NOT NULL LIMIT 25`).bind(tc).all()).results;
+    const sot = (await env.CSDL.prepare(`SELECT id, lich_event_id FROM viec WHERE to_chuc_id = ?1 AND lich_event_id IS NOT NULL AND COALESCE(nguon, '') <> 'lich' LIMIT 25`).bind(tc).all()).results;
     for (const v of sot) {
       await goiGoogle(token, `www.googleapis.com/calendar/v3/calendars/primary/events/${v.lich_event_id}`, { method: 'DELETE' }).catch((e) => { if (e.trangThai !== 404 && e.trangThai !== 410) throw e; });
       await env.CSDL.prepare('UPDATE viec SET lich_event_id = NULL WHERE id = ?1').bind(v.id).run();

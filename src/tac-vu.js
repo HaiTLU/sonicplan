@@ -299,8 +299,29 @@ export const CAC_TAC_VU = {
     let so = 0;
     let soNang = 0;
     let soTuXong = 0;
+    let soLich = 0;
+    // Giờ phút Việt Nam lúc chạy (HH:MM), để biết sự kiện hôm nay đã qua chưa.
+    const gioNay = new Date(Date.parse(bayGio) + 7 * 3600 * 1000).toISOString().slice(11, 16);
+    // Sự kiện lấy từ Lịch: không dời sang mai, vì cuộc họp đã qua thì không còn gì để làm.
+    const LA_LICH = "COALESCE(nguon, '') IN ('lich', 'lich_tlu')"; // nguon NULL không được làm cả điều kiện NOT thành NULL
     for (const tc of await cacToChuc(env)) {
       if (!(await docLuong(env, tc.id)).bat['don-cuoi-ngay']) continue;
+      // PM dặn 17/12/2026: sự kiện lấy từ Lịch (có giờ hay cả ngày) đã qua thì tự đóng, giữ đúng ngày diễn ra.
+      // Trừ việc đã giao người khác còn hẹn hỏi lại, như quy tắc tự xong bên dưới.
+      // Việc con tách từ cuộc họp mang nguon của việc cha nhưng là việc cần làm: không tự đóng.
+      const dkLich = `to_chuc_id = ?1 AND trang_thai = 'mo' AND ${LA_LICH} AND viec_cha_id IS NULL AND han_ngay IS NOT NULL
+        AND (han_ngay < ?2 OR (han_ngay = ?2 AND (gio_hen IS NULL OR gio_hen <= ?3))) AND NOT ${CON_HEN_HOI}`;
+      const { results: lichQua } = await env.CSDL.prepare(`SELECT id FROM viec WHERE ${dkLich}`).bind(tc.id, homNay, gioNay).all();
+      if (lichQua.length) {
+        await env.CSDL.batch([
+          env.CSDL.prepare(
+            `INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, luc) SELECT to_chuc_id, id, 'xong', 'Sự kiện Lịch đã qua: ' || tieu_de, ?4 FROM viec WHERE ${dkLich}`,
+          ).bind(tc.id, homNay, gioNay, bayGio),
+          env.CSDL.prepare(`UPDATE viec SET trang_thai = 'xong', xong_luc = ?4, cap_nhat_luc = ?4 WHERE ${dkLich}`).bind(tc.id, homNay, gioNay, bayGio),
+        ]);
+        for (const v of lichQua) await ghiHanhDong(env, tc.id, { nguon: 'he_thong', loai: 'tu_xong', viecId: v.id, truoc: 'mo', sau: 'xong', luc: bayGio });
+        soLich += lichQua.length;
+      }
       // PM dặn 12/12/2026: việc đã tự dời đủ 3 lần mà vẫn chưa bấm xong thì không dời lần thứ 4, mặc định là xong.
       // Trừ việc đã giao người khác mà chưa nhắc hỏi lại: đóng thì lời hẹn hỏi lại mất theo.
       // Sự kiện ghi trước, cùng một lô với lệnh đóng, để lịch sử luôn phân biệt được việc tự đóng với việc người dùng bấm xong.
@@ -323,7 +344,8 @@ export const CAC_TAC_VU = {
       ).bind(tc.id, homNay).run();
       // can_dong_bo = 1 để lượt đồng bộ sau dời luôn ngày bên Google Tasks và Lịch, không để hai nơi lệch ngày.
       const kq = await env.CSDL.prepare(
-        `UPDATE viec SET so_lan_doi = so_lan_doi + 1, han_ngay = ?1, cap_nhat_luc = ?2, can_dong_bo = 1 WHERE to_chuc_id = ?4 AND trang_thai = 'mo' AND han_ngay IS NOT NULL AND han_ngay <= ?3`,
+        `UPDATE viec SET so_lan_doi = so_lan_doi + 1, han_ngay = ?1, cap_nhat_luc = ?2, can_dong_bo = 1 WHERE to_chuc_id = ?4 AND trang_thai = 'mo' AND han_ngay IS NOT NULL AND han_ngay <= ?3
+           AND NOT (${LA_LICH} AND viec_cha_id IS NULL AND NOT ${CON_HEN_HOI})`,
       ).bind(mai, bayGio, homNay, tc.id).run();
       so += kq.meta.changes || 0;
       // Ưu tiên theo hạn: việc hạn đến hết ngày mai (gồm việc vừa dời) thành "cao". Chỉ nâng, không hạ, vì AI có thể đã
@@ -335,7 +357,8 @@ export const CAC_TAC_VU = {
     }
     const nangChu = soNang ? `, nâng ưu tiên ${soNang} việc sắp đến hạn` : '';
     const xongChu = soTuXong ? `, tự đánh dấu xong ${soTuXong} việc đã dời từ ${SO_LAN_DOI_NHAC} lần` : '';
-    return { so_muc: so + soTuXong, ghi_chu: `${so ? `Dời ${so} việc sang ${mai}` : 'Không có việc nào phải dời'}${xongChu}${nangChu}` };
+    const lichChu = soLich ? `, tự đóng ${soLich} sự kiện Lịch đã qua` : '';
+    return { so_muc: so + soTuXong + soLich, ghi_chu: `${so ? `Dời ${so} việc sang ${mai}` : 'Không có việc nào phải dời'}${xongChu}${lichChu}${nangChu}` };
   },
 
   'sao-luu': async (env, bayGio) => {
