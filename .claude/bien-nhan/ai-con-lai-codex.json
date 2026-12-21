@@ -1,0 +1,43 @@
+{
+  "id": "ai-con-lai-codex",
+  "trang_thai": "DAT",
+  "luc": "2026-12-21T03:34:30",
+  "sha256_hop_dong": "045205daa3fe0ceac5f6264d33fdb8a4da41a95f2bbc31fd6de60ff32c62b01f",
+  "lenh_kiem": [
+    {
+      "lenh": "npm test",
+      "ma_thoat": 0,
+      "dau_ra_cuoi": "rõ đã gửi chưa\nok 632 - lệnh chờ quá 3 phút thì bỏ, không gửi muộn; lệnh đã lấy mà im lặng thì báo không rõ đã gửi chưa\n  ---\n  duration_ms: 38.120027\n  type: 'test'\n  ...\n# Subtest: gửi dồn dập quá 20 lần trong 10 phút thì từ chối\nok 633 - gửi dồn dập quá 20 lần trong 10 phút thì từ chối\n  ---\n  duration_ms: 48.349173\n  type: 'test'\n  ...\n# (node:10264) ExperimentalWarning: SQLite is an experimental feature and might change at any time\n# (Use `node --trace-warnings ...` to show where the warning was created)\n# Subtest: máy chủ Linux: tìm thư mục theo dịch vụ systemd, ghi mã mới và khởi động lại đúng dịch vụ\nok 634 - máy chủ Linux: tìm thư mục theo dịch vụ systemd, ghi mã mới và khởi động lại đúng dịch vụ\n  ---\n  duration_ms: 93.390114\n  type: 'test'\n  ...\n# Subtest: máy Mac: vẫn dùng ~/.zalo-listener và launchctl như cũ\nok 635 - máy Mac: vẫn dùng ~/.zalo-listener và launchctl như cũ\n  ---\n  duration_ms: 81.406857\n  type: 'test'\n  ...\n# Subtest: máy không có chương trình: báo rõ và thoát lỗi, không khởi động lại gì\nok 636 - máy không có chương trình: báo rõ và thoát lỗi, không khởi động lại gì\n  ---\n  duration_ms: 52.587305\n  type: 'test'\n  ...\n# Subtest: ảnh, tệp, thu hồi, nhãn dán, bình chọn\nok 637 - ảnh, tệp, thu hồi, nhãn dán, bình chọn\n  ---\n  duration_ms: 1.794309\n  type: 'test'\n  ...\n# Subtest: thẻ liên kết, danh thiếp, cuộc gọi\nok 638 - thẻ liên kết, danh thiếp, cuộc gọi\n  ---\n  duration_ms: 0.837711\n  type: 'test'\n  ...\n# Subtest: chữ có liên kết được tách, bỏ dấu câu cuối\nok 639 - chữ có liên kết được tách, bỏ dấu câu cuối\n  ---\n  duration_ms: 0.482762\n  type: 'test'\n  ...\n# Subtest: chỉ tải từ máy chủ Zalo\nok 640 - chỉ tải từ máy chủ Zalo\n  ---\n  duration_ms: 0.226179\n  type: 'test'\n  ...\n# Subtest: dòng xem nhanh: tin đặc biệt thành câu ngắn\nok 641 - dòng xem nhanh: tin đặc biệt thành câu ngắn\n  ---\n  duration_ms: 0.589437\n  type: 'test'\n  ...\n1..641\n# tests 641\n# suites 0\n# pass 640\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 1\n# duration_ms 10290.532738\n"
+    }
+  ],
+  "tep_ngoai_pham_vi": [],
+  "dau_ra_thieu": [],
+  "tep": {
+    "CHANGELOG.md": "7d1d223a6d0287cb3576d700f5dbda3a3a13e83b388e373cbbbabc64ca51293d",
+    "DECISIONS.md": "3c8960d8732d1325b2786d6ed5cea3d5cb58e5048747bcad96fe65590abe5593",
+    "TIEN-DO.md": "90099c891a7cc47eed3e3dc6dac284945553e52f85f67df891793a75be5aca57",
+    "public/tram-claude.mjs": "7e704a44ff07c7636580342a23fd546164ed228d806a96a3ef036b4689327cb5",
+    "src/ai.js": "9796d9bf4681bf76ba12f4fb518af6d8c6635fdff4c9b738c7dc0603862f2861",
+    "src/api/dashboard.js": "887cb543c64e9acb576a1f3e8188b0ef880b26cd8ab317ec18924c907e18501a",
+    "src/api/viec.js": "cfaa4e5e2584d9952a56319982a705976b9782c0965e0f3a50a6150dac9aa8c4",
+    "src/ban-tin.js": "65dad839997494130a09346aa8ee1aacdb541c2767f1c302ff2a7d9fc43034a7",
+    "src/hieu-suat.js": "d952f765c0841739929daaf97fad51e3f761cb24280b43839e3923234e82ad52",
+    "src/loi-dan-tuan.js": "c4d451f5c98de5f91639f7a880d5ec185dbd51c9532ffdd4885a80e7b06bcb56",
+    "src/luong-thu.js": "afe7f58dc60a65ae8e65b945b459d9d04fd46045489b56028a4903e45bc669fb",
+    "src/nhan-zalo.js": "1e74da7462ed24f6ae5087997a1f5bb36325ab3fcb404c9be42978460c5a2f72",
+    "src/soan-prompt.js": "ea0c881eeb4363daa95e59915c91e522b3dd4ea8baf9842e6fc5178968b7e630",
+    "src/telegram.js": "975b5f7fada7769a6ec6c8707e051b74846f7ddd20f557c11bf5d4eaa1a9d484",
+    "src/tong-hop.js": "dfc02f28554028b196da4e4322a7662e50dd41b42c6a12c4208d37c75cc76e5b",
+    "src/tram-claude.js": "052df63838605c4ed8525f1ac16d8f9dd0c9f1940eb26ca64d3ba60e8cd96f73",
+    "src/viec.js": "c5bdd1954431dac7a71a16bc7fc610ccb83d0d88460b3e8c67c154d16fe511e3",
+    "test/ai-qua-tram.test.js": "759340a61a3e796d4b7cec49f3cf0bd30bc63fa13e9860b893f47585e765cde2",
+    "test/tach-viec-codex.test.js": "fe26844b23610cef13c0e42e9414c8c2a27c3f2b183e1cdbacc5ecb6b4a24168"
+  },
+  "thay_the": {},
+  "phan_bien": {
+    "ket_luan": "APPROVED",
+    "bao_cao": "/tmp/claude-0/s/330634212253/scratchpad/phan-bien-ai-con-lai.md",
+    "sha256_bao_cao": "ba0201061aa666381a7c7a325ba80b6e9831eb60b27463235a1e08d3b2542b80",
+    "luc": "2026-12-21T03:34:53"
+  }
+}

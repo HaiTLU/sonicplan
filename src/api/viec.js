@@ -2,7 +2,7 @@
 // Mỗi nhóm nhận (yeuCau, env, phien, url) và trả Response, hoặc null nếu địa chỉ không thuộc nhóm này.
 import { kiemGiao, nhapHoiTienDo } from '../viec-giao.js';
 import { timKhoaZalo } from './tin.js';
-import { chayAi, goiYViec, NHAN_NHOM } from '../ai.js';
+import { chayAi, goiYViec, NHAN_NHOM, tramCodex } from '../ai.js';
 import { nguCanhGoiY } from '../ban-tin.js';
 import { dsPrompt, soanPrompt } from '../soan-prompt.js';
 import { ghiSuKien } from '../du-an.js';
@@ -197,7 +197,7 @@ export async function xuLyViec(yeuCau, env, phien, url) {
   if (p === '/api/claude/soan-prompt' && m === 'POST') {
     if (!laChu(phien)) return loi(403, 'Chỉ chủ tổ chức soạn prompt được.');
     const b = await yeuCau.json().catch(() => ({}));
-    const tuy = { ngoai: await docTichHop(env, tc, 'ai'), hoSo: await docHoSo(env, tc) };
+    const tuy = { ngoai: await docTichHop(env, tc, 'ai'), tram: tramCodex(tc, 45000), hoSo: await docHoSo(env, tc) };
     const r = await soanPrompt(env, tc, b.viec_ids, {
       dan: b.dan, goc: url.origin, tepTuy: chuanTepTuy({ them: b.tep_them, bo: b.tep_bo, da_chon: b.tep_da_chon === true }),
     }, (messages, opts, mo) => chayAi(env, { ...tuy, model: mo.model }, messages, opts));
@@ -247,7 +247,7 @@ export async function xuLyViec(yeuCau, env, phien, url) {
     const gn = await timGhiNho(env, tc, v.tieu_de, 3);
     nc.ghiNho = gn.map((x) => `${x.tieu_de}: ${x.noi_dung}`);
     try {
-      const kq = await goiYViec(env, v, dangMo.map((x) => x.tieu_de), { ngoai: await docTichHop(env, tc, 'ai'), hoSo: await docHoSo(env, tc) }, nc);
+      const kq = await goiYViec(env, v, dangMo.map((x) => x.tieu_de), { ngoai: await docTichHop(env, tc, 'ai'), tram: tramCodex(tc, 45000), hoSo: await docHoSo(env, tc) }, nc);
       return json({ nhom: kq.nhom, nhan_nhom: NHAN_NHOM[kq.nhom], goi_y: kq.ghi_them, nguon: { ghi_nho: gn.map((x) => x.tieu_de), nhat_ky: nc.nhatKy.length > 0, viec_giong: nc.daXong, du_an: nc.duAn } });
     } catch (e) {
       return loi(502, `Chưa gợi ý được: ${String(e.message || e).slice(0, 150)}`);

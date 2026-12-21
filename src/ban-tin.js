@@ -3,7 +3,7 @@
 
 import { demDeXuatCho } from './de-xuat-tro-ly.js';
 import { docThoiQuen } from './rut-kinh-nghiem.js';
-import { goiYViec, NHOM_THEO_SO } from './ai.js';
+import { goiYViec, NHOM_THEO_SO, tramCodex } from './ai.js';
 import { keHoachNgayAi, phanTichTuanAi } from './ai.js';
 import { laHetHanMucNgay } from './han-muc-ai.js';
 import { docCaiDat } from './hop-tin.js';
@@ -110,7 +110,7 @@ export async function banTinNgay(env, bayGio, { ep = false } = {}) {
         ]);
         const homQua = ngayVN(new Date(Date.parse(bayGio) - 86400000).toISOString());
         const nhatKy = [...(await nguCanhNgay(env, tc.id, homQua, 1200)), ...(await nguCanhNgay(env, tc.id, homNay, 600))];
-        const keHoach = await keHoachNgayAi(env, moRong.results, [...gn, ...nhatKy], homNay, { ngoai: await docTichHop(env, tc.id, 'ai'), hoSo: await docHoSo(env, tc.id) });
+        const keHoach = await keHoachNgayAi(env, moRong.results, [...gn, ...nhatKy], homNay, { ngoai: await docTichHop(env, tc.id, 'ai'), tram: tramCodex(tc.id), hoSo: await docHoSo(env, tc.id) });
         if (keHoach) noiDung += `\n\nKế hoạch hôm nay:\n${keHoach}`;
       } catch (e) {
         console.error('Lập kế hoạch ngày lỗi', e);
@@ -120,7 +120,7 @@ export async function banTinNgay(env, bayGio, { ep = false } = {}) {
     // Người đang chờ trả lời: tin riêng vì có nút. Lỗi thì bỏ, bản tin đã gửi rồi.
     if (sang) {
       try {
-        const tin = tinDangCho(await dsDangCho(env, tc.id, bayGio, lg.nguong.cho_tra_loi_gio, { ngoai: await docTichHop(env, tc.id, 'ai') }), bayGio);
+        const tin = tinDangCho(await dsDangCho(env, tc.id, bayGio, lg.nguong.cho_tra_loi_gio, { ngoai: await docTichHop(env, tc.id, 'ai'), tram: tramCodex(tc.id) }), bayGio);
         if (tin && (await baoToChucNut(env, tc.id, tin.chu, tin.nut))) daBao = true;
       } catch (e) {
         console.error('Khối người đang chờ lỗi', e);
@@ -184,7 +184,7 @@ export async function baoCaoTuan(env, bayGio, { ep = false } = {}) {
         env.CSDL.prepare(`SELECT t.nguoi_gui AS ten, COUNT(*) AS so FROM viec v JOIN tin_nhan t ON t.id = v.tin_nhan_id WHERE v.to_chuc_id = ?1 AND v.tao_luc >= ?2 AND COALESCE(t.nguoi_gui, '') <> '' GROUP BY t.nguoi_gui ORDER BY so DESC LIMIT 4`).bind(tc.id, tuan),
         env.CSDL.prepare(`SELECT tieu_de FROM ghi_nho WHERE to_chuc_id = ?1 AND loai = 'du_an' AND thay_the_boi IS NULL AND cap_nhat_luc < ?2 LIMIT 6`).bind(tc.id, tuan),
       ]);
-      const pt = await phanTichTuanAi(env, { xong, mo, qua, xong_muon: muon.results.map((v) => v.tieu_de), qua_han: quaHan.results.map((v) => v.tieu_de), nguoi_giao_nhieu_viec: nguoi.results, du_an_khong_cap_nhat_tuan_nay: duAn.results.map((v) => v.tieu_de) }, { ngoai: await docTichHop(env, tc.id, 'ai'), hoSo: await docHoSo(env, tc.id) });
+      const pt = await phanTichTuanAi(env, { xong, mo, qua, xong_muon: muon.results.map((v) => v.tieu_de), qua_han: quaHan.results.map((v) => v.tieu_de), nguoi_giao_nhieu_viec: nguoi.results, du_an_khong_cap_nhat_tuan_nay: duAn.results.map((v) => v.tieu_de) }, { ngoai: await docTichHop(env, tc.id, 'ai'), tram: tramCodex(tc.id), hoSo: await docHoSo(env, tc.id) });
       if (pt) dong.push('', `Phân tích:\n${pt}`);
     } catch (e) {
       console.error('Phân tích tuần lỗi', e);
@@ -253,7 +253,7 @@ export async function goiYMoi(env, bayGio) {
     for (const v of chon) {
       try {
         const boiCanh = results.filter((x) => x.id !== v.id).map((x) => x.tieu_de);
-        const kq = await goiYViec(env, v, boiCanh, { ngoai, hoSo }, await nguCanhGoiY(env, tc.id, v, daXong));
+        const kq = await goiYViec(env, v, boiCanh, { ngoai, hoSo, tram: tramCodex(tc.id) }, await nguCanhGoiY(env, tc.id, v, daXong));
         await env.CSDL.prepare(
           `UPDATE viec SET ghi_chu = COALESCE(ghi_chu || char(10) || char(10), '') || ?3, nhom = ?4, cap_nhat_luc = ?5 WHERE id = ?1 AND to_chuc_id = ?2`,
         ).bind(v.id, tc.id, kq.ghi_them, NHOM_THEO_SO[kq.nhom], bayGio).run();

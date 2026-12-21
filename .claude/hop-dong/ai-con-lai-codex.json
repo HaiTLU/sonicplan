@@ -1,0 +1,39 @@
+{
+  "id": "ai-con-lai-codex",
+  "muc_dich": "PM yêu cầu 21/12/2026: chuyển mọi tác vụ AI còn lại (tóm tắt Zalo, gợi ý, kế hoạch ngày, phân tích tuần, chat Telegram, phân luồng thư, hiệu suất, lời dặn, tổng hợp, soạn prompt, dashboard) sang Codex qua trạm trước; đề xuất và hỏi đáp giữ trạm Claude.",
+  "duong_dan_duoc_sua": [
+    "src/ai.js",
+    "src/api/viec.js",
+    "src/api/dashboard.js",
+    "src/ban-tin.js",
+    "src/hieu-suat.js",
+    "src/loi-dan-tuan.js",
+    "src/luong-thu.js",
+    "src/nhan-zalo.js",
+    "src/soan-prompt.js",
+    "src/telegram.js",
+    "src/tong-hop.js",
+    "src/viec.js",
+    "test/tach-viec-codex.test.js",
+    "CHANGELOG.md",
+    "DECISIONS.md",
+    "TIEN-DO.md",
+    "public/tram-claude.mjs",
+    "src/tram-claude.js",
+    "test/ai-qua-tram.test.js"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 5,
+    "phut": 30,
+    "loai": "nho"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-21T03:31:55"
+}

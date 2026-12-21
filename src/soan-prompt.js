@@ -2,7 +2,7 @@
 // Chỉ chạy khi người dùng bấm "Soạn prompt" (một lần gọi AI cho mỗi lần bấm); prompt đã soạn lưu lại để sao chép lại, không gọi AI nữa.
 // Phần bối cảnh (việc, tin gốc, người, dự án, hạn, tệp) ghép bằng mã từ dữ liệu có sẵn; AI chỉ viết phần yêu cầu xử lý.
 // Model do PM chọn 19/10/2026: Haiku 5.5 effort medium; việc khó (tờ trình, hợp đồng, phân tích) Sonnet 5.5; không Opus.
-import { chayAi } from './ai.js';
+import { chayAi, tramCodex } from './ai.js';
 import { nguCanhNgay } from './ghi-nho.js';
 import { ngayVN } from './tien-ich.js';
 import { chonModelChoViec, docCauHinhTho, layGhiNhoSonicplan, layTinNguCanh, timDinhKem } from './tho-claude.js';
@@ -101,7 +101,7 @@ async function gomTep(env, tc, tins, tepTuy) {
 }
 
 // Soạn và lưu một prompt cho một hoặc nhiều việc. Một lần gọi AI; AI lỗi thì dùng phần yêu cầu mặc định, prompt vẫn dùng được.
-export async function soanPrompt(env, tc, viecIds, { dan = '', tepTuy = null, goc = '' } = {}, ai = (messages, opts, mo) => chayAi(env, { model: mo.model }, messages, opts)) {
+export async function soanPrompt(env, tc, viecIds, { dan = '', tepTuy = null, goc = '' } = {}, ai = (messages, opts, mo) => chayAi(env, { model: mo.model, tram: tramCodex(tc) }, messages, opts)) {
   const ids = [...new Set((Array.isArray(viecIds) ? viecIds : [viecIds]).map(Number).filter((x) => Number.isInteger(x) && x > 0))];
   if (!ids.length) return { ma: 400, loi: 'Chọn ít nhất một việc.' };
   if (ids.length > TOI_DA_VIEC_PROMPT) return { ma: 400, loi: `Mỗi lần soạn tối đa ${TOI_DA_VIEC_PROMPT} việc.` };

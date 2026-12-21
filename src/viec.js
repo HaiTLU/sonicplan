@@ -1,6 +1,6 @@
 // Việc: thêm việc (có chống trùng), tách việc từ tin bằng AI.
 
-import { NHOM_THEO_SO, tachViec } from './ai.js';
+import { NHOM_THEO_SO, tachViec, tramCodex } from './ai.js';
 import { chonBaiHoc } from './chon-bai-hoc.js';
 import { ghiChuKeHoach } from './ai.js';
 import { docHoSo, ghiNhoChoAi, luuGhiNho, nhayCam } from './ghi-nho.js';
@@ -295,7 +295,7 @@ async function chayLoTin(env, toChucId, tin, bayGio, khoa = null) {
     tuyChon.hoSo = await docHoSo(env, toChucId);
     tuyChon.tinTruoc = await tinTruocChoLo(env, toChucId, tin, khoa).catch(() => []);
     // Gói ChatGPT của chủ tổ chức qua Codex trên trạm trước (thầy quyết 21/12/2026); trạm tắt, chưa có Codex, lỗi, quá giờ thì đi tiếp đường cũ.
-    tuyChon.tram = { tc: toChucId, hen: 150000, may: 'codex' };
+    tuyChon.tram = tramCodex(toChucId, 150000);
     ketQua = await tachViec(env, tin.map((t, i) => ({ ...t, so: i + 1 })), ngayVN(), ten?.ten, Object.assign(tuyChon, {
       daCo,
       viecMo,

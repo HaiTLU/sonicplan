@@ -174,3 +174,76 @@ test('tách việc thật: lô tin hỏi trạm bằng Codex, việc từ Codex 
   assert.equal(goiCf, 0);
   assert.deepEqual(db.prepare("SELECT tieu_de FROM viec WHERE to_chuc_id = 'tc1'").all().map((r) => r.tieu_de), ['Gửi báo giá khóa MOS cho Lan']);
 });
+
+// Thầy quyết 21/12/2026: mọi tác vụ AI còn lại cũng hỏi Codex trước. Lượt quét đề xuất và hỏi đáp giữ trạm Claude.
+test('tramCodex: có tổ chức thì ra đường Codex, không có thì không bật trạm', async () => {
+  const { tramCodex } = await import('../src/ai.js');
+  assert.deepEqual(tramCodex('tc1'), { tc: 'tc1', hen: 120000, may: 'codex' });
+  assert.deepEqual(tramCodex('tc1', 60000), { tc: 'tc1', hen: 60000, may: 'codex' });
+  assert.equal(tramCodex(''), undefined);
+});
+
+test('mọi chỗ đọc khóa AI để gọi AI đều gắn tramCodex (trừ đề xuất, hỏi đáp dùng trạm Claude)', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const goc = new URL('../src/', import.meta.url);
+  const tep = [...readdirSync(goc).map((t) => t), ...readdirSync(new URL('api/', goc)).map((t) => `api/${t}`)].filter((t) => t.endsWith('.js'));
+  const thieu = [];
+  for (const t of tep) {
+    if (['api/luong.js', 'de-xuat-tro-ly.js', 'tich-hop.js', 'ai.js'].includes(t)) continue;
+    const s = readFileSync(new URL(t, goc), 'utf8');
+    if (/docTichHop\(env,\s*[\w.]+,\s*'ai'\)/.test(s) && !/tramCodex\(/.test(s)) thieu.push(t);
+  }
+  assert.deepEqual(thieu, []);
+});
+
+test('phân luồng thư (luong-thu) hỏi Codex qua trạm, trạm trả lời thì không gọi Workers AI', async () => {
+  const { hoiAi } = await import('../src/luong-thu.js');
+  const { phong, tram, tuTram } = phongThu();
+  let goiCf = 0;
+  const env = { TRAM_NOI_BO: { phong: () => phong }, AI: { run: async () => { goiCf++; return { response: 'cf' }; } }, CSDL: csdlGia };
+  const c = hoiAi(env, 'tc1')([{ role: 'user', content: 'Thư này thuộc luồng nào?' }]);
+  const h = await cho(tram);
+  assert.equal(h.may, 'codex');
+  await tuTram({ loai: 'ai_tra', rid: h.rid, ket_qua: 'chung' });
+  assert.equal(await c, 'chung');
+  assert.equal(goiCf, 0);
+});
+
+test('trạm: Codex dừng theo hạn phòng chờ (trừ 5 giây), không quá 140 giây', async () => {
+  const han = [];
+  const tuy = { chay: async () => 'c', chayCodex: async (l, o) => { han.push(o.han); return '{}'; }, gui: () => {}, cwd: '/tmp/x' };
+  await xuLyAiHoi({ rid: 'a', loi_nhac: 'x', may: 'codex', han: 45000 }, tuy);
+  await xuLyAiHoi({ rid: 'b', loi_nhac: 'x', may: 'codex', han: 900000 }, tuy);
+  await xuLyAiHoi({ rid: 'c', loi_nhac: 'x', may: 'codex' }, tuy);
+  assert.deepEqual(han, [40000, 140000, 140000]);
+});
+
+test('phòng: gửi hạn chờ cho trạm cùng lượt hỏi', async () => {
+  const { phong, tram, tuTram } = phongThu();
+  const c = phong.xuLy('hoi-ai', { loi_nhac: 'x', may: 'codex', hen: 45000 });
+  const h = await cho(tram);
+  assert.equal(h.han, 45000);
+  await tuTram({ loai: 'ai_tra', rid: h.rid, ket_qua: 'ok' });
+  await c;
+});
+
+test('trạm: Codex có khe riêng 3 lượt, không chiếm khe Claude', async () => {
+  const gui = [];
+  let mo;
+  const treo = new Promise((r) => { mo = r; });
+  const tuy = { chay: async () => 'claude', chayCodex: async () => { await treo; return '{}'; }, gui: (t) => gui.push(t), cwd: '/tmp/x' };
+  const dang = [1, 2, 3].map((i) => xuLyAiHoi({ rid: `k${i}`, loi_nhac: 'x', may: 'codex' }, tuy));
+  await xuLyAiHoi({ rid: 'k4', loi_nhac: 'x', may: 'codex' }, tuy);
+  assert.match(gui.find((t) => t.rid === 'k4').loi, /ba lượt Codex/);
+  await xuLyAiHoi({ rid: 'cl', loi_nhac: 'x' }, tuy);
+  assert.deepEqual(gui.find((t) => t.rid === 'cl'), { loai: 'ai_tra', rid: 'cl', ket_qua: 'claude' });
+  mo(); await Promise.all(dang);
+});
+
+test('yêu cầu web đang chờ (soạn prompt, gợi ý tay, hiệu suất, dashboard) dùng hạn 45 giây', async () => {
+  const { readFileSync } = await import('node:fs');
+  for (const t of ['api/viec.js', 'hieu-suat.js', 'api/dashboard.js']) {
+    const s = readFileSync(new URL(`../src/${t}`, import.meta.url), 'utf8');
+    assert.ok(/tramCodex\(tc,\s*45000\)/.test(s), t);
+  }
+});

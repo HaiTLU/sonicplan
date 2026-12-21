@@ -1,6 +1,6 @@
 // Tổng hợp một lần: gom hồ sơ, ghi nhớ, việc, tin gần đây đưa AI viết bản tổng hợp, lưu bản cuối để xem lại.
 
-import { tongHopAi } from './ai.js';
+import { tongHopAi, tramCodex } from './ai.js';
 import { COT_NHO, CON_DUNG, chonGhiNho, docHoSo, nguCanhNgay } from './ghi-nho.js';
 import { docCaiDat, ghiCaiDat } from './hop-tin.js';
 import { docTichHop } from './tich-hop.js';
@@ -35,7 +35,7 @@ export async function tongHopChoToChuc(env, tc, bayGio = new Date().toISOString(
     ghiNho: chonGhiNho(nho.results, `${viecMo.map((v) => v.tieu_de).join(' ')} ${tin.results.map((t) => `${t.nguoi_gui} ${t.nhom || ''}`).join(' ')}`),
   };
   if (!du.viecMo.length && !du.tin.length) return { luc: bayGio, noi_dung: 'Chưa có việc đang mở hay tin gần đây để tổng hợp.', trong: true };
-  const noiDung = await tongHopAi(env, du, { ngoai: await docTichHop(env, tc, 'ai'), hoSo: await docHoSo(env, tc) });
+  const noiDung = await tongHopAi(env, du, { ngoai: await docTichHop(env, tc, 'ai'), tram: tramCodex(tc), hoSo: await docHoSo(env, tc) });
   if (!noiDung) throw new Error('AI không trả nội dung, thử lại sau.');
   const ket = { luc: bayGio, noi_dung: noiDung };
   await ghiCaiDat(env, tc, 'tong_hop_cuoi', JSON.stringify(ket));

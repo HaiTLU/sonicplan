@@ -1,7 +1,7 @@
 // Đo hiệu suất: AI chấm độ nặng và thời lượng cho từng việc, tính các chỉ số (việc xong theo ngày,
 // đúng hạn, thời gian từ nhận đến xong, dự án, nguồn, giờ hiệu quả, quá tải) và AI nhận xét.
 
-import { chayAi } from './ai.js';
+import { chayAi, tramCodex } from './ai.js';
 import { docHoSo } from './ghi-nho.js';
 import { docCaiDat, ghiCaiDat } from './hop-tin.js';
 import { docLuong } from './luong.js';
@@ -293,7 +293,7 @@ export async function chamViecToChuc(env, tc, { gioiHan = TOI_DA_CHAM } = {}) {
   const heSo = heSoHoc(daXong);
   const ngoai = await docTichHop(env, tc, 'ai');
   const hoSo = await docHoSo(env, tc);
-  const tra = await chayAi(env, { ngoai, hoSo }, loiNhacCham(canCham, daXong.slice(0, 25)), { maxTokens: 3000, nhietDo: 0.1, khuon: KHUON_CHAM });
+  const tra = await chayAi(env, { ngoai, hoSo, tram: tramCodex(tc) }, loiNhacCham(canCham, daXong.slice(0, 25)), { maxTokens: 3000, nhietDo: 0.1, khuon: KHUON_CHAM });
   const kq = docKetQuaCham(tra, canCham.map((v) => v.id));
   if (!kq.length) throw new Error(`AI không trả kết quả chấm đọc được: ${String(typeof tra === 'string' ? tra : JSON.stringify(tra)).slice(0, 160)}`);
   const cau = kq.map((x) => env.CSDL.prepare(
@@ -344,7 +344,7 @@ async function deXuatChia(env, tc, id) {
   const v = await env.CSDL.prepare(`SELECT id, tieu_de, ghi_chu, han_ngay, do_nang, phut_uoc FROM viec WHERE id = ?1 AND to_chuc_id = ?2 AND trang_thai = 'mo'`).bind(id, tc).first();
   if (!v) return { loi: 'Không tìm thấy việc đang mở này.', ma: 404 };
   const ngoai = await docTichHop(env, tc, 'ai');
-  const tra = await chayAi(env, { ngoai, hoSo: await docHoSo(env, tc) }, [
+  const tra = await chayAi(env, { ngoai, hoSo: await docHoSo(env, tc), tram: tramCodex(tc, 45000) }, [
     {
       role: 'system',
       content: [
@@ -382,7 +382,7 @@ async function nhanXet(env, tc) {
   const hs = await layHieuSuat(env, tc);
   const gon = { ...hs, mo: hs.mo.slice(0, 30).map((v) => ({ tieu_de: v.tieu_de, han: v.han_ngay, do_nang: v.do_nang, phut: v.phut_uoc })), chuoi_30: hs.chuoi_30.slice(-14) };
   const ngoai = await docTichHop(env, tc, 'ai');
-  const tra = await chayAi(env, { ngoai, hoSo: await docHoSo(env, tc) }, [
+  const tra = await chayAi(env, { ngoai, hoSo: await docHoSo(env, tc), tram: tramCodex(tc, 45000) }, [
     {
       role: 'system',
       content: [

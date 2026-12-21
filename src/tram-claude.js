@@ -54,7 +54,7 @@ export class PhongTram {
     return new Promise((xong) => {
       const h = setTimeout(() => { this.choAi.delete(rid); xong({ loi: 'Trạm Claude trả lời quá giờ.' }); }, gioi);
       this.choAi.set(rid, (kq) => { clearTimeout(h); this.choAi.delete(rid); xong(kq); });
-      this.gui(tram, { loai: 'ai_hoi', rid, loi_nhac: String(loiNhac || '').slice(0, 60000), model: ['sonnet', 'haiku'].includes(model) ? model : 'sonnet', ...(codex ? { may: 'codex' } : {}) });
+      this.gui(tram, { loai: 'ai_hoi', rid, loi_nhac: String(loiNhac || '').slice(0, 60000), model: ['sonnet', 'haiku'].includes(model) ? model : 'sonnet', han: gioi, ...(codex ? { may: 'codex' } : {}) });
     });
   }
 
