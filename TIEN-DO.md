@@ -12,7 +12,8 @@ Cập nhật: 12/12/2026.
   - [x] Gộp (PR 219, 4ab88c2), VPS tự lên; trạm khởi động lại lên 1.5.0; Codex đăng nhập ChatGPT; lượt 03:20, 03:25 ra 4 việc bằng Codex.
   - [x] Nhánh `claude/ai-con-lai-codex`: mọi tác vụ AI còn lại qua Codex (thầy yêu cầu 21/12); phản biện APPROVED, 640 test.
   - [x] Nhánh `claude/dem-luot-codex`: đếm lượt Codex mỗi ngày (đạt, lỗi) theo giờ Việt Nam, hiện trên dòng AI ở Tổng quan; 645 test đạt.
-  - [ ] Nhánh `claude/codex-tiet-kiem`: trạm 1.5.2 dùng `gpt-6-luna` suy nghĩ ít; hết credits thì tạm dừng Codex 30 phút. 651 test đạt; gói không có mô hình thì lùi về mặc định. Chờ gói ChatGPT có credits lại để thử chất lượng JSON của `gpt-6-luna` trên VPS rồi mới gộp.
+  - [x] Nhánh `claude/codex-tiet-kiem`: trạm 1.5.2 dùng `gpt-6-luna` suy nghĩ ít; hết credits thì tạm dừng Codex 30 phút. 651 test đạt; gói không có mô hình thì lùi về mặc định. Chờ gói ChatGPT có credits lại để thử chất lượng JSON của `gpt-6-luna` trên VPS rồi mới gộp. Đã gộp (PR 222) theo lệnh thầy, chưa thử luna.
+  - [x] Nhánh `claude/tach-viec-du-phong-claude`: tách việc hỏi trạm Claude khi Codex hỏng nhanh hoặc tạm dừng; 656 test đạt; trạm Claude treo thì bỏ dự phòng 10 phút. Có tác dụng khi trạm Claude đăng nhập lại.
   - [ ] Gộp, khởi động lại trạm lên 1.5.1, kiểm nhật ký không còn 401 mỗi 5 phút.
   - [x] VPS: Codex 0.179.0 ở `~/.local/bin/codex`, đăng nhập ChatGPT, trạm 1.5.0.
   - [ ] Kiểm lượt tách việc thật đi Codex, không còn 429.

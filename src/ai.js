@@ -82,9 +82,17 @@ const KHUON_VIEC = {
 // Tác vụ AI của một tổ chức hỏi gói ChatGPT qua Codex trên trạm trước, rồi khóa API, rồi Workers AI (thầy quyết 21/12/2026).
 // Lượt quét đề xuất và hỏi đáp (hoi-dap.js) giữ trạm Claude (gói Claude) như dòng 12 của DECISIONS.md.
 // Yêu cầu web có người đang chờ truyền hen 45000 để không treo trang khi trạm chậm.
-export function tramCodex(tc, hen = 120000) {
-  return tc ? { tc, hen, may: 'codex' } : undefined;
+// duPhongClaude: Codex hỏng nhanh (hết credits, chưa đăng nhập, lỗi mô hình) hoặc đang tạm dừng thì hỏi tiếp trạm Claude trước khi xuống
+// khóa API và Workers AI. Chỉ tách việc bật (thầy chọn 21/12/2026, ngày cả Codex, khóa API và Workers AI cùng hỏng, 47 tin phải chờ).
+export function tramCodex(tc, hen = 120000, { duPhongClaude = false } = {}) {
+  return tc ? { tc, hen, may: 'codex', ...(duPhongClaude ? { duPhongClaude: true } : {}) } : undefined;
 }
+// Codex chạy lâu hơn mốc này rồi mới lỗi (gần hết hạn chờ) thì không hỏi thêm trạm Claude, để lượt tách việc không vượt nhịp 5 phút.
+export const MOC_CODEX_HONG_NHANH_MS = 20000;
+// Trạm Claude dự phòng chạy quá mốc trên mà vẫn không trả lời (treo, quá giờ) thì 10 phút tới không hỏi dự phòng nữa:
+// một lượt tách việc có tới 6 lô, mỗi lô chờ thêm 150 giây sẽ kéo lượt quá nhịp 5 phút.
+let boDuPhongClaudeDen = 0;
+export function datLaiDuPhongClaude() { boDuPhongClaudeDen = 0; }
 
 export function moHinh(env) {
   return env.AI_MODEL || MO_HINH_MAC_DINH;
@@ -267,18 +275,33 @@ export function coJson(chu) {
 export async function chayAi(env, tuyChon, messages, { maxTokens, nhietDo, khuon }) {
   const { ngoai, baoLoi } = tuyChon;
   messages = themHoSo(messages, tuyChon?.hoSo);
-  const codexTamDung = tuyChon?.tram?.may === 'codex' && await docTamDungCodex(env, tuyChon.tram.tc);
-  if (tuyChon?.tram?.tc && !codexTamDung) {
-    const kq = await goiPhong(env, tuyChon.tram.tc, 'hoi-ai', { loi_nhac: loiNhacTram(messages, khuon), model: 'sonnet', hen: tuyChon.tram.hen, ...(tuyChon.tram.may ? { may: tuyChon.tram.may } : {}) })
-      .catch((e) => ({ loi: String(e.message || e) }));
-    // Cần JSON mà trạm trả chữ không đọc ra JSON thì coi như chưa trả lời, để lô tin không bị đánh dấu đã tách mà không ra việc.
-    const dat = Boolean(kq && !kq.loi && String(kq.ket_qua || '').trim() && (!khuon || coJson(kq.ket_qua)));
-    if (tuyChon.tram.may === 'codex') {
-      await demCodex(env, tuyChon.tram.tc, dat);
-      if (!dat && laHetCreditsCodex(kq?.loi)) await ghiTamDungCodex(env, tuyChon.tram.tc);
+  const tram = tuyChon?.tram;
+  if (tram?.tc) {
+    const hoi = async (may) => {
+      const kq = await goiPhong(env, tram.tc, 'hoi-ai', { loi_nhac: loiNhacTram(messages, khuon), model: 'sonnet', hen: tram.hen, ...(may ? { may } : {}) })
+        .catch((e) => ({ loi: String(e.message || e) }));
+      // Cần JSON mà trạm trả chữ không đọc ra JSON thì coi như chưa trả lời, để lô tin không bị đánh dấu đã tách mà không ra việc.
+      const dat = Boolean(kq && !kq.loi && String(kq.ket_qua || '').trim() && (!khuon || coJson(kq.ket_qua)));
+      if (!dat) console.error(`Trạm (${may || 'claude'}) chưa trả lời, dùng đường cũ:`, kq?.loi || 'rỗng');
+      return { kq, dat };
+    };
+    let hongNhanh = true;
+    if (tram.may !== 'codex' || !(await docTamDungCodex(env, tram.tc))) {
+      const batDau = Date.now();
+      const { kq, dat } = await hoi(tram.may);
+      if (tram.may === 'codex') {
+        await demCodex(env, tram.tc, dat);
+        if (!dat && laHetCreditsCodex(kq?.loi)) await ghiTamDungCodex(env, tram.tc);
+      }
+      if (dat) return String(kq.ket_qua);
+      hongNhanh = Date.now() - batDau < MOC_CODEX_HONG_NHANH_MS;
     }
-    if (dat) return String(kq.ket_qua);
-    console.error(`Trạm (${tuyChon.tram.may || 'claude'}) chưa trả lời, dùng đường cũ:`, kq?.loi || 'rỗng');
+    if (tram.may === 'codex' && tram.duPhongClaude && hongNhanh && Date.now() >= boDuPhongClaudeDen) {
+      const batDau = Date.now();
+      const { kq, dat } = await hoi();
+      if (dat) return String(kq.ket_qua);
+      if (Date.now() - batDau >= MOC_CODEX_HONG_NHANH_MS) boDuPhongClaudeDen = Date.now() + 10 * 60000;
+    }
   }
   if (ngoai) {
     try {
