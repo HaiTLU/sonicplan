@@ -294,6 +294,8 @@ async function chayLoTin(env, toChucId, tin, bayGio, khoa = null) {
     tuyChon.ngoai = ngoai;
     tuyChon.hoSo = await docHoSo(env, toChucId);
     tuyChon.tinTruoc = await tinTruocChoLo(env, toChucId, tin, khoa).catch(() => []);
+    // Gói ChatGPT của chủ tổ chức qua Codex trên trạm trước (thầy quyết 21/12/2026); trạm tắt, chưa có Codex, lỗi, quá giờ thì đi tiếp đường cũ.
+    tuyChon.tram = { tc: toChucId, hen: 150000, may: 'codex' };
     ketQua = await tachViec(env, tin.map((t, i) => ({ ...t, so: i + 1 })), ngayVN(), ten?.ten, Object.assign(tuyChon, {
       daCo,
       viecMo,

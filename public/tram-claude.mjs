@@ -10,7 +10,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { homedir, hostname } from 'node:os';
 import { basename, dirname, extname, join, relative, sep } from 'node:path';
 
-const PHIEN_BAN = '1.4.0';
+const PHIEN_BAN = '1.5.0';
 const TEP_TRAM = fileURLToPath(import.meta.url);
 
 // Việc đầu tiên khi chạy: nếu bản này vừa được tự cập nhật mà khởi động mãi không nhận được tin nào từ máy chủ
@@ -53,6 +53,8 @@ let CLAUDE = 'claude';
 let THU_MUC_LAM = join(homedir(), 'Sonicplan Claude');
 let THU_MUC_KB = join(homedir(), '.sonicplan-tho', 'ThangLong_KB'); // bản sao ThangLong_KB của thợ Claude, chỉ đọc
 let banClaude = '';
+let CODEX = 'codex';
+let banCodex = '';
 
 let ws = null;
 let daNhan = false;
@@ -76,7 +78,7 @@ function noi() {
   ws = new WebSocket(url);
   ws.onopen = () => {
     choMo = 2000;
-    ws.send(JSON.stringify({ loai: 'chao', khoa: ch.khoa, may: hostname(), phien_ban: PHIEN_BAN, claude: banClaude, dang_lam: luotDangGiu() }));
+    ws.send(JSON.stringify({ loai: 'chao', khoa: ch.khoa, may: hostname(), phien_ban: PHIEN_BAN, claude: banClaude, codex: banCodex, dang_lam: luotDangGiu() }));
     clearInterval(henNhip);
     henNhip = setInterval(() => { try { ws.send('ping'); } catch {} }, 30000);
   };
@@ -631,15 +633,49 @@ export async function gopBoNho(d, chay = chayMotLan, ten = '') {
   } finally { dangGop.delete(d); }
 }
 
-// Sonicplan hỏi AI bằng gói Claude (lượt quét đề xuất, hỏi đáp Telegram; thầy quyết 17/12/2026). Không công cụ, không lưu phiên.
-// Tối đa 2 lượt cùng lúc để không chiếm hết hạn mức của nút Giao Claude.
+// Tách việc hỏi AI bằng gói ChatGPT qua Codex (thầy quyết 21/12/2026). Tin Zalo, thư là dữ liệu người ngoài viết,
+// nên Codex chạy không lệnh máy, không ứng dụng, không trình duyệt, chỉ đọc, thư mục trống, không lưu phiên; chỉ lấy câu trả lời cuối.
+const TAT_CODEX = ['shell_tool', 'unified_exec', 'apps', 'plugins', 'browser_use', 'computer_use', 'multi_agent'];
+export function thamSoCodex(tepRa) {
+  return ['exec', '--sandbox', 'read-only', '--skip-git-repo-check', '--ephemeral', '--ignore-user-config', '--ignore-rules', '--no-subagents',
+    ...TAT_CODEX.flatMap((t) => ['--disable', t]), '-c', 'web_search="disabled"', '--color', 'never', '-o', tepRa, '-'];
+}
+
+// Máy chủ chờ tách việc 150 giây rồi đi đường cũ: dừng Codex trước mốc đó để không giữ khe AI của trạm vô ích.
+export const HAN_CODEX_MS = 140 * 1000;
+export function chayCodexMotLan(loiNhac, { cwd, codex = CODEX, sinh = spawn, han = HAN_CODEX_MS }) {
+  return new Promise((xong, loi) => {
+    mkdirSync(cwd, { recursive: true });
+    const tepRa = join(cwd, `codex-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.txt`);
+    const con = sinh(codex, thamSoCodex(tepRa), { cwd, stdio: ['pipe', 'pipe', 'pipe'] });
+    let loiRa = '';
+    const hen = setTimeout(() => { try { con.kill('SIGKILL'); } catch {} }, han);
+    con.stdout.on('data', () => {});
+    con.stderr.on('data', (p) => { loiRa = (loiRa + p).slice(-2000); });
+    con.on('error', (e) => { clearTimeout(hen); loi(e); });
+    con.on('close', (ma) => {
+      clearTimeout(hen);
+      const ra = docTep(tepRa);
+      try { rmSync(tepRa, { force: true }); } catch {}
+      if (ma === 0 && ra.trim()) return xong(ra);
+      return loi(new Error(`Codex thoát mã ${ma}: ${loiRa.trim().split('\n').slice(-2).join(' ').slice(0, 280)}`));
+    });
+    con.stdin.end(loiNhac);
+  });
+}
+
+// Sonicplan hỏi AI bằng gói Claude (lượt quét đề xuất, hỏi đáp Telegram; thầy quyết 17/12/2026) hoặc gói ChatGPT qua Codex
+// (tách việc, tin.may = 'codex'). Không công cụ, không lưu phiên. Tối đa 2 lượt cùng lúc để không chiếm hết hạn mức của nút Giao Claude.
 let aiDangChay = 0;
-export async function xuLyAiHoi(tin, { chay = chayMotLan, gui: g, cwd }) {
+export async function xuLyAiHoi(tin, { chay = chayMotLan, chayCodex = chayCodexMotLan, gui: g, cwd }) {
   const rid = String(tin.rid || '').slice(0, 40);
   if (aiDangChay >= 2) { g({ loai: 'ai_tra', rid, loi: 'Trạm đang bận hai lượt AI, thử lại sau.' }); return; }
   aiDangChay++;
   try {
-    const ket = await chay(String(tin.loi_nhac || '').slice(0, 60000), { model: tin.model === 'haiku' ? 'haiku' : 'sonnet', effort: 'low', cwd });
+    const loiNhac = String(tin.loi_nhac || '').slice(0, 60000);
+    const ket = tin.may === 'codex'
+      ? await chayCodex(loiNhac, { cwd })
+      : await chay(loiNhac, { model: tin.model === 'haiku' ? 'haiku' : 'sonnet', effort: 'low', cwd });
     g({ loai: 'ai_tra', rid, ket_qua: ket });
   } catch (e) {
     g({ loai: 'ai_tra', rid, loi: String(e.message || e).slice(0, 300) });
@@ -721,10 +757,12 @@ async function khoiDong() {
   THU_MUC_LAM = ch.thu_muc || join(homedir(), 'Sonicplan Claude');
   if (ch.kb_dir) THU_MUC_KB = ch.kb_dir;
   try { banClaude = execFileSync(CLAUDE, ['--version'], { encoding: 'utf8', timeout: 20000 }).trim(); } catch (e) { ghiLog('Không chạy được Claude Code:', e.message); }
+  CODEX = ch.codex || 'codex';
+  try { banCodex = execFileSync(CODEX, ['--version'], { encoding: 'utf8', timeout: 20000 }).trim(); } catch { banCodex = ''; }
   try { banDoPhien = JSON.parse(readFileSync(TEP_PHIEN, 'utf8')); } catch {}
   await tuCapNhat();
   mkdirSync(THU_MUC_LAM, { recursive: true });
-  ghiLog(`Trạm Claude ${PHIEN_BAN} khởi động, ${banClaude || 'chưa thấy Claude Code'}, thư mục ${THU_MUC_LAM}`);
+  ghiLog(`Trạm Claude ${PHIEN_BAN} khởi động, ${banClaude || 'chưa thấy Claude Code'}, ${banCodex || 'chưa thấy Codex'}, thư mục ${THU_MUC_LAM}`);
   noi();
   setTimeout(kiemTraChuKy, 60 * 1000);
   setInterval(kiemTraChuKy, 10 * 60 * 1000);
