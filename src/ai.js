@@ -78,6 +78,13 @@ const KHUON_VIEC = {
   required: ['viec'],
 };
 
+// Tác vụ AI của một tổ chức hỏi gói ChatGPT qua Codex trên trạm trước, rồi khóa API, rồi Workers AI (thầy quyết 21/12/2026).
+// Lượt quét đề xuất và hỏi đáp (hoi-dap.js) giữ trạm Claude (gói Claude) như dòng 12 của DECISIONS.md.
+// Yêu cầu web có người đang chờ truyền hen 45000 để không treo trang khi trạm chậm.
+export function tramCodex(tc, hen = 120000) {
+  return tc ? { tc, hen, may: 'codex' } : undefined;
+}
+
 export function moHinh(env) {
   return env.AI_MODEL || MO_HINH_MAC_DINH;
 }

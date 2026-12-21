@@ -2,7 +2,7 @@
 // chương trình đang gửi (zalo-tong-hop, zalo-lenh, zalo-tomtat, zalo-tep), nên chương trình đó chỉ cần
 // đổi ZALO_WEBHOOK_URL và ZALO_HEADER_VALUE (tên cũ N8N_* vẫn được nhận) trong tệp .env, không phải sửa mã.
 
-import { tomTatTin } from './ai.js';
+import { tomTatTin, tramCodex } from './ai.js';
 import { ketThucGui, layLenhGui, taiTepGui } from './zalo-gui.js';
 import { luuAnhTuLo } from './anh-dai-dien.js';
 import { docHoSo } from './ghi-nho.js';
@@ -148,7 +148,7 @@ export async function nhanZalo(yeuCau, env, ctx, duongDan) {
           await baoToChuc(env, toChucId, `Không có tin Zalo ${than.label || 'trong khoảng này'}.`);
           return;
         }
-        const tomTat = await tomTatTin(env, tin, than.label, { ngoai: await docTichHop(env, toChucId, 'ai'), hoSo: await docHoSo(env, toChucId) });
+        const tomTat = await tomTatTin(env, tin, than.label, { ngoai: await docTichHop(env, toChucId, 'ai'), tram: tramCodex(toChucId), hoSo: await docHoSo(env, toChucId) });
         await baoToChuc(env, toChucId, `Tóm tắt Zalo ${than.label || ''} (${tin.length} tin)\n\n${tomTat}`);
       })().catch((e) => console.error('Tóm tắt lỗi', e)),
     );

@@ -10,7 +10,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { homedir, hostname } from 'node:os';
 import { basename, dirname, extname, join, relative, sep } from 'node:path';
 
-const PHIEN_BAN = '1.5.0';
+const PHIEN_BAN = '1.5.1';
 const TEP_TRAM = fileURLToPath(import.meta.url);
 
 // Việc đầu tiên khi chạy: nếu bản này vừa được tự cập nhật mà khởi động mãi không nhận được tin nào từ máy chủ
@@ -666,20 +666,25 @@ export function chayCodexMotLan(loiNhac, { cwd, codex = CODEX, sinh = spawn, han
 
 // Sonicplan hỏi AI bằng gói Claude (lượt quét đề xuất, hỏi đáp Telegram; thầy quyết 17/12/2026) hoặc gói ChatGPT qua Codex
 // (tách việc, tin.may = 'codex'). Không công cụ, không lưu phiên. Tối đa 2 lượt cùng lúc để không chiếm hết hạn mức của nút Giao Claude.
+// Codex chỉ là một lời gọi mạng ngắn nên có khe riêng (3), không tranh khe Claude với nút Giao Claude.
+// Codex dừng theo hạn phòng chờ (tin.han, trừ 5 giây), để phòng đã bỏ lượt thì trạm cũng nhả khe.
 let aiDangChay = 0;
+let codexDangChay = 0;
 export async function xuLyAiHoi(tin, { chay = chayMotLan, chayCodex = chayCodexMotLan, gui: g, cwd }) {
   const rid = String(tin.rid || '').slice(0, 40);
-  if (aiDangChay >= 2) { g({ loai: 'ai_tra', rid, loi: 'Trạm đang bận hai lượt AI, thử lại sau.' }); return; }
-  aiDangChay++;
+  const codex = tin.may === 'codex';
+  if (codex ? codexDangChay >= 3 : aiDangChay >= 2) { g({ loai: 'ai_tra', rid, loi: `Trạm đang bận ${codex ? 'ba lượt Codex' : 'hai lượt AI'}, thử lại sau.` }); return; }
+  if (codex) codexDangChay++; else aiDangChay++;
   try {
     const loiNhac = String(tin.loi_nhac || '').slice(0, 60000);
-    const ket = tin.may === 'codex'
-      ? await chayCodex(loiNhac, { cwd })
+    const han = Number(tin.han) > 0 ? Math.max(Math.min(Number(tin.han) - 5000, HAN_CODEX_MS), 5000) : HAN_CODEX_MS;
+    const ket = codex
+      ? await chayCodex(loiNhac, { cwd, han })
       : await chay(loiNhac, { model: tin.model === 'haiku' ? 'haiku' : 'sonnet', effort: 'low', cwd });
     g({ loai: 'ai_tra', rid, ket_qua: ket });
   } catch (e) {
     g({ loai: 'ai_tra', rid, loi: String(e.message || e).slice(0, 300) });
-  } finally { aiDangChay--; }
+  } finally { if (codex) codexDangChay--; else aiDangChay--; }
 }
 
 const banTin = (tin, d, them = {}) => ({ loai: 'bn', du_an: tin.du_an, rid: tin.rid || null, ...docBoNho(d), dang_gop: dangGop.has(d), ...them });

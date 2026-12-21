@@ -135,6 +135,7 @@ test('lượt quét đề xuất thật đi qua trạm: AI giả ở trạm tr�
     for (let i = 0; i < 50 && !tram.nhan.some((x) => x.loai === 'ai_hoi'); i++) await new Promise((r) => setTimeout(r, 5));
     const h = tram.nhan.find((x) => x.loai === 'ai_hoi');
     assert.ok(h, 'lượt quét phải hỏi trạm');
+    assert.equal(h.may, undefined, 'lượt quét đề xuất giữ trạm Claude, không đi Codex');
     assert.match(h.loi_nhac, /JSON/);
     await tuTram({ loai: 'ai_tra', rid: h.rid, ket_qua: `Đây là kết quả:\n${JSON.stringify({ de_xuat: [{ loai: 'tao_viec', tieu_de: 'Gửi danh sách học viên cho Lan', ly_do: 'Lan nhờ', tin_id: tinId, han_moi: '2026-12-19' }] })}` });
     const kq = await cho;

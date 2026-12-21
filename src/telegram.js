@@ -4,7 +4,7 @@
 
 import { laCauHoi, traLoiHoiDap } from './hoi-dap.js';
 import { ghiHanhDong } from './nhat-ky-hanh-dong.js';
-import { chatTuDo, traLoiTuBoNho } from './ai.js';
+import { chatTuDo, traLoiTuBoNho, tramCodex } from './ai.js';
 import { goiNgoai } from './goi-ngoai.js';
 import { tongHopChoToChuc } from './tong-hop.js';
 import { LENH_CLAUDE, bamNutClaude, chinhChu, chinhChuBam, lenhClaude, phanTichNutClaude } from './giao-claude.js';
@@ -241,7 +241,7 @@ async function lenhHoi(env, tc, cauHoi) {
     env.CSDL.prepare(`SELECT tieu_de, han_ngay FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' ORDER BY id DESC LIMIT 40`).bind(tc),
   ]);
   const ghiNho = chonGhiNho(gn.results, cauHoi);
-  const tra = (await traLoiTuBoNho(env, cauHoi, ghiNho, viec.results.map((v) => `${v.tieu_de}${v.han_ngay ? ` (hạn ${v.han_ngay})` : ''}`), { ngoai: await docTichHop(env, tc, 'ai'), hoSo: await docHoSo(env, tc), nhatKy: await nguCanhNgay(env, tc, ngayVN(), 700) }));
+  const tra = (await traLoiTuBoNho(env, cauHoi, ghiNho, viec.results.map((v) => `${v.tieu_de}${v.han_ngay ? ` (hạn ${v.han_ngay})` : ''}`), { ngoai: await docTichHop(env, tc, 'ai'), tram: tramCodex(tc), hoSo: await docHoSo(env, tc), nhatKy: await nguCanhNgay(env, tc, ngayVN(), 700) }));
   await luuChatTelegram(env, tc, cauHoi, tra);
   return tra || 'Em chưa nhớ điều này.';
 }
@@ -401,7 +401,7 @@ export async function nhanWebhook(yeuCau, env, ctx) {
     });
     return new Response('ok');
   }
-  if (lenh === 'chat') { lam(async () => lenhChat(env, toChuc.to_chuc_id, doiSo, { ngoai: await docTichHop(env, toChuc.to_chuc_id, 'ai'), hoSo: await docHoSo(env, toChuc.to_chuc_id) })); return new Response('ok'); }
+  if (lenh === 'chat') { lam(async () => lenhChat(env, toChuc.to_chuc_id, doiSo, { ngoai: await docTichHop(env, toChuc.to_chuc_id, 'ai'), tram: tramCodex(toChuc.to_chuc_id), hoSo: await docHoSo(env, toChuc.to_chuc_id) })); return new Response('ok'); }
   if (lenh === 'hoi') { lam(() => lenhHoi(env, toChuc.to_chuc_id, doiSo)); return new Response('ok'); }
   if (lenh === 'nho') {
     const g = ghiNhoTuLenh(doiSo);
@@ -424,7 +424,7 @@ export async function nhanWebhook(yeuCau, env, ctx) {
   }
   if (!lenh && String(doiSo).trim().length >= 4) {
     await ghiTinHieu(env, toChuc.to_chuc_id, 'telegram', 'Nhận tin nhắn');
-    lam(async () => nhanTinThuong(env, toChuc.to_chuc_id, doiSo, [tin.from?.first_name, tin.from?.last_name].filter(Boolean).join(' '), chat, { ngoai: await docTichHop(env, toChuc.to_chuc_id, 'ai'), hoSo: await docHoSo(env, toChuc.to_chuc_id), rieng: tin.chat?.type === 'private' }));
+    lam(async () => nhanTinThuong(env, toChuc.to_chuc_id, doiSo, [tin.from?.first_name, tin.from?.last_name].filter(Boolean).join(' '), chat, { ngoai: await docTichHop(env, toChuc.to_chuc_id, 'ai'), tram: tramCodex(toChuc.to_chuc_id), hoSo: await docHoSo(env, toChuc.to_chuc_id), rieng: tin.chat?.type === 'private' }));
     return new Response('ok');
   }
 

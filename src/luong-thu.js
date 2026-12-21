@@ -1,7 +1,7 @@
 // Luồng thư: PM phụ trách Đào tạo ngắn hạn nên tệp đưa cho Claude chỉ lấy của luồng Đào tạo ngắn hạn và thông tin chung của Trường.
 // Thư E-Office luôn là thông tin chung; các thư khác AI xếp vào một luồng (lưu ở tin_nhan.luong). Không chắc thì giữ, chỉ bỏ sẵn khi AI nói rõ là Kết nối doanh nghiệp.
 
-import { chayAi } from './ai.js';
+import { chayAi, tramCodex } from './ai.js';
 import { docTichHop } from './tich-hop.js';
 
 export const LUONG = { dao_tao: 'Đào tạo ngắn hạn', doanh_nghiep: 'Kết nối doanh nghiệp', chung: 'Thông tin chung của Trường', khong_ro: 'Chưa rõ luồng' };
@@ -14,7 +14,7 @@ export function luongTheoQuyTac(tin) {
 
 // Hàm hỏi AI dùng cho phanLuongThu: AI của tổ chức hoặc Claude Code gói Max trên máy chủ, Workers AI dự phòng.
 export const hoiAi = (env, tc) => async (messages) => {
-  const tra = await chayAi(env, { ngoai: await docTichHop(env, tc, 'ai') }, messages, { maxTokens: 900, nhietDo: 0 });
+  const tra = await chayAi(env, { ngoai: await docTichHop(env, tc, 'ai'), tram: tramCodex(tc) }, messages, { maxTokens: 900, nhietDo: 0 });
   return typeof tra === 'string' ? tra : tra?.response ?? JSON.stringify(tra);
 };
 

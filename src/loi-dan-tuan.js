@@ -1,7 +1,7 @@
 // Mỗi ngày AI đọc các lần người dùng sửa việc hoặc trả lời, đề xuất lời dặn mới.
 // Người dùng duyệt thì dòng đó nối vào hồ sơ (mục "Quy tắc AI học được"); bỏ thì xóa. Không tự đổi lời dặn (18/10/2026).
 
-import { chayAi } from './ai.js';
+import { chayAi, tramCodex } from './ai.js';
 import { docHoSo, TOI_DA_HO_SO, nhayCam } from './ghi-nho.js';
 import { docCaiDat } from './hop-tin.js';
 import { docTichHop } from './tich-hop.js';
@@ -45,7 +45,7 @@ export async function deXuatLoiDan(env, toChucId, bayGio = new Date().toISOStrin
   const bam = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(daSua))))].map((b) => b.toString(16).padStart(2, '0')).join('');
   if (hien.dau_van === bam) return [];
   const hoSo = await docHoSo(env, toChucId);
-  const tra = await goiAi(env, { ngoai: await docTichHop(env, toChucId, 'ai'), hoSo }, [
+  const tra = await goiAi(env, { ngoai: await docTichHop(env, toChucId, 'ai'), tram: tramCodex(toChucId), hoSo }, [
     { role: 'system', content: CHI_DAN },
     { role: 'user', content: `Các lựa chọn gần đây (dữ liệu):\n${daSua.join('\n')}\nLịch sử lời dặn đã quyết định (dữ liệu):\n${JSON.stringify((hien.da_quyet || []).slice(-50))}` },
   ], { maxTokens: 600, nhietDo: 0.2 });

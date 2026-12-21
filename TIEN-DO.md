@@ -9,8 +9,10 @@ Cập nhật: 12/12/2026.
   - [x] Máy chủ: `hoi-ai` nhận `may: codex`; tách việc bật trạm Codex; trả chữ không JSON thì quay về.
   - [x] Kiểm thử `test/tach-viec-codex.test.js`; `npm test` 633 đạt.
   - [x] Phản biện APPROVED (sửa hạn 140 giây, kiểm JSON, tắt tìm web); SDLC 82; 633 test đạt.
-  - [ ] Gộp, VPS tự lên.
-  - [ ] VPS: cài Codex cho người dùng chạy `sonicplan-tram.service`, `codex login --device-auth` (PM gõ mã), khởi động lại trạm.
+  - [x] Gộp (PR 219, 4ab88c2), VPS tự lên; trạm khởi động lại lên 1.5.0; Codex đăng nhập ChatGPT; lượt 03:20, 03:25 ra 4 việc bằng Codex.
+  - [x] Nhánh `claude/ai-con-lai-codex`: mọi tác vụ AI còn lại qua Codex (thầy yêu cầu 21/12); phản biện APPROVED, 640 test.
+  - [ ] Gộp, khởi động lại trạm lên 1.5.1, kiểm nhật ký không còn 401 mỗi 5 phút.
+  - [x] VPS: Codex 0.179.0 ở `~/.local/bin/codex`, đăng nhập ChatGPT, trạm 1.5.0.
   - [ ] Kiểm lượt tách việc thật đi Codex, không còn 429.
 
 - Khu Dự án (/hoalac, bảng qlda_*, tổ chức tc_hoalac và tc_ipsos) đã gỡ hẳn ngày 13/11/2026, xem mục cuối tệp. Các mục PR2-PR6 Hòa Lạc và "Khu Dự án nhiều dự án" bên dưới chỉ còn là lịch sử.
