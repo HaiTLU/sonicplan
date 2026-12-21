@@ -1,6 +1,7 @@
 // API giao diện: Tổng quan, tình trạng hệ thống và nhật ký chạy.
 // Mỗi nhóm nhận (yeuCau, env, phien, url) và trả Response, hoặc null nếu địa chỉ không thuộc nhóm này.
 import { docHetHanMuc, moTaLucDatLai } from '../han-muc-ai.js';
+import { docDemCodex, moTaDemCodex } from '../dem-codex.js';
 import { docCaiDat, ghiCaiDat } from '../hop-tin.js';
 import { TAC_VU } from '../lich-chay.js';
 import { json, loi, ngayVN } from '../tien-ich.js';
@@ -169,6 +170,8 @@ async function tinhKetNoi(env, tc, khoa, tinHieu) {
   if (env.TEP) ds.push({ loai: 'tep', trang_thai: 'dang_chay', mo_ta: 'Kho R2 sẵn sàng' });
   if (coKhoa.lich) ds.push({ loai: 'lich', trang_thai: 'dang_chay', mo_ta: coKhoa.lich.dung_luc ? `Lịch đọc ${gioTruoc(coKhoa.lich.dung_luc)}` : 'Chờ ứng dụng lịch đọc lần đầu' });
   const coApi = Boolean(await docCaiDat(env, tc, 'tich_hop_ai'));
+  // Dòng thống kê phụ: đọc lỗi thì bỏ qua, không làm hỏng cả trang.
+  const codex = moTaDemCodex(await docDemCodex(env, tc).catch(() => ({ dat: 0, loi: 0 })));
   if (env.AI || coApi) {
     const loiAi = await env.CSDL.prepare(`SELECT COUNT(*) AS n FROM tin_nhan WHERE to_chuc_id = ?1 AND da_tach = 3 AND tao_luc >= ?2`)
       .bind(tc, new Date(Date.now() - 86400000).toISOString())
@@ -177,7 +180,8 @@ async function tinhKetNoi(env, tc, khoa, tinHieu) {
     const hetHanMuc = await docHetHanMuc(env);
     if (hetHanMuc && !coApi) ds.push({ loai: 'ai', trang_thai: 'loi', mo_ta: `Workers AI hết hạn mức ngày, tin được giữ lại, tự chạy lại lúc ${moTaLucDatLai(hetHanMuc)}` });
     else ds.push(loiAi.n ? { loai: 'ai', trang_thai: 'loi', mo_ta: `${loiAi.n} tin không tách được trong 24 giờ` } : { loai: 'ai', trang_thai: 'dang_chay', mo_ta: sanSang });
-  }
+    if (codex) ds[ds.length - 1].mo_ta += `. ${codex}`;
+  } else if (codex) ds.push({ loai: 'ai', trang_thai: 'dang_chay', mo_ta: codex });
   if (await docCaiDat(env, tc, 'telegram_chat_id')) ds.push({ loai: 'telegram', trang_thai: 'dang_chay', mo_ta: th.telegram ? `Gửi lần cuối ${gioTruoc(th.telegram.lan_cuoi)}` : 'Đã nối' });
   return ds;
 }

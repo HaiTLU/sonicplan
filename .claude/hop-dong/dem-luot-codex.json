@@ -1,0 +1,26 @@
+{
+  "id": "dem-luot-codex",
+  "muc_dich": "Đếm lượt Codex mỗi ngày (đạt, lỗi) theo giờ Việt Nam cho từng tổ chức, hiện trên dòng AI ở trang Tổng quan",
+  "duong_dan_duoc_sua": [
+    "src/dem-codex.js",
+    "src/ai.js",
+    "src/api/tong-quan.js",
+    "test/dem-codex.test.js",
+    "CHANGELOG.md",
+    "TIEN-DO.md"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 5,
+    "phut": 30,
+    "loai": "nho"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-21T03:55:39"
+}
