@@ -193,7 +193,7 @@ function veDau() {
   const { h, thay, meo } = st.d;
   const p = phienChon();
   const tr = st.tram;
-  const den = !st.noi ? ['xam', 'Đang nối lại...', 'Trang đang nối lại với Sonicplan.'] : !tr ? ['xam', 'Đang kiểm trạm...', 'Đang hỏi trạng thái trạm Claude.'] : tr.tram_mo ? ['xanh', `Trạm đang chạy${tr.may ? ` trên ${tr.may}` : ''}`, `Trạm Claude trên máy Mac đang nối. ${tr.claude ? `Claude Code ${tr.claude}. ` : ''}Bản trạm ${tr.phien_ban || '?'}.`] : ['do', 'Trạm đang tắt', 'Máy Mac đang ngủ hoặc trạm chưa cài. Yêu cầu gửi lúc này sẽ chờ đến khi trạm bật lại.'];
+  const den = !st.noi ? ['xam', 'Đang nối lại...', 'Trang đang nối lại với Sonicplan.'] : !tr ? ['xam', 'Đang kiểm trạm...', 'Đang hỏi trạng thái trạm Claude.'] : tr.tram_mo ? ['xanh', `Trạm đang chạy${tr.may ? ` trên ${tr.may}` : ''}`, `Trạm Claude trên máy Mac đang nối. ${tr.claude ? `Claude Code ${tr.claude}. ` : ''}${tr.codex ? `Codex ${tr.codex} (tách việc bằng gói ChatGPT). ` : 'Chưa có Codex. '}Bản trạm ${tr.phien_ban || '?'}.`] : ['do', 'Trạm đang tắt', 'Máy Mac đang ngủ hoặc trạm chưa cài. Yêu cầu gửi lúc này sẽ chờ đến khi trạm bật lại.'];
   const duAn = [['', 'Không gắn dự án'], ...st.duAn.map((x) => [String(x.id), x.ten])];
   thay(st.vDau,
     h('div', { class: 'tram-dau-tren' },
@@ -266,7 +266,7 @@ function moCaiTram() {
       h('button', { class: 'nut-icon', type: 'button', 'aria-label': 'Đóng', onclick: () => hop.close() }, icon('dong'))),
     h('div', { class: 'tram-hop-than' },
       h('p', { text: 'Trạm là chương trình nhỏ chạy nền trên máy Mac, gọi Claude Code ngay trên máy bằng tài khoản Claude đang đăng nhập ở đó. Trạm chỉ nối ra Sonicplan, không mở cổng nào trên máy.' }),
-      tr.tram_mo ? h('p', { text: `Máy: ${tr.may || '?'} · Claude Code ${tr.claude || '?'} · bản trạm ${tr.phien_ban || '?'}.` }) : null,
+      tr.tram_mo ? h('p', { text: `Máy: ${tr.may || '?'} · Claude Code ${tr.claude || '?'} · Codex ${tr.codex || 'chưa có'} · bản trạm ${tr.phien_ban || '?'}.` }) : null,
       st.laChu ? h('ol', { class: 'buoc' },
         h('li', { text: 'Trên máy Mac, cài Claude Code và đăng nhập (gõ claude trong Terminal một lần).' }),
         h('li', {}, 'Bấm nút dưới để tạo lệnh cài, rồi bấm biểu tượng chép.'),

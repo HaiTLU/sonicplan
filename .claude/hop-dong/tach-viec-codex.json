@@ -1,0 +1,30 @@
+{
+  "id": "tach-viec-codex",
+  "muc_dich": "PM chọn 21/12/2026: tách việc dùng gói ChatGPT của PM qua Codex CLI trên trạm (codex exec, không công cụ), rồi khóa API, rồi Workers AI. Workers AI hết hạn mức ngày lúc 07:35 21/12, khóa Claude API 401 từ 08/12.",
+  "duong_dan_duoc_sua": [
+    "public/tram-claude.mjs",
+    "src/tram-claude.js",
+    "src/ai.js",
+    "src/viec.js",
+    "test/ai-qua-tram.test.js",
+    "test/tach-viec-codex.test.js",
+    "CHANGELOG.md",
+    "DECISIONS.md",
+    "TIEN-DO.md",
+    "public/tram.js"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 5,
+    "phut": 30,
+    "loai": "nho"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-21T02:26:18"
+}

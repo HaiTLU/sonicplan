@@ -2,6 +2,7 @@
 // Tổ chức dán khóa Claude hoặc loại tương thích OpenAI ở trang Kết nối thì dùng dịch vụ đó,
 // lỗi thì tự quay về Workers AI. Đổi mô hình mặc định bằng biến AI_MODEL trong wrangler.jsonc.
 // Riêng lượt quét đề xuất và hỏi đáp (tuyChon.tram) hỏi trạm Claude trước, tức gói Claude của chủ tổ chức (thầy quyết 17/12/2026).
+// Tách việc hỏi trạm bằng Codex (tuyChon.tram.may = 'codex'), tức gói ChatGPT của chủ tổ chức (thầy quyết 21/12/2026).
 
 import { chuanHoaGhiNho } from './ghi-nho.js';
 import { cat, DS_BUOI, doGiong, ngayCoThat } from './tien-ich.js';
@@ -246,14 +247,24 @@ export function themHoSo(messages, hoSo) {
   return [{ ...messages[0], content: messages[0].content + them }, ...messages.slice(1)];
 }
 
+// Cùng cách docKetQuaLo đọc: đoạn từ dấu { đầu tới dấu } cuối phải là JSON hợp lệ.
+export function coJson(chu) {
+  const s = String(chu || '');
+  const dau = s.indexOf('{');
+  const cuoi = s.lastIndexOf('}');
+  if (dau < 0 || cuoi < dau) return false;
+  try { JSON.parse(s.slice(dau, cuoi + 1)); return true; } catch { return false; }
+}
+
 export async function chayAi(env, tuyChon, messages, { maxTokens, nhietDo, khuon }) {
   const { ngoai, baoLoi } = tuyChon;
   messages = themHoSo(messages, tuyChon?.hoSo);
   if (tuyChon?.tram?.tc) {
-    const kq = await goiPhong(env, tuyChon.tram.tc, 'hoi-ai', { loi_nhac: loiNhacTram(messages, khuon), model: 'sonnet', hen: tuyChon.tram.hen })
+    const kq = await goiPhong(env, tuyChon.tram.tc, 'hoi-ai', { loi_nhac: loiNhacTram(messages, khuon), model: 'sonnet', hen: tuyChon.tram.hen, ...(tuyChon.tram.may ? { may: tuyChon.tram.may } : {}) })
       .catch((e) => ({ loi: String(e.message || e) }));
-    if (kq && !kq.loi && String(kq.ket_qua || '').trim()) return String(kq.ket_qua);
-    console.error('Trạm Claude chưa trả lời, dùng đường cũ:', kq?.loi || 'rỗng');
+    // Cần JSON mà trạm trả chữ không đọc ra JSON thì coi như chưa trả lời, để lô tin không bị đánh dấu đã tách mà không ra việc.
+    if (kq && !kq.loi && String(kq.ket_qua || '').trim() && (!khuon || coJson(kq.ket_qua))) return String(kq.ket_qua);
+    console.error(`Trạm (${tuyChon.tram.may || 'claude'}) chưa trả lời, dùng đường cũ:`, kq?.loi || 'rỗng');
   }
   if (ngoai) {
     try {

@@ -144,7 +144,7 @@ test('lượt quét đề xuất thật đi qua trạm: AI giả ở trạm tr�
   assert.equal(db.prepare("SELECT COUNT(*) n FROM de_xuat_tro_ly WHERE trang_thai = 'cho'").get().n, 1);
 });
 
-test('hỏi đáp truyền tram theo tổ chức; tách việc không dùng trạm', async () => {
+test('hỏi đáp truyền tram theo tổ chức; tachViec trong ai.js không tự bật trạm (viec.js mới bật, xem tach-viec-codex)', async () => {
   const { traLoiHoiDap } = await import('../src/hoi-dap.js');
   let o;
   const tim = async (env, tc, q) => ({ q, nhom: [{ ma: 'tin', ds: [{ id: 5, tieu_de: 'Lan', trich: 'Em gửi danh sách', nguon: 'zalo', luc: '2026-12-14T08:00:00Z' }] }], chua: [] });

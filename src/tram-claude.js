@@ -41,17 +41,20 @@ export class PhongTram {
     return this.xepHang(() => this.lamLenh(hanhDong, duLieu));
   }
 
-  // Một lượt AI bằng gói Claude của chủ trạm (claude -p, không công cụ). Trả { ket_qua } hoặc { loi }; không bao giờ treo.
-  hoiAi({ loi_nhac: loiNhac, model, hen } = {}) {
+  // Một lượt AI bằng gói Claude của chủ trạm (claude -p, không công cụ), hoặc gói ChatGPT qua Codex khi may = 'codex'
+  // (tách việc, thầy quyết 21/12/2026). Trả { ket_qua } hoặc { loi }; không bao giờ treo.
+  hoiAi({ loi_nhac: loiNhac, model, hen, may } = {}) {
     const tram = this.tramDangMo();
     if (!tram) return Promise.resolve({ loi: 'Trạm Claude đang tắt.' });
+    const codex = may === 'codex';
+    if (codex && !this.mt.docGan(tram)?.codex) return Promise.resolve({ loi: 'Trạm chưa có Codex.' });
     if (!this.choAi) this.choAi = new Map();
     const rid = maNgauNhien(16);
     const gioi = Math.min(Math.max(Number(hen) || 90000, 10), 170000);
     return new Promise((xong) => {
       const h = setTimeout(() => { this.choAi.delete(rid); xong({ loi: 'Trạm Claude trả lời quá giờ.' }); }, gioi);
       this.choAi.set(rid, (kq) => { clearTimeout(h); this.choAi.delete(rid); xong(kq); });
-      this.gui(tram, { loai: 'ai_hoi', rid, loi_nhac: String(loiNhac || '').slice(0, 60000), model: ['sonnet', 'haiku'].includes(model) ? model : 'sonnet' });
+      this.gui(tram, { loai: 'ai_hoi', rid, loi_nhac: String(loiNhac || '').slice(0, 60000), model: ['sonnet', 'haiku'].includes(model) ? model : 'sonnet', ...(codex ? { may: 'codex' } : {}) });
     });
   }
 
@@ -180,7 +183,7 @@ export class PhongTram {
   async trangThai() {
     const tram = this.cacTram();
     const gan = tram[0] ? this.mt.docGan(tram[0]) : null;
-    return { co_khoa: Boolean(await this.mt.kho.get('khoa')), tram_mo: tram.length > 0, may: gan?.may || null, phien_ban: gan?.phien_ban || null, claude: gan?.claude || null };
+    return { co_khoa: Boolean(await this.mt.kho.get('khoa')), tram_mo: tram.length > 0, may: gan?.may || null, phien_ban: gan?.phien_ban || null, claude: gan?.claude || null, codex: gan?.codex || null };
   }
 
   gui(ws, tin) {
@@ -358,7 +361,7 @@ export class PhongTram {
       }
       // Chỉ một trạm cho mỗi tổ chức: trạm mới thay trạm cũ.
       for (const cu of this.mt.cacKetNoi('tram')) if (cu !== ws && this.mt.docGan(cu)?.xac_thuc) { this.gui(cu, { loai: 'het_han', ly_do: 'Một trạm khác vừa nối vào thay máy này.' }); try { cu.close(4002, 'tram moi'); } catch {} }
-      this.mt.ganVao(ws, { ...gan, xac_thuc: true, may: String(tin.may || '').slice(0, 80), phien_ban: String(tin.phien_ban || '').slice(0, 20), claude: String(tin.claude || '').slice(0, 40) });
+      this.mt.ganVao(ws, { ...gan, xac_thuc: true, may: String(tin.may || '').slice(0, 80), phien_ban: String(tin.phien_ban || '').slice(0, 20), claude: String(tin.claude || '').slice(0, 40), codex: String(tin.codex || '').slice(0, 40) });
       this.gui(ws, { loai: 'da_nhan' });
       this.phat({ loai: 'trang_thai', ...(await this.trangThai()) });
       const huy = (await this.mt.kho.get('luot_huy')) || [];

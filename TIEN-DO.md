@@ -4,6 +4,15 @@ Cập nhật: 12/12/2026.
 
 ## Tình trạng hiện tại (đọc trước)
 
+- 21/12/2026, nhánh `claude/tach-viec-codex`: tách việc đi Codex (gói ChatGPT) qua trạm trước, rồi khóa API, rồi Workers AI. Kế hoạch đã duyệt:
+  - [x] Trạm 1.5.0: `codex exec` chỉ đọc, tắt lệnh máy; báo phiên bản Codex.
+  - [x] Máy chủ: `hoi-ai` nhận `may: codex`; tách việc bật trạm Codex; trả chữ không JSON thì quay về.
+  - [x] Kiểm thử `test/tach-viec-codex.test.js`; `npm test` 633 đạt.
+  - [x] Phản biện APPROVED (sửa hạn 140 giây, kiểm JSON, tắt tìm web); SDLC 82; 633 test đạt.
+  - [ ] Gộp, VPS tự lên.
+  - [ ] VPS: cài Codex cho người dùng chạy `sonicplan-tram.service`, `codex login --device-auth` (PM gõ mã), khởi động lại trạm.
+  - [ ] Kiểm lượt tách việc thật đi Codex, không còn 429.
+
 - Khu Dự án (/hoalac, bảng qlda_*, tổ chức tc_hoalac và tc_ipsos) đã gỡ hẳn ngày 13/11/2026, xem mục cuối tệp. Các mục PR2-PR6 Hòa Lạc và "Khu Dự án nhiều dự án" bên dưới chỉ còn là lịch sử.
 - Mọi việc "còn treo", "bước tiếp", UNVERIFIED trong các mục đó đã hết hiệu lực: Access riêng cho /hoalac, lỗi COALESCE của qlda_hop_dong, lưu đệm hoalac.js, nhập hồ sơ pháp lý, đổi nhãn phiên bản, kiểm ba vai trò.
 - Lịch .ics sau khi gỡ (kiểm 13/11/2026): khóa sai trả 404; dựng lịch từ dữ liệu thật đủ 51/51 việc. Chưa có lần tải thật nào sau triển khai: xem cột dung_luc của khoa_truy_cap (loai 'lich') đổi sang giờ mới.
