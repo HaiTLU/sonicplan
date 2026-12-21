@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { d1, dungCsdl } from './csdl-thu.js';
 import { demCodex, docDemCodex, docTamDungCodex, ghiTamDungCodex, laHetCreditsCodex, moTaDemCodex, ngayVN } from '../src/dem-codex.js';
-import { chayAi } from '../src/ai.js';
+import { chayAi, datLaiDuPhongClaude } from '../src/ai.js';
 import { xuLyApi } from '../src/api.js';
 
 const msgs = [{ role: 'system', content: 's' }, { role: 'user', content: 'u' }];
@@ -137,4 +137,65 @@ test('chayAi: hết mốc tạm dừng thì gọi Codex lại; lỗi 429 tạm t
   await chayAi(env, codex, msgs, { maxTokens: 10, nhietDo: 0, khuon: { name: 'k', schema: {} } });
   assert.equal(goiTram, 2);
   assert.equal(await docTamDungCodex(env, 'tc'), null);
+});
+
+// Tách việc: Codex hỏng nhanh hoặc đang tạm dừng thì hỏi trạm Claude trước khi xuống khóa API, Workers AI (thầy chọn 21/12/2026).
+function moiTruongDuPhong(traLoi) {
+  const db = dungCsdl();
+  const goi = [];
+  const phong = { xuLy: async (_h, d) => { goi.push(d.may || 'claude'); return traLoi(d.may || 'claude'); } };
+  return { goi, env: { CSDL: d1(db), TRAM_NOI_BO: { phong: () => phong }, AI: { run: async () => ({ response: '{"viec":["cf"]}' }) } } };
+}
+const khuonDp = { name: 'k', schema: {} };
+
+test('dự phòng Claude: Codex hết credits thì trạm Claude trả lời; lượt sau Codex đang tạm dừng thì hỏi thẳng Claude', async () => {
+  const { env, goi } = moiTruongDuPhong((may) => (may === 'codex' ? { loi: 'Codex thoát mã 1: ERROR: Your workspace is out of credits.' } : { ket_qua: '{"viec":["claude"]}' }));
+  const tc = { tram: { tc: 'tc', hen: 1000, may: 'codex', duPhongClaude: true } };
+  assert.equal(await chayAi(env, tc, msgs, { maxTokens: 10, nhietDo: 0, khuon: khuonDp }), '{"viec":["claude"]}');
+  assert.equal(await chayAi(env, tc, msgs, { maxTokens: 10, nhietDo: 0, khuon: khuonDp }), '{"viec":["claude"]}');
+  assert.deepEqual(goi, ['codex', 'claude', 'claude']);
+});
+
+test('dự phòng Claude: cả hai trạm hỏng thì đi đường cũ; không bật dự phòng thì không hỏi Claude', async () => {
+  const hong = moiTruongDuPhong(() => ({ loi: 'Trạm chưa có Codex.' }));
+  assert.equal(await chayAi(hong.env, { tram: { tc: 'tc', hen: 1000, may: 'codex', duPhongClaude: true } }, msgs, { maxTokens: 10, nhietDo: 0, khuon: khuonDp }), '{"viec":["cf"]}');
+  assert.deepEqual(hong.goi, ['codex', 'claude']);
+  const tat = moiTruongDuPhong(() => ({ loi: 'Trạm chưa có Codex.' }));
+  await chayAi(tat.env, { tram: { tc: 'tc', hen: 1000, may: 'codex' } }, msgs, { maxTokens: 10, nhietDo: 0, khuon: khuonDp });
+  assert.deepEqual(tat.goi, ['codex']);
+});
+
+test('dự phòng Claude: Codex hỏng sau mốc 20 giây (gần hết hạn chờ) thì không hỏi thêm Claude', async (t) => {
+  const { env, goi } = moiTruongDuPhong(() => ({ loi: 'Codex thoát mã null: quá giờ' }));
+  let bayGio = 1_000_000;
+  t.mock.method(Date, 'now', () => { const v = bayGio; bayGio += 25000; return v; });
+  await chayAi(env, { tram: { tc: 'tc', hen: 1000, may: 'codex', duPhongClaude: true } }, msgs, { maxTokens: 10, nhietDo: 0, khuon: khuonDp });
+  assert.deepEqual(goi, ['codex']);
+});
+
+test('tách việc bật dự phòng Claude, các tác vụ khác không bật', async () => {
+  const { readFileSync } = await import('node:fs');
+  assert.match(readFileSync('src/viec.js', 'utf8'), /tramCodex\(toChucId, 150000, \{ duPhongClaude: true \}\)/);
+  const { tramCodex } = await import('../src/ai.js');
+  assert.equal(tramCodex('tc').duPhongClaude, undefined);
+  assert.equal(tramCodex('tc', 1, { duPhongClaude: true }).duPhongClaude, true);
+});
+
+test('dự phòng Claude: trạm Claude treo quá 20 giây thì 10 phút tới bỏ qua dự phòng', async (t) => {
+  datLaiDuPhongClaude();
+  const { env, goi } = moiTruongDuPhong((may) => (may === 'codex' ? { loi: 'Trạm chưa có Codex.' } : { loi: 'Trạm không trả lời sau 150 giây' }));
+  let bayGio = 1_000_000;
+  // Codex lỗi ngay; Claude mất 30 giây.
+  t.mock.method(Date, 'now', () => bayGio);
+  const phong = env.TRAM_NOI_BO.phong();
+  const cu = phong.xuLy;
+  phong.xuLy = async (h, d) => { const r = await cu(h, d); if (!d.may) bayGio += 30000; return r; };
+  const tc = { tram: { tc: 'tc', hen: 1000, may: 'codex', duPhongClaude: true } };
+  await chayAi(env, tc, msgs, { maxTokens: 10, nhietDo: 0, khuon: khuonDp });
+  await chayAi(env, tc, msgs, { maxTokens: 10, nhietDo: 0, khuon: khuonDp });
+  assert.deepEqual(goi, ['codex', 'claude', 'codex']);
+  bayGio += 11 * 60000;
+  await chayAi(env, tc, msgs, { maxTokens: 10, nhietDo: 0, khuon: khuonDp });
+  assert.deepEqual(goi, ['codex', 'claude', 'codex', 'codex', 'claude']);
+  datLaiDuPhongClaude();
 });
