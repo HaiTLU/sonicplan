@@ -7,6 +7,7 @@ Ghi theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), đánh số t
 Memory của PM chuyển từ ThangLong_KB sang kho second-brain (18/10/2026). Có migration 0034 (bảng `cau_hoi_ai`), 0035 (cột `de_xuat`, `tin_nhan_id`) và 0036 (bảng `prompt_claude`).
 
 ### Đổi lớn
+- Trạm 1.5.3: lượt hỏi trạm Claude dừng theo hạn phòng chờ (trừ 5 giây, trần 5 phút) như Codex, để máy chủ bỏ lượt thì trạm nhả khe Claude, không chặn hỏi đáp và quét đề xuất.
 - Tách việc có dự phòng trạm Claude (thầy chọn 21/12/2026): Codex hỏng nhanh hoặc đang tạm dừng thì hỏi trạm Claude trước khi xuống khóa API và Workers AI.
 - Codex tiết kiệm (thầy dặn 21/12/2026): trạm 1.5.2 gọi Codex bằng mô hình `gpt-6-luna`, suy nghĩ ít (`SONICPLAN_CODEX_MO_HINH` để đổi). Codex báo hết credits hoặc hạn mức thì máy chủ tạm dừng Codex 30 phút cho tổ chức đó, đi thẳng khóa API rồi Workers AI; dòng AI ở Tổng quan ghi mốc hết tạm dừng.
 - Bộ đếm lượt Codex mỗi ngày (thầy yêu cầu 21/12/2026): mỗi lượt AI đi Codex qua trạm được đếm đạt hoặc lỗi (trạm lỗi, quá giờ, JSON hỏng) theo ngày giờ Việt Nam cho từng tổ chức, lưu ở `cai_dat` khóa `codex_dat_<ngày>`, `codex_loi_<ngày>`. Dòng AI ở Tổng quan và trang Tình trạng ghi thêm "Codex hôm nay: N lượt đạt, M lượt lỗi". Không thêm migration.
