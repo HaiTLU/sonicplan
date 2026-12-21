@@ -1,7 +1,7 @@
 // API giao diện: Tổng quan, tình trạng hệ thống và nhật ký chạy.
 // Mỗi nhóm nhận (yeuCau, env, phien, url) và trả Response, hoặc null nếu địa chỉ không thuộc nhóm này.
 import { docHetHanMuc, moTaLucDatLai } from '../han-muc-ai.js';
-import { docDemCodex, moTaDemCodex } from '../dem-codex.js';
+import { docDemCodex, docTamDungCodex, moTaDemCodex } from '../dem-codex.js';
 import { docCaiDat, ghiCaiDat } from '../hop-tin.js';
 import { TAC_VU } from '../lich-chay.js';
 import { json, loi, ngayVN } from '../tien-ich.js';
@@ -171,7 +171,9 @@ async function tinhKetNoi(env, tc, khoa, tinHieu) {
   if (coKhoa.lich) ds.push({ loai: 'lich', trang_thai: 'dang_chay', mo_ta: coKhoa.lich.dung_luc ? `Lịch đọc ${gioTruoc(coKhoa.lich.dung_luc)}` : 'Chờ ứng dụng lịch đọc lần đầu' });
   const coApi = Boolean(await docCaiDat(env, tc, 'tich_hop_ai'));
   // Dòng thống kê phụ: đọc lỗi thì bỏ qua, không làm hỏng cả trang.
-  const codex = moTaDemCodex(await docDemCodex(env, tc).catch(() => ({ dat: 0, loi: 0 })));
+  const tamDungCodex = await docTamDungCodex(env, tc);
+  const codex = [moTaDemCodex(await docDemCodex(env, tc).catch(() => ({ dat: 0, loi: 0 }))), tamDungCodex ? `Gói ChatGPT hết credits hoặc hạn mức, tạm dừng Codex tới ${moTaLucDatLai(tamDungCodex)}` : '']
+    .filter(Boolean).join('. ');
   if (env.AI || coApi) {
     const loiAi = await env.CSDL.prepare(`SELECT COUNT(*) AS n FROM tin_nhan WHERE to_chuc_id = ?1 AND da_tach = 3 AND tao_luc >= ?2`)
       .bind(tc, new Date(Date.now() - 86400000).toISOString())

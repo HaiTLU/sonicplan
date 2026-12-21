@@ -1,0 +1,29 @@
+{
+  "id": "codex-tiet-kiem",
+  "muc_dich": "Codex dùng mô hình tiết kiệm gpt-6-luna suy nghĩ ít; hết credits thì tạm dừng Codex 30 phút",
+  "duong_dan_duoc_sua": [
+    "public/tram-claude.mjs",
+    "src/dem-codex.js",
+    "src/ai.js",
+    "src/api/tong-quan.js",
+    "test/dem-codex.test.js",
+    "test/tach-viec-codex.test.js",
+    "CHANGELOG.md",
+    "TIEN-DO.md",
+    "DECISIONS.md"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 5,
+    "phut": 30,
+    "loai": "nho"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-21T08:28:21"
+}

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { d1, dungCsdl } from './csdl-thu.js';
-import { demCodex, docDemCodex, moTaDemCodex, ngayVN } from '../src/dem-codex.js';
+import { demCodex, docDemCodex, docTamDungCodex, ghiTamDungCodex, laHetCreditsCodex, moTaDemCodex, ngayVN } from '../src/dem-codex.js';
 import { chayAi } from '../src/ai.js';
 import { xuLyApi } from '../src/api.js';
 
@@ -77,4 +77,64 @@ test('đọc số Codex lỗi thì Tổng quan vẫn trả, dòng AI không ghi 
   const kq = await (await xuLyApi(new Request(url), env, phien, url)).json();
   assert.doesNotMatch(JSON.stringify(kq), /Codex hôm nay/);
   assert.match(JSON.stringify(kq), /"ma":"ai"/);
+});
+
+test('nhận ra lỗi hết credits, hạn mức do Codex báo khi thoát; không tính 429 tạm thời hay chữ ở chỗ khác', () => {
+  assert.equal(laHetCreditsCodex('Codex thoát mã 1: ERROR: Your workspace is out of credits. Add credits to continue.'), true);
+  assert.equal(laHetCreditsCodex("Codex thoát mã 1: You've hit your usage limit. Try again later."), true);
+  assert.equal(laHetCreditsCodex('Codex thoát mã 1: error code: usage_limit_reached'), true);
+  assert.equal(laHetCreditsCodex('Codex thoát mã 1: insufficient_quota'), true);
+  assert.equal(laHetCreditsCodex('Codex thoát mã 1: exceeded retry limit, last status: 429 Too Many Requests'), false);
+  assert.equal(laHetCreditsCodex('Codex thoát mã 1: rate_limit_exceeded'), false);
+  assert.equal(laHetCreditsCodex('Codex thoát mã null: Lan: anh ơi out of credits rồi'), false, 'bị giết vì quá giờ thì không tính');
+  assert.equal(laHetCreditsCodex('Trạm đang bận, tin: out of credits'), false);
+  assert.equal(laHetCreditsCodex('Trạm chưa có Codex.'), false);
+  assert.equal(laHetCreditsCodex(undefined), false);
+});
+
+test('mốc tạm dừng Codex còn 30 phút, hết hạn thì thôi, theo từng tổ chức', async () => {
+  const db = dungCsdl();
+  const env = { CSDL: d1(db) };
+  const den = await ghiTamDungCodex(env, 'tc', '2026-12-21T05:10:00Z');
+  assert.equal(den, '2026-12-21T05:40:00.000Z');
+  assert.equal(await docTamDungCodex(env, 'tc', '2026-12-21T05:39:00Z'), den);
+  assert.equal(await docTamDungCodex(env, 'tc', '2026-12-21T05:40:01Z'), null);
+  assert.equal(await docTamDungCodex(env, 'khac', '2026-12-21T05:20:00Z'), null);
+  assert.equal(await docTamDungCodex({ CSDL: { prepare: () => { throw new Error('hỏng'); } } }, 'tc'), null);
+});
+
+test('chayAi: Codex hết credits thì ghi tạm dừng, lượt sau không gọi trạm nữa mà đi thẳng đường cũ', async () => {
+  let goiTram = 0;
+  const db = dungCsdl();
+  const phong = { xuLy: async () => { goiTram++; return { loi: 'Codex thoát mã 1: ERROR: Your workspace is out of credits.' }; } };
+  const env = { CSDL: d1(db), TRAM_NOI_BO: { phong: () => phong }, AI: { run: async () => ({ response: '{"viec":[]}' }) } };
+  const codex = { tram: { tc: 'tc', hen: 1000, may: 'codex' } };
+  const khuon = { name: 'k', schema: {} };
+  assert.equal(await chayAi(env, codex, msgs, { maxTokens: 10, nhietDo: 0, khuon }), '{"viec":[]}');
+  assert.ok(await docTamDungCodex(env, 'tc'));
+  assert.equal(await chayAi(env, codex, msgs, { maxTokens: 10, nhietDo: 0, khuon }), '{"viec":[]}');
+  assert.equal(goiTram, 1, 'đang tạm dừng thì không gọi trạm');
+  assert.deepEqual(await docDemCodex(env, 'tc'), { dat: 0, loi: 1 }, 'lượt bỏ qua không tính lỗi');
+  // Trạm Claude (lượt không mang may) không bị tạm dừng theo Codex.
+  assert.equal(await chayAi(env, { tram: { tc: 'tc', hen: 1000 } }, msgs, { maxTokens: 10, nhietDo: 0 }), '{"viec":[]}');
+  assert.equal(goiTram, 2);
+  // Tổ chức khác không bị tạm dừng theo.
+  await chayAi(env, { tram: { tc: 'khac', hen: 1000, may: 'codex' } }, msgs, { maxTokens: 10, nhietDo: 0, khuon });
+  assert.equal(goiTram, 3);
+  const url = new URL('http://x/api/tinh-trang');
+  const kq = JSON.stringify(await (await xuLyApi(new Request(url), env, phien, url)).json());
+  assert.match(kq, /Codex hôm nay: 0 lượt đạt, 1 lượt lỗi\. Gói ChatGPT hết credits hoặc hạn mức, tạm dừng Codex tới \d\d:\d\d/);
+});
+
+test('chayAi: hết mốc tạm dừng thì gọi Codex lại; lỗi 429 tạm thời không tạm dừng', async () => {
+  const db = dungCsdl();
+  let goiTram = 0;
+  const phong = { xuLy: async () => { goiTram++; return { loi: 'Codex thoát mã 1: 429 Too Many Requests' }; } };
+  const env = { CSDL: d1(db), TRAM_NOI_BO: { phong: () => phong }, AI: { run: async () => ({ response: '{}' }) } };
+  await ghiTamDungCodex(env, 'tc', new Date(Date.now() - 31 * 60000));
+  const codex = { tram: { tc: 'tc', hen: 1000, may: 'codex' } };
+  await chayAi(env, codex, msgs, { maxTokens: 10, nhietDo: 0, khuon: { name: 'k', schema: {} } });
+  await chayAi(env, codex, msgs, { maxTokens: 10, nhietDo: 0, khuon: { name: 'k', schema: {} } });
+  assert.equal(goiTram, 2);
+  assert.equal(await docTamDungCodex(env, 'tc'), null);
 });

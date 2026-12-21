@@ -10,7 +10,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { homedir, hostname } from 'node:os';
 import { basename, dirname, extname, join, relative, sep } from 'node:path';
 
-const PHIEN_BAN = '1.5.1';
+const PHIEN_BAN = '1.5.2';
 const TEP_TRAM = fileURLToPath(import.meta.url);
 
 // Việc đầu tiên khi chạy: nếu bản này vừa được tự cập nhật mà khởi động mãi không nhận được tin nào từ máy chủ
@@ -636,18 +636,24 @@ export async function gopBoNho(d, chay = chayMotLan, ten = '') {
 // Tách việc hỏi AI bằng gói ChatGPT qua Codex (thầy quyết 21/12/2026). Tin Zalo, thư là dữ liệu người ngoài viết,
 // nên Codex chạy không lệnh máy, không ứng dụng, không trình duyệt, chỉ đọc, thư mục trống, không lưu phiên; chỉ lấy câu trả lời cuối.
 const TAT_CODEX = ['shell_tool', 'unified_exec', 'apps', 'plugins', 'browser_use', 'computer_use', 'multi_agent'];
-export function thamSoCodex(tepRa) {
+// Mô hình tiết kiệm của gói ChatGPT, suy nghĩ ít: tách việc và tóm tắt không cần mô hình mạnh nhất (thầy dặn 21/12/2026).
+// Đổi được bằng biến môi trường SONICPLAN_CODEX_MO_HINH của dịch vụ trạm, không cần sửa mã.
+export const MO_HINH_CODEX = process.env.SONICPLAN_CODEX_MO_HINH || 'gpt-6-luna';
+// moHinh rỗng: dùng mô hình và mức suy nghĩ mặc định của gói (đường lùi khi gói không có mô hình tiết kiệm).
+export function thamSoCodex(tepRa, moHinh = MO_HINH_CODEX) {
   return ['exec', '--sandbox', 'read-only', '--skip-git-repo-check', '--ephemeral', '--ignore-user-config', '--ignore-rules', '--no-subagents',
-    ...TAT_CODEX.flatMap((t) => ['--disable', t]), '-c', 'web_search="disabled"', '--color', 'never', '-o', tepRa, '-'];
+    ...TAT_CODEX.flatMap((t) => ['--disable', t]), '-c', 'web_search="disabled"',
+    ...(moHinh ? ['-m', moHinh, '-c', 'model_reasoning_effort="low"'] : []),
+    '--color', 'never', '-o', tepRa, '-'];
 }
 
 // Máy chủ chờ tách việc 150 giây rồi đi đường cũ: dừng Codex trước mốc đó để không giữ khe AI của trạm vô ích.
 export const HAN_CODEX_MS = 140 * 1000;
-export function chayCodexMotLan(loiNhac, { cwd, codex = CODEX, sinh = spawn, han = HAN_CODEX_MS }) {
+export function chayCodexMotLan(loiNhac, { cwd, codex = CODEX, sinh = spawn, han = HAN_CODEX_MS, moHinh = MO_HINH_CODEX }) {
   return new Promise((xong, loi) => {
     mkdirSync(cwd, { recursive: true });
     const tepRa = join(cwd, `codex-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.txt`);
-    const con = sinh(codex, thamSoCodex(tepRa), { cwd, stdio: ['pipe', 'pipe', 'pipe'] });
+    const con = sinh(codex, thamSoCodex(tepRa, moHinh), { cwd, stdio: ['pipe', 'pipe', 'pipe'] });
     let loiRa = '';
     const hen = setTimeout(() => { try { con.kill('SIGKILL'); } catch {} }, han);
     con.stdout.on('data', () => {});
@@ -664,13 +670,31 @@ export function chayCodexMotLan(loiNhac, { cwd, codex = CODEX, sinh = spawn, han
   });
 }
 
+// Gói không có mô hình tiết kiệm (hoặc mô hình không nhận mức suy nghĩ thấp) thì Codex báo lỗi mô hình ngay: thử lại một lần
+// bằng mô hình mặc định của gói và nhớ tới lần khởi động sau, để không lỗi trước ở mọi lượt.
+const DAU_LOI_MO_HINH = /model[^.]{0,60}(not (supported|found|available|exist)|does not exist|unsupported|invalid|unknown)|unknown model|model_not_found|unsupported_model|reasoning[._ ]effort/i;
+export function laLoiMoHinh(loi) { return DAU_LOI_MO_HINH.test(String(loi?.message ?? loi ?? '')); }
+let boMoHinhTietKiem = false;
+export function datLaiMoHinhCodex() { boMoHinhTietKiem = false; }
+export async function chayCodexTietKiem(loiNhac, tuyChon, chayMot = chayCodexMotLan) {
+  if (boMoHinhTietKiem || !MO_HINH_CODEX) return chayMot(loiNhac, { ...tuyChon, moHinh: '' });
+  try {
+    return await chayMot(loiNhac, tuyChon);
+  } catch (e) {
+    if (!laLoiMoHinh(e)) throw e;
+    console.log(`Codex không dùng được mô hình ${MO_HINH_CODEX}, chuyển về mô hình mặc định của gói:`, String(e.message || e).slice(0, 200));
+    boMoHinhTietKiem = true;
+    return chayMot(loiNhac, { ...tuyChon, moHinh: '' });
+  }
+}
+
 // Sonicplan hỏi AI bằng gói Claude (lượt quét đề xuất, hỏi đáp Telegram; thầy quyết 17/12/2026) hoặc gói ChatGPT qua Codex
 // (tách việc, tin.may = 'codex'). Không công cụ, không lưu phiên. Tối đa 2 lượt cùng lúc để không chiếm hết hạn mức của nút Giao Claude.
 // Codex chỉ là một lời gọi mạng ngắn nên có khe riêng (3), không tranh khe Claude với nút Giao Claude.
 // Codex dừng theo hạn phòng chờ (tin.han, trừ 5 giây), để phòng đã bỏ lượt thì trạm cũng nhả khe.
 let aiDangChay = 0;
 let codexDangChay = 0;
-export async function xuLyAiHoi(tin, { chay = chayMotLan, chayCodex = chayCodexMotLan, gui: g, cwd }) {
+export async function xuLyAiHoi(tin, { chay = chayMotLan, chayCodex = chayCodexTietKiem, gui: g, cwd }) {
   const rid = String(tin.rid || '').slice(0, 40);
   const codex = tin.may === 'codex';
   if (codex ? codexDangChay >= 3 : aiDangChay >= 2) { g({ loai: 'ai_tra', rid, loi: `Trạm đang bận ${codex ? 'ba lượt Codex' : 'hai lượt AI'}, thử lại sau.` }); return; }
