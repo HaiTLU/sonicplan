@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PhongTram } from '../src/tram-claude.js';
 import { chayAi } from '../src/ai.js';
-import { chayCodexMotLan, thamSoCodex, xuLyAiHoi } from '../public/tram-claude.mjs';
+import { chayCodexMotLan, chayCodexTietKiem, datLaiMoHinhCodex, laLoiMoHinh, thamSoCodex, xuLyAiHoi } from '../public/tram-claude.mjs';
 import { d1, dungCsdl } from './csdl-thu.js';
 import { tachViecChoToChuc } from '../src/viec.js';
 
@@ -38,6 +38,34 @@ test('tham số codex exec: chỉ đọc, tắt lệnh máy và ứng dụng, kh
   assert.equal(a[a.indexOf('web_search="disabled"') - 1], '-c', 'phải tắt tìm web');
   assert.equal(a[a.indexOf('-o') + 1], '/tmp/ra.txt');
   assert.equal(a.at(-1), '-');
+  assert.equal(a[a.indexOf('-m') + 1], 'gpt-6-luna', 'mặc định mô hình tiết kiệm');
+  assert.equal(a[a.indexOf('model_reasoning_effort="low"') - 1], '-c', 'suy nghĩ ít');
+  const b = thamSoCodex('/tmp/ra.txt', 'gpt-5.6-luna');
+  assert.equal(b[b.indexOf('-m') + 1], 'gpt-5.6-luna');
+  const c = thamSoCodex('/tmp/ra.txt', '');
+  assert.ok(!c.includes('-m') && !c.includes('model_reasoning_effort="low"'), 'mô hình rỗng thì dùng mặc định của gói');
+});
+
+test('gói không có mô hình tiết kiệm: thử lại bằng mô hình mặc định một lần, nhớ cho các lượt sau', async () => {
+  datLaiMoHinhCodex();
+  assert.equal(laLoiMoHinh(new Error("Codex thoát mã 1: ERROR: The 'gpt-6-luna' model is not supported when using Codex with a ChatGPT account.")), true);
+  assert.equal(laLoiMoHinh(new Error('Codex thoát mã 1: unknown model gpt-6-luna')), true);
+  assert.equal(laLoiMoHinh(new Error('Codex thoát mã 1: Unsupported value: reasoning.effort low')), true);
+  assert.equal(laLoiMoHinh(new Error('Codex thoát mã 1: ERROR: Your workspace is out of credits.')), false);
+  const goi = [];
+  const chayMot = async (_l, t) => {
+    goi.push(t.moHinh);
+    if (t.moHinh !== '') throw new Error("Codex thoát mã 1: The 'gpt-6-luna' model is not supported"); // undefined = mô hình tiết kiệm mặc định
+    return '{"viec":[]}';
+  };
+  assert.equal(await chayCodexTietKiem('x', { cwd: '/tmp' }, chayMot), '{"viec":[]}');
+  assert.equal(await chayCodexTietKiem('x', { cwd: '/tmp' }, chayMot), '{"viec":[]}');
+  assert.deepEqual(goi, [undefined, '', ''], 'lượt sau đi thẳng mô hình mặc định');
+  datLaiMoHinhCodex();
+  // Lỗi khác (hết credits) thì không thử lại, để máy chủ tạm dừng.
+  const goi2 = [];
+  await assert.rejects(chayCodexTietKiem('x', { cwd: '/tmp' }, async (_l, t) => { goi2.push(t.moHinh); throw new Error('Codex thoát mã 1: out of credits'); }), /credits/);
+  assert.equal(goi2.length, 1);
 });
 
 function sinhGia({ ma = 0, ghi = 'kết quả', loiRa = '' } = {}) {

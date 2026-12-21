@@ -1,0 +1,33 @@
+{
+  "id": "codex-tiet-kiem",
+  "trang_thai": "DAT",
+  "luc": "2026-12-21T08:33:56",
+  "sha256_hop_dong": "efab64c5cb13c251f6ce390f8c4c29a46da3944a49c838432b19fe366ece0cbe",
+  "lenh_kiem": [
+    {
+      "lenh": "npm test",
+      "ma_thoat": 0,
+      "dau_ra_cuoi": "ng rõ đã gửi chưa\nok 643 - lệnh chờ quá 3 phút thì bỏ, không gửi muộn; lệnh đã lấy mà im lặng thì báo không rõ đã gửi chưa\n  ---\n  duration_ms: 25.501962\n  type: 'test'\n  ...\n# Subtest: gửi dồn dập quá 20 lần trong 10 phút thì từ chối\nok 644 - gửi dồn dập quá 20 lần trong 10 phút thì từ chối\n  ---\n  duration_ms: 37.703827\n  type: 'test'\n  ...\n# (node:8391) ExperimentalWarning: SQLite is an experimental feature and might change at any time\n# (Use `node --trace-warnings ...` to show where the warning was created)\n# Subtest: máy chủ Linux: tìm thư mục theo dịch vụ systemd, ghi mã mới và khởi động lại đúng dịch vụ\nok 645 - máy chủ Linux: tìm thư mục theo dịch vụ systemd, ghi mã mới và khởi động lại đúng dịch vụ\n  ---\n  duration_ms: 66.822035\n  type: 'test'\n  ...\n# Subtest: máy Mac: vẫn dùng ~/.zalo-listener và launchctl như cũ\nok 646 - máy Mac: vẫn dùng ~/.zalo-listener và launchctl như cũ\n  ---\n  duration_ms: 53.79409\n  type: 'test'\n  ...\n# Subtest: máy không có chương trình: báo rõ và thoát lỗi, không khởi động lại gì\nok 647 - máy không có chương trình: báo rõ và thoát lỗi, không khởi động lại gì\n  ---\n  duration_ms: 30.948416\n  type: 'test'\n  ...\n# Subtest: ảnh, tệp, thu hồi, nhãn dán, bình chọn\nok 648 - ảnh, tệp, thu hồi, nhãn dán, bình chọn\n  ---\n  duration_ms: 1.480274\n  type: 'test'\n  ...\n# Subtest: thẻ liên kết, danh thiếp, cuộc gọi\nok 649 - thẻ liên kết, danh thiếp, cuộc gọi\n  ---\n  duration_ms: 0.539668\n  type: 'test'\n  ...\n# Subtest: chữ có liên kết được tách, bỏ dấu câu cuối\nok 650 - chữ có liên kết được tách, bỏ dấu câu cuối\n  ---\n  duration_ms: 0.293706\n  type: 'test'\n  ...\n# Subtest: chỉ tải từ máy chủ Zalo\nok 651 - chỉ tải từ máy chủ Zalo\n  ---\n  duration_ms: 0.164126\n  type: 'test'\n  ...\n# Subtest: dòng xem nhanh: tin đặc biệt thành câu ngắn\nok 652 - dòng xem nhanh: tin đặc biệt thành câu ngắn\n  ---\n  duration_ms: 0.458435\n  type: 'test'\n  ...\n1..652\n# tests 652\n# suites 0\n# pass 651\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 1\n# duration_ms 8126.903279\n"
+    }
+  ],
+  "tep_ngoai_pham_vi": [],
+  "dau_ra_thieu": [],
+  "tep": {
+    "CHANGELOG.md": "9a3a4b89e2cd04740c301f2f09261a4e3c80185e3a6c32e19004bd689ff864f8",
+    "DECISIONS.md": "d2aa936bf7d7b4f660069f01da7c79ab5360eb70d0531378ac03bfcec534f765",
+    "TIEN-DO.md": "9210350de0ceb4e35302fc4ec7cc5da2596be4d14940e8e35c7935c87456f66c",
+    "public/tram-claude.mjs": "504b5fad70eab3d54a38fd037fbe9575ac4c11cc79f0710683134a474dfd7f14",
+    "src/ai.js": "9731660350e246bf8c59e9925310b3f4c433e9f6e599578db61a387eb898cff1",
+    "src/api/tong-quan.js": "51d92bbded8133f18f4c63a1c3e13cb437e7ac247589b693ff4267e8e450a120",
+    "src/dem-codex.js": "2bcc3208a4902da5dce42d95b611f35c41678d7b66befb14f19a66ae87349a06",
+    "test/dem-codex.test.js": "09b633ad229fffec722495e407e194f3cf16a9247336a1d7ce9461751d4f8615",
+    "test/tach-viec-codex.test.js": "c3c6ff838f6e668eab73f6dd14f217a98d5368fbfa8212733ead143d2b1539fd"
+  },
+  "thay_the": {},
+  "phan_bien": {
+    "ket_luan": "APPROVED",
+    "bao_cao": "/tmp/claude-0/s/330634212253/scratchpad/phan-bien-codex-tiet-kiem.md",
+    "sha256_bao_cao": "2d9fed95366190a63681ac3bfd310810e9058f00fe5b3521f14f8cd660d63053",
+    "luc": "2026-12-21T08:35:21"
+  }
+}
