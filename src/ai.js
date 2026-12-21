@@ -10,6 +10,7 @@ import { chayAiNgoai } from './tich-hop.js';
 import { trichBienBan } from './ghi-am-hop.js';
 import { TamDungHanMuc, docHetHanMuc, ghiHetHanMuc, laHetHanMucNgay } from './han-muc-ai.js';
 import { goiPhong } from './tram-claude.js';
+import { demCodex } from './dem-codex.js';
 
 // Lời nhắc một khối cho claude -p: lời dặn hệ thống, khuôn JSON nếu có, rồi phần hỏi.
 export function loiNhacTram(messages, khuon) {
@@ -270,7 +271,9 @@ export async function chayAi(env, tuyChon, messages, { maxTokens, nhietDo, khuon
     const kq = await goiPhong(env, tuyChon.tram.tc, 'hoi-ai', { loi_nhac: loiNhacTram(messages, khuon), model: 'sonnet', hen: tuyChon.tram.hen, ...(tuyChon.tram.may ? { may: tuyChon.tram.may } : {}) })
       .catch((e) => ({ loi: String(e.message || e) }));
     // Cần JSON mà trạm trả chữ không đọc ra JSON thì coi như chưa trả lời, để lô tin không bị đánh dấu đã tách mà không ra việc.
-    if (kq && !kq.loi && String(kq.ket_qua || '').trim() && (!khuon || coJson(kq.ket_qua))) return String(kq.ket_qua);
+    const dat = Boolean(kq && !kq.loi && String(kq.ket_qua || '').trim() && (!khuon || coJson(kq.ket_qua)));
+    if (tuyChon.tram.may === 'codex') await demCodex(env, tuyChon.tram.tc, dat);
+    if (dat) return String(kq.ket_qua);
     console.error(`Trạm (${tuyChon.tram.may || 'claude'}) chưa trả lời, dùng đường cũ:`, kq?.loi || 'rỗng');
   }
   if (ngoai) {
