@@ -10,7 +10,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { homedir, hostname } from 'node:os';
 import { basename, dirname, extname, join, relative, sep } from 'node:path';
 
-const PHIEN_BAN = '1.5.2';
+const PHIEN_BAN = '1.5.3';
 const TEP_TRAM = fileURLToPath(import.meta.url);
 
 // Việc đầu tiên khi chạy: nếu bản này vừa được tự cập nhật mà khởi động mãi không nhận được tin nào từ máy chủ
@@ -575,13 +575,14 @@ function themHangCho(d, dong, phien) {
 }
 
 // Một lượt Claude riêng, không công cụ, không lưu phiên; trả chữ kết quả.
-function chayMotLan(loiNhac, { model, effort, cwd }) {
+export const HAN_CLAUDE_MS = 5 * 60 * 1000;
+function chayMotLan(loiNhac, { model, effort, cwd, han = HAN_CLAUDE_MS }) {
   return new Promise((xong, loi) => {
     mkdirSync(cwd, { recursive: true });
     const con = spawn(CLAUDE, ['-p', '--output-format', 'json', '--model', model, '--effort', effort, '--tools', '', '--strict-mcp-config', '--setting-sources', 'local', '--disable-slash-commands', '--no-session-persistence'], { cwd, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, CLAUDECODE: '' } });
     let ra = '';
     let loiRa = '';
-    const hen = setTimeout(() => { try { con.kill('SIGKILL'); } catch {} }, 5 * 60 * 1000);
+    const hen = setTimeout(() => { try { con.kill('SIGKILL'); } catch {} }, han);
     con.stdout.on('data', (p) => { ra += p; });
     con.stderr.on('data', (p) => { loiRa = (loiRa + p).slice(-2000); });
     con.on('error', (e) => { clearTimeout(hen); loi(e); });
@@ -701,10 +702,12 @@ export async function xuLyAiHoi(tin, { chay = chayMotLan, chayCodex = chayCodexT
   if (codex) codexDangChay++; else aiDangChay++;
   try {
     const loiNhac = String(tin.loi_nhac || '').slice(0, 60000);
-    const han = Number(tin.han) > 0 ? Math.max(Math.min(Number(tin.han) - 5000, HAN_CODEX_MS), 5000) : HAN_CODEX_MS;
+    // Cả Codex và Claude dừng theo hạn phòng chờ (trừ 5 giây): phòng đã bỏ lượt thì trạm nhả khe, không giữ tới hết trần riêng.
+    const tran = codex ? HAN_CODEX_MS : HAN_CLAUDE_MS;
+    const han = Number(tin.han) > 0 ? Math.max(Math.min(Number(tin.han) - 5000, tran), 5000) : tran;
     const ket = codex
       ? await chayCodex(loiNhac, { cwd, han })
-      : await chay(loiNhac, { model: tin.model === 'haiku' ? 'haiku' : 'sonnet', effort: 'low', cwd });
+      : await chay(loiNhac, { model: tin.model === 'haiku' ? 'haiku' : 'sonnet', effort: 'low', cwd, han });
     g({ loai: 'ai_tra', rid, ket_qua: ket });
   } catch (e) {
     g({ loai: 'ai_tra', rid, loi: String(e.message || e).slice(0, 300) });

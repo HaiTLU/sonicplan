@@ -246,6 +246,16 @@ test('trạm: Codex dừng theo hạn phòng chờ (trừ 5 giây), không quá 
   assert.deepEqual(han, [40000, 140000, 140000]);
 });
 
+test('trạm: lượt Claude cũng dừng theo hạn phòng chờ (trừ 5 giây), không quá 5 phút; không có hạn thì 5 phút như cũ', async () => {
+  const han = [];
+  const tuy = { chay: async (l, o) => { han.push(o.han); return 'c'; }, chayCodex: async () => '{}', gui: () => {}, cwd: '/tmp/x' };
+  await xuLyAiHoi({ rid: 'a', loi_nhac: 'x', han: 150000 }, tuy);
+  await xuLyAiHoi({ rid: 'b', loi_nhac: 'x', han: 900000 }, tuy);
+  await xuLyAiHoi({ rid: 'c', loi_nhac: 'x' }, tuy);
+  await xuLyAiHoi({ rid: 'd', loi_nhac: 'x', han: 2000 }, tuy);
+  assert.deepEqual(han, [145000, 300000, 300000, 5000]);
+});
+
 test('phòng: gửi hạn chờ cho trạm cùng lượt hỏi', async () => {
   const { phong, tram, tuTram } = phongThu();
   const c = phong.xuLy('hoi-ai', { loi_nhac: 'x', may: 'codex', hen: 45000 });
