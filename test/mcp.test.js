@@ -117,6 +117,70 @@ test('MCP: đọc tin, tổng quan, dự án, ghi nhớ; tin của tổ chức k
   assert.equal((await goiCc(env, `/nhan/mcp/${maB}`, 'sonicplan_doc_tin', { id: tinId })).isError, true);
 });
 
+// Tệp đính kèm: tin 1 của tổ chức a có tệp trong kho và tệp chỉ trên Drive; tin 3 đã ẩn; tin 2 của tổ chức b.
+function moiCoTep() {
+  const { db, env } = moi();
+  const them = (tc, ma, an) => db.exec(`INSERT INTO tin_nhan (to_chuc_id, nguon, ma_goc, nguoi_gui, noi_dung, thoi_diem, tao_luc, an) VALUES ('${tc}','zalo','${ma}','X','Gửi tệp','2026-12-11T01:00:00Z','2026-12-11T01:00:00Z',${an})`);
+  them('a', 'an', 1);
+  them('a', 'm4', 0);
+  const tep = (id, tc, tin, ten, khoa, drive) => db.exec(`INSERT INTO tep (id, to_chuc_id, tin_nhan_id, ten, loai, kich_thuoc, r2_khoa, drive_id, tao_luc) VALUES (${id},'${tc}',${tin},'${ten}','application/pdf',4,${khoa ? `'${khoa}'` : 'NULL'},${drive ? `'${drive}'` : 'NULL'},'2026-12-11')`);
+  tep(11, 'a', 1, 'Báo giá.pdf', 'k11', null);
+  tep(12, 'a', 1, 'ghi-am.m4a', null, 'd12');
+  tep(13, 'a', 3, 'da-an.pdf', 'k13', null);
+  tep(14, 'b', 2, 'cua-b.pdf', 'k14', null);
+  tep(15, 'a', 'NULL', 'khong-tin.pdf', 'k15', null);
+  tep(16, 'a', 1, 'mat-tep.pdf', 'k-khong-co', null);
+  env.TEP = { get: async (k) => (/^k1\d$/.test(k) ? { body: `noi dung ${k}` } : null) };
+  return { db, env };
+}
+const layTep = (env, id, tieuDe = {}, duoi = '', method = 'GET') => {
+  const url = `https://plan.example/nhan/mcp/tep/${id}${duoi}`;
+  return nhanMcp(new Request(url, { method, headers: tieuDe }), env, new URL(url));
+};
+
+test('MCP: ds_tin kèm tệp, lọc co_tep, lật trang truoc_id; tệp tổ chức khác và tin ẩn không lộ', async () => {
+  const { env } = moiCoTep();
+  const d = `/nhan/mcp/${await taoMaMcp(env, 'a')}`;
+  const tatCa = (await goiCc(env, d, 'sonicplan_ds_tin')).du_lieu.tin;
+  assert.deepEqual(tatCa.map((t) => t.id), [4, 1]);
+  assert.equal('tep' in tatCa[0], false, 'tin không có tệp giữ nguyên dạng cũ');
+  assert.deepEqual(tatCa[1].tep.map((t) => [t.id, t.ten, t.tai_duoc]), [[11, 'Báo giá.pdf', 1], [12, 'ghi-am.m4a', 0], [16, 'mat-tep.pdf', 1]]);
+  assert.deepEqual((await goiCc(env, d, 'sonicplan_ds_tin', { co_tep: true })).du_lieu.tin.map((t) => t.id), [1]);
+  assert.deepEqual((await goiCc(env, d, 'sonicplan_ds_tin', { truoc_id: 4 })).du_lieu.tin.map((t) => t.id), [1]);
+  assert.deepEqual((await goiCc(env, d, 'sonicplan_ds_tin', { truoc_id: 1 })).du_lieu.tin, []);
+  assert.deepEqual((await goiCc(env, d, 'sonicplan_ds_tin', { truoc_id: 'x' })).du_lieu.tin.map((t) => t.id), [4, 1]);
+});
+
+test('MCP: tải tệp bằng Bearer, đúng tổ chức, tin chưa ẩn, có ghi nhật ký', async () => {
+  const { db, env } = moiCoTep();
+  const ma = await taoMaMcp(env, 'a');
+  const bearer = { authorization: `Bearer ${ma}` };
+  const r = await layTep(env, 11, bearer);
+  assert.equal(r.status, 200);
+  assert.equal(await r.text(), 'noi dung k11');
+  assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
+  assert.match(r.headers.get('content-disposition'), /^attachment; filename\*=UTF-8''B%C3%A1o/);
+  assert.equal(r.headers.get('access-control-allow-origin'), null, 'không mở CORS');
+  const nk = db.prepare("SELECT email, chi_tiet FROM nhat_ky_truy_cap WHERE hanh_dong = 'tai_tep'").all();
+  assert.deepEqual(nk.map((x) => ({ ...x })), [{ email: 'mcp', chi_tiet: 'Báo giá.pdf' }]);
+  // Chỉ trên Drive, tin đã ẩn, tổ chức khác, không gắn tin, mất trong kho, không tồn tại: đều 404, không chuyển hướng.
+  for (const id of [12, 13, 14, 15, 16, 999]) assert.equal((await layTep(env, id, bearer)).status, 404, `tệp ${id}`);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM nhat_ky_truy_cap').get().n, 1, 'lần hỏng không ghi là đã tải');
+});
+
+test('MCP: tải tệp không nhận mã trong địa chỉ, mã sai, phương thức khác', async () => {
+  const { env } = moiCoTep();
+  const ma = await taoMaMcp(env, 'a');
+  assert.equal((await layTep(env, 11)).status, 401);
+  assert.equal((await layTep(env, 11, {}, `?ma=${ma}`)).status, 401);
+  assert.equal((await layTep(env, 11, { authorization: `Bearer ${'x'.repeat(40)}` })).status, 401);
+  assert.equal((await layTep(env, 11, { authorization: `Bearer ${ma}` }, '', 'POST')).status, 405);
+  assert.equal((await layTep(env, 11, {}, '', 'OPTIONS')).headers.get('access-control-allow-origin'), null);
+  await goMaMcp(env, 'a');
+  assert.equal((await layTep(env, 11, { authorization: `Bearer ${ma}` })).status, 401);
+  assert.deepEqual(hanMucDuongDan('/nhan/mcp/tep/11'), { nhom: 'mcp', toiDa: 120 });
+});
+
 test('MCP: gói nhiều lệnh, JSON hỏng, hạn mức riêng', async () => {
   const { env } = moi();
   const ma = await taoMaMcp(env, 'a');
