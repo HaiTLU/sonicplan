@@ -6,6 +6,7 @@
 
 import { dsDuAnKemSo } from './du-an.js';
 import { timGhiNho } from './ghi-nho.js';
+import { ghiTruyCap } from './du-lieu.js';
 import { docCaiDat, ghiCaiDat, ghiTinHieu } from './hop-tin.js';
 import { kiemViec, suaViec } from './api/viec.js';
 import { bam, maNgauNhien, ngayVN } from './tien-ich.js';
@@ -127,12 +128,32 @@ async function dsTin(env, tc, a) {
   if (NGAY.test(a.tu_ngay || '')) { ts.push(a.tu_ngay); dk.push(`t.thoi_diem >= ?${ts.length}`); }
   const tk = String(a.tu_khoa || '').trim().replace(/[%_]/g, '');
   if (tk) { ts.push(`%${tk}%`); const i = ts.length; dk.push(`(t.noi_dung LIKE ?${i} OR t.tieu_de LIKE ?${i} OR t.nguoi_gui LIKE ?${i} OR t.nhom LIKE ?${i})`); }
+  if (a.co_tep === true) dk.push('t.id IN (SELECT tin_nhan_id FROM tep WHERE to_chuc_id = ?1 AND tin_nhan_id IS NOT NULL)');
+  const truoc = so(a.truoc_id, 0, Number.MAX_SAFE_INTEGER);
+  if (truoc) { ts.push(truoc); dk.push(`t.id < ?${ts.length}`); }
   ts.push(so(a.gioi_han, 30, 100));
   const { results } = await env.CSDL.prepare(
     `SELECT t.id, t.nguon, t.nguoi_gui, t.nhom, t.tieu_de, substr(t.noi_dung, 1, 300) AS trich, t.thoi_diem, t.da_xem
      FROM tin_nhan t WHERE ${dk.join(' AND ')} ORDER BY t.id DESC LIMIT ?${ts.length}`,
   ).bind(...ts).all();
-  return { luu_y: LUU_Y, so_tin: results.length, tin: results };
+  const tep = await tepCuaTin(env, tc, results.map((t) => t.id));
+  return { luu_y: LUU_Y, so_tin: results.length, tin: results.map((t) => (tep.has(t.id) ? { ...t, tep: tep.get(t.id) } : t)) };
+}
+
+// Tệp của nhiều tin trong một câu. json_each để không vượt trần 100 tham số của D1.
+// `tai_duoc` = 0: tệp chỉ nằm trên Drive, /nhan/mcp/tep/<id> không trả được.
+async function tepCuaTin(env, tc, ids) {
+  const theoTin = new Map();
+  if (!ids.length) return theoTin;
+  const { results } = await env.CSDL.prepare(
+    `SELECT id, tin_nhan_id, ten, loai, kich_thuoc, r2_khoa IS NOT NULL AS tai_duoc FROM tep
+     WHERE to_chuc_id = ?1 AND tin_nhan_id IN (SELECT value FROM json_each(?2)) ORDER BY id`,
+  ).bind(tc, JSON.stringify(ids)).all();
+  for (const { tin_nhan_id: tin, ...tep } of results) {
+    if (!theoTin.has(tin)) theoTin.set(tin, []);
+    theoTin.get(tin).push(tep);
+  }
+  return theoTin;
 }
 
 async function docTin(env, tc, a) {
@@ -257,7 +278,7 @@ export const CONG_CU = [
   {
     name: 'sonicplan_ds_tin',
     title: 'Danh sách tin nhận được',
-    description: 'Tin Zalo, thư, Telegram Sonicplan đã gom, mới nhất trước, mỗi tin trích 300 ký tự. Lọc theo nguồn (zalo, gmail, telegram, api, hop), chưa xem, từ ngày, từ khóa.',
+    description: 'Tin Zalo, thư, Telegram Sonicplan đã gom, mới nhất trước, mỗi tin trích 300 ký tự. Lọc theo nguồn (zalo, gmail, telegram, api, hop), chưa xem, từ ngày, từ khóa, có tệp. Tin có tệp thì kèm `tep` (id, tên, loại, cỡ).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -265,6 +286,8 @@ export const CONG_CU = [
         chua_xem: { type: 'boolean' },
         tu_ngay: { ...T, description: 'YYYY-MM-DD' },
         tu_khoa: T,
+        co_tep: { type: 'boolean', description: 'true: chỉ lấy tin có tệp đính kèm.' },
+        truoc_id: { ...SO, description: 'Chỉ lấy tin có id nhỏ hơn số này, để lật trang về tin cũ.' },
         gioi_han: { ...SO, description: 'Mặc định 30, tối đa 100.' },
       },
     },
@@ -333,15 +356,50 @@ async function xuLyMotLenh(env, tc, lenh) {
   return loiRpc(id, -32601, `Không hỗ trợ ${phuongThuc}.`);
 }
 
+async function toChucCuaMa(env, ma) {
+  if (ma.length < 20) return null;
+  const dong = await env.CSDL.prepare('SELECT to_chuc_id FROM cai_dat WHERE khoa = ?1 AND gia_tri = ?2').bind(KHOA_BAM, await bam(ma)).first();
+  return dong ? dong.to_chuc_id : null;
+}
+
+// GET /nhan/mcp/tep/<id>: ứng dụng của PM (hoalac, mr) tải tệp đính kèm của tin đã đọc qua sonicplan_ds_tin.
+// Mã chỉ nhận ở header Bearer: đường dẫn hay nằm trong nhật ký máy chủ và lịch sử trình duyệt. Không có CORS
+// nên trang web khác không đọc được. Tin đã ẩn và tệp của tổ chức khác trả cùng một lời 404.
+async function taiTepMcp(yeuCau, env, id) {
+  const tuChoi = (trangThai, loi) => new Response(JSON.stringify({ loi }), {
+    status: trangThai, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+  });
+  if (yeuCau.method !== 'GET') return tuChoi(405, 'Chỉ nhận GET.');
+  const m = (yeuCau.headers.get('authorization') || '').match(/^Bearer\s+(.+)$/i);
+  const tc = await toChucCuaMa(env, m ? m[1].trim() : '');
+  if (!tc) return tuChoi(401, 'Thiếu mã hoặc mã không đúng.');
+  const tep = await env.CSDL.prepare(
+    `SELECT p.ten, p.loai, p.r2_khoa FROM tep p JOIN tin_nhan t ON t.id = p.tin_nhan_id AND t.to_chuc_id = p.to_chuc_id
+     WHERE p.id = ?1 AND p.to_chuc_id = ?2 AND t.an = 0`,
+  ).bind(id, tc).first();
+  const vat = tep?.r2_khoa ? await env.TEP.get(tep.r2_khoa) : null;
+  if (!vat) return tuChoi(404, 'Không có tệp này trong kho.');
+  await ghiTruyCap(env, tc, 'mcp', 'tai_tep', tep.ten).catch((e) => console.error('Ghi nhật ký tải tệp lỗi', e));
+  return new Response(vat.body, {
+    headers: {
+      'content-type': tep.loai || 'application/octet-stream',
+      'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(tep.ten)}`,
+      'cache-control': 'private, no-store',
+      'x-content-type-options': 'nosniff',
+    },
+  });
+}
+
 export async function nhanMcp(yeuCau, env, url) {
+  const tep = url.pathname.match(/^\/nhan\/mcp\/tep\/(\d{1,15})$/);
+  if (tep) return taiTepMcp(yeuCau, env, Number(tep[1]));
   if (yeuCau.method === 'OPTIONS') return traVe(null, 204);
   if (yeuCau.method === 'GET') return new Response('Máy chủ MCP của Sonicplan chỉ nhận POST.', { status: 405, headers: { allow: 'POST', ...CORS } });
   if (yeuCau.method !== 'POST') return traVe(loiRpc(null, -32600, 'Dùng POST.'), 405);
   const ma = layMa(yeuCau, url);
   if (ma.length < 20) return traVe(loiRpc(null, -32001, 'Thiếu mã. Tạo mã ở trang Kết nối của Sonicplan.'), 401);
-  const dong = await env.CSDL.prepare('SELECT to_chuc_id FROM cai_dat WHERE khoa = ?1 AND gia_tri = ?2').bind(KHOA_BAM, await bam(ma)).first();
-  if (!dong) return traVe(loiRpc(null, -32001, 'Mã không đúng hoặc đã bị gỡ. Tạo mã mới ở trang Kết nối.'), 401);
-  const tc = dong.to_chuc_id;
+  const tc = await toChucCuaMa(env, ma);
+  if (!tc) return traVe(loiRpc(null, -32001, 'Mã không đúng hoặc đã bị gỡ. Tạo mã mới ở trang Kết nối.'), 401);
   const than = await yeuCau.json().catch(() => undefined);
   if (than === undefined) return traVe(loiRpc(null, -32700, 'Không đọc được JSON.'), 400);
   if (Array.isArray(than)) {
