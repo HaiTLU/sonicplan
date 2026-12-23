@@ -1,0 +1,27 @@
+{
+  "id": "drive-ket-qua-gd-ghi",
+  "trang_thai": "DAT",
+  "luc": "2026-12-23T21:45:55",
+  "sha256_hop_dong": "75e7a0db9fb72191c7fea326ed241f80c2c02445ee0ac0a724b9237b7bcb614a",
+  "lenh_kiem": [
+    {
+      "lenh": "node --test test/dong-bo-drive-vps.test.js",
+      "ma_thoat": 0,
+      "dau_ra_cuoi": "✔ chép kết quả sang gd-ghi, không dùng kết nối toàn quyền Drive (103.679333ms)\n✔ chép lỗi thì giữ hộp trong hàng chờ để thử lại (74.385791ms)\n✔ đường dẫn đích có .. thì không chép (33.371042ms)\nℹ tests 3\nℹ suites 0\nℹ pass 3\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 380.299208\n"
+    }
+  ],
+  "tep_ngoai_pham_vi": [],
+  "dau_ra_thieu": [],
+  "tep": {
+    "may-chu/README.md": "d6af24db6ebdb498bd2eaa3adec9e2c65600fe420ea89f5bb7201b32f857ef10",
+    "may-chu/dong-bo-drive-vps.sh": "dfa53becb187c23ac1627c10d6164d2d15f701fe0fd4a40b31422f1dddac22be",
+    "test/dong-bo-drive-vps.test.js": "b8f6e84592acd2664e34676cc5a87ffebbabbfecf1e6c13ad29a7e4b44e4ac96"
+  },
+  "thay_the": {},
+  "phan_bien": {
+    "ket_luan": "APPROVED",
+    "bao_cao": "/Users/hainguyen/Brain/Software/sonic/sonicplan/.claude/worktrees/drive-gd-ghi/.claude/bien-nhan/drive-ket-qua-gd-ghi-phan-bien.md",
+    "sha256_bao_cao": "0ee312d488c1b0cc4b4853bc8881f80ef7e36dc180a33ab65c348974c65786b6",
+    "luc": "2026-12-23T21:45:55"
+  }
+}

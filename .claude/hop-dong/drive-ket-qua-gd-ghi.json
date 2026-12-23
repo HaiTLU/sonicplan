@@ -1,0 +1,23 @@
+{
+  "id": "drive-ket-qua-gd-ghi",
+  "muc_dich": "Chép kết quả Claude lên Drive bằng gd-ghi (drive.file) thay cho gdrive toàn quyền, để gỡ được gdrive trên VPS",
+  "duong_dan_duoc_sua": [
+    "may-chu/dong-bo-drive-vps.sh",
+    "may-chu/README.md",
+    "test/dong-bo-drive-vps.test.js"
+  ],
+  "lenh_kiem": [
+    "node --test test/dong-bo-drive-vps.test.js"
+  ],
+  "han_muc": {
+    "usd": 5,
+    "phut": 30,
+    "loai": "nho"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-23T21:43:34"
+}
