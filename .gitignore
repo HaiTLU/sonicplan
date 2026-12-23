@@ -15,3 +15,5 @@ du-lieu-cuoi.sql
 out-hoalac.sql
 .claude/nhat-ky/
 __pycache__/
+# Con trỏ hợp đồng đang mở của từng thư mục làm việc, không dùng chung qua git
+.claude/hop-dong/dang-chay
