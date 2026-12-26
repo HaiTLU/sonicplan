@@ -8,7 +8,6 @@ import { moTaLucDatLai } from './han-muc-ai.js';
 import { donTepDaXoa } from './xoa-to-chuc.js';
 import { quetDeXuat } from './de-xuat-tro-ly.js';
 import { banTinNgay, baoCaoTuan, cacToChuc, goiYMoi, gioDayDuVN } from './ban-tin.js';
-import { donViecQua } from './viec-qua-gio.js';
 import { taoIssue } from './github.js';
 import { dongBoGoogle } from './google.js';
 import { docCaiDat, ghiCaiDat, ghiTinHieu } from './hop-tin.js';
@@ -19,7 +18,7 @@ import { bamNutDuocChua, baoToChuc } from './telegram.js';
 import { docTichHop } from './tich-hop.js';
 import { bam, cat, congNgay, gioVN, ngayVN } from './tien-ich.js';
 import { tachViecChoToChuc } from './viec.js';
-import { COT_HEN, henDaQua, TU_VIEC } from './viec-qua-gio.js';
+import { COT_HEN, donViecQua, henDaQua, KHONG_DE_SAU, TU_VIEC } from './viec-qua-gio.js';
 
 
 // Một dòng cho việc mới trong tin Telegram: tên, hạn, và bước đầu nếu AI đã soạn gợi ý. Đây là tin báo việc mới duy nhất.
@@ -143,7 +142,7 @@ export const CAC_TAC_VU = {
       const cauHinh = await docTichHop(env, id, 'github');
       if (!cauHinh) continue;
       const { results: viec } = await env.CSDL.prepare(
-        `SELECT id, tieu_de, ghi_chu, han_ngay, gio_hen FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND nhom = 'claude_tu_lam' AND github_issue IS NULL ORDER BY id LIMIT 5`,
+        `SELECT id, tieu_de, ghi_chu, han_ngay, gio_hen FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND ${KHONG_DE_SAU} AND nhom = 'claude_tu_lam' AND github_issue IS NULL ORDER BY id LIMIT 5`,
       ).bind(id).all();
       const giao = [];
       for (const v of viec) {
@@ -307,7 +306,7 @@ export const CAC_TAC_VU = {
       // Ưu tiên theo hạn: việc hạn đến hết ngày mai (gồm việc quá hạn) thành "cao". Chỉ nâng, không hạ, vì AI có thể đã
       // xếp "cao" do người yêu cầu quan trọng.
       const nang = await env.CSDL.prepare(
-        `UPDATE viec SET uu_tien = 'cao' WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND han_ngay IS NOT NULL AND han_ngay <= ?2 AND COALESCE(uu_tien, '') <> 'cao'`,
+        `UPDATE viec SET uu_tien = 'cao' WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND ${KHONG_DE_SAU} AND han_ngay IS NOT NULL AND han_ngay <= ?2 AND COALESCE(uu_tien, '') <> 'cao'`,
       ).bind(tc.id, mai).run();
       soNang += nang.meta.changes || 0;
     }

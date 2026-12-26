@@ -16,7 +16,7 @@ import { baoToChucNut, doiHanViec } from './telegram.js';
 import { docTichHop } from './tich-hop.js';
 import { cat, chuanHoa, congNgay, doGiong, gioVN, ngayCoThat, ngayVN } from './tien-ich.js';
 import { NGUONG_TRUNG, NGUONG_TRUNG_CUNG_NGUON, themViec } from './viec.js';
-import { COT_HEN, gioLaHanChot, henDaQua, laCuocHen, TU_VIEC } from './viec-qua-gio.js';
+import { COT_HEN, gioLaHanChot, henDaQua, KHONG_DE_SAU, laCuocHen, TU_VIEC } from './viec-qua-gio.js';
 
 export const LOAI_DE_XUAT = {
   nhap_tra_loi: 'Soạn nháp trả lời',
@@ -67,13 +67,13 @@ export async function gomDauVao(env, tc, bayGio, tu) {
     env.CSDL.prepare(`SELECT id, khoa, ten, moc FROM dang_cho WHERE to_chuc_id = ?1 AND trang_thai = 'cho' ORDER BY moc DESC LIMIT 8`).bind(tc),
     // Việc quá hạn không đưa vào đây: bản tin sáng hỏi người dùng, trợ lý không đề xuất dời hạn (PM dặn 26/12/2026).
     env.CSDL.prepare(
-      `SELECT ${COT_HEN}, v.du_an_id FROM ${TU_VIEC} WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'mo' AND v.du_an_id IS NULL AND v.tao_luc >= ?2
+      `SELECT ${COT_HEN}, v.du_an_id FROM ${TU_VIEC} WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'mo' AND v.${KHONG_DE_SAU} AND v.du_an_id IS NULL AND v.tao_luc >= ?2
        ORDER BY COALESCE(v.han_ngay, '9999'), v.id DESC`,
     ).bind(tc, luiGio(bayGio, 14 * 24)),
     env.CSDL.prepare('SELECT id, ten FROM du_an WHERE to_chuc_id = ?1 ORDER BY id LIMIT 60').bind(tc),
     // Lịch 7 ngày tới: việc mở có giờ hẹn (đồng bộ sang Google Lịch), để AI thấy chỗ trùng giờ và đề xuất đặt, dời giờ.
     env.CSDL.prepare(
-      `SELECT ${COT_HEN}, v.du_an_id FROM ${TU_VIEC} WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'mo' AND v.gio_hen IS NOT NULL
+      `SELECT ${COT_HEN}, v.du_an_id FROM ${TU_VIEC} WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'mo' AND v.${KHONG_DE_SAU} AND v.gio_hen IS NOT NULL
        AND v.han_ngay >= ?2 AND v.han_ngay <= ?3 ORDER BY v.han_ngay, v.gio_hen`,
     ).bind(tc, homNay, congNgay(homNay, 7)),
     // Việc đã gắn với các tin mới, kể cả việc đã xong hay cuộc hẹn đã qua giờ (không còn ở hai danh sách trên): để không đề xuất tạo lại.

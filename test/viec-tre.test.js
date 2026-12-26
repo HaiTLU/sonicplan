@@ -179,7 +179,7 @@ test('sáng thứ Hai: sau báo cáo là các việc mới vào Để sau, mỗi
   const goi = await ghiLai(env, () => baoCaoTuan(env, T2));
   assert.equal(goi.length, 3);
   assert.match(goi[0].text, /^Báo cáo tuần[^]*\n- Còn mở: 1, trong đó quá hạn: 1\n- Trong Để sau: 12 việc/);
-  assert.match(goi[1].text, /^Để sau: 12 việc [^\n]*\(tin 1\/2\)\. [^\n]*không bấm thì việc nằm yên[^\n]*\n\n1\. Nộp báo cáo 1 \(hạn 01\/12\)\n/);
+  assert.match(goi[1].text, /^Mới vào Để sau: 12 việc \(tin 1\/2\)\. [^\n]*không bấm thì việc nằm yên[^\n]*\n\n1\. Nộp báo cáo 1 \(hạn 01\/12\)\n/);
   assert.equal(goi[1].nut.length, 10);
   assert.deepEqual([goi[1].nut[0], goi[1].nut[9]], [['1. Giữ, hạn 29/12', '1. Bỏ'], ['10. Giữ, hạn 08/01', '10. Bỏ']]);
   assert.deepEqual(goi[1].ma[0], ['v:1:han:2026-12-29', 'v:1:bo']);
@@ -195,6 +195,17 @@ test('sáng thứ Hai: sau báo cáo là các việc mới vào Để sau, mỗi
   assert.match(sau[0].text, /Trong Để sau: 13 việc/);
   assert.deepEqual([...sau[1].text.matchAll(/^\d+\. Nộp báo cáo (\d+)/gm)].map((m) => m[1]).sort(), ['1', '13']);
   assert.doesNotMatch(sau[1].text, /tin 1\/1/);
+});
+
+test('sáng thứ Hai: việc cất bằng tay còn hạn phía trước thì Giữ giữ đúng hạn đó; việc chưa có hạn thì có ngày đề nghị', async () => {
+  const T2 = vn('2026-12-28', '08:00');
+  const cat = vn('2026-12-22', '23:00');
+  const { env, doc } = await moiTruong({ han_ngay: '2027-01-15', de_sau_luc: cat }, { de_sau_luc: cat });
+  const goi = await ghiLai(env, () => baoCaoTuan(env, T2));
+  assert.match(goi[1].text, /^Mới vào Để sau: 2 việc\. [^]*\n\n1\. Nộp báo cáo 1 \(hạn 15\/01\)\n2\. Nộp báo cáo 2$/);
+  assert.deepEqual(goi[1].ma, [['v:1:han:2027-01-15', 'v:1:bo'], ['v:2:han:2026-12-30', 'v:2:bo']]);
+  for (const ma of goi[1].ma) await apDungNutViec(env, 't', phanTichNut(ma[0]), T2);
+  assert.deepEqual([1, 2].map((i) => [doc('de_sau_luc', i), doc('han_ngay', i)]), [[null, '2027-01-15'], [null, '2026-12-30']]);
 });
 
 test('sáng thứ Hai: gửi hỏng giữa chừng thì tuần sau vẫn liệt kê đủ các việc chưa gửi; báo cáo tuần tắt thì không gửi', async () => {

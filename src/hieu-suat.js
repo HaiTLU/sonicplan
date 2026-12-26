@@ -8,7 +8,7 @@ import { docLuong } from './luong.js';
 import { docTichHop } from './tich-hop.js';
 import { congNgay, json, loi, ngayVN } from './tien-ich.js';
 import { themViec } from './viec.js';
-import { docViecMo } from './viec-qua-gio.js';
+import { docViecMo, KHONG_DE_SAU } from './viec-qua-gio.js';
 import { khoangNgay, tinhChatLuongTachViec } from './danh-gia-tach-viec.js';
 
 export const DO_NANG = ['nhe', 'vua', 'nang', 'rat_nang'];
@@ -176,7 +176,7 @@ async function docViec(env, tc) {
     env.CSDL.prepare(
       `SELECT id, tieu_de, trang_thai, tao_luc, xong_luc, han_ngay, han_goc, gio_hen, do_nang, phut_uoc, do_nang_nguon, bat_dau_luc, du_an_id, nguon, viec_cha_id,
          CASE WHEN trang_thai = 'mo' THEN ghi_chu END AS ghi_chu, do_nang_ly_do, chua_ro
-       FROM viec WHERE to_chuc_id = ?1 AND (trang_thai = 'mo' OR (trang_thai = 'xong' AND xong_luc >= ?2))`,
+       FROM viec WHERE to_chuc_id = ?1 AND ((trang_thai = 'mo' AND ${KHONG_DE_SAU}) OR (trang_thai = 'xong' AND xong_luc >= ?2))`,
     ).bind(tc, tu),
     env.CSDL.prepare('SELECT id, ten, mau FROM du_an WHERE to_chuc_id = ?1').bind(tc),
   ]);

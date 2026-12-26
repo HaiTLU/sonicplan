@@ -61,17 +61,19 @@ export async function docDeSauMoi(env, tc) {
   return results;
 }
 
-// Chia danh sách thành từng tin 10 việc, số thứ tự chạy suốt. Giữ dùng chung nút đặt hạn: có hạn mới là việc trở lại danh sách hằng ngày.
+// Chia danh sách thành từng tin 10 việc, số thứ tự chạy suốt. Giữ dùng chung nút đặt hạn, đặt hạn là việc trở lại danh sách hằng ngày.
+// Việc cất bằng tay mà hạn còn ở phía trước thì giữ đúng hạn đó.
 export function tinDeSau(ds, homNay) {
   const soTin = Math.ceil(ds.length / MOI_TIN);
+  const hanGiu = (v, i) => (v.han_ngay >= homNay ? v.han_ngay : deNghiNgay(homNay, i));
   return Array.from({ length: soTin }, (_, t) => {
     const viec = ds.slice(t * MOI_TIN, (t + 1) * MOI_TIN);
     const so = (i) => t * MOI_TIN + i + 1;
     return {
       viec,
-      chu: `Để sau: ${ds.length} việc trễ quá 7 ngày mà không ai động tới${soTin > 1 ? ` (tin ${t + 1}/${soTin})` : ''}. Giữ là đưa về danh sách hằng ngày với hạn ghi trên nút; không bấm thì việc nằm yên trong Để sau.\n\n${viec.map((v, i) => `${so(i)}. ${tenVaHan(v)}`).join('\n')}`,
+      chu: `Mới vào Để sau: ${ds.length} việc${soTin > 1 ? ` (tin ${t + 1}/${soTin})` : ''}. Các việc này không còn trong danh sách hằng ngày. Giữ là đưa về với hạn ghi trên nút; không bấm thì việc nằm yên trong Để sau.\n\n${viec.map((v, i) => `${so(i)}. ${tenVaHan(v)}`).join('\n')}`,
       nut: viec.map((v, i) => [
-        { text: `${so(i)}. Giữ, hạn ${ngayNgan(deNghiNgay(homNay, i))}`, callback_data: `v:${v.id}:han:${deNghiNgay(homNay, i)}` },
+        { text: `${so(i)}. Giữ, hạn ${ngayNgan(hanGiu(v, i))}`, callback_data: `v:${v.id}:han:${hanGiu(v, i)}` },
         { text: `${so(i)}. Bỏ`, callback_data: `v:${v.id}:bo` },
       ]),
     };

@@ -167,6 +167,22 @@ test('keoLichVe: sự kiện mới tạo việc mới; sự kiện của Sonicpl
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM viec').get().n, 2);
 });
 
+test('keoLichVe: cuộc hẹn máy đã tự đóng mà sự kiện dời sang giờ chưa tới thì mở lại; vẫn ở giờ đã qua, hoặc người dùng đã bấm xong, thì không', async () => {
+  const xong = { han_ngay: '2026-11-05', gio_hen: '09:00', trang_thai: 'xong', lich_cap_nhat: '2026-11-03T01:00:00.000Z' };
+  const { db, env } = dung([{ ...xong, tieu_de: 'Họp A', ev: 'e1', can_dong_bo: 1, cap_nhat_luc: '2026-11-05T05:00:00.000Z' }, { ...xong, tieu_de: 'Họp B', ev: 'e2' }, { ...xong, tieu_de: 'Họp C', ev: 'e3' }]);
+  db.exec("UPDATE viec SET xong_luc = '2026-11-05T02:00:00.000Z', google_task_id = 'gt' || id, google_task_xong = 1");
+  db.exec("INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, luc) VALUES ('t', 1, 'dong_hen', '2026-11-05T05:00:00.000Z'), ('t', 2, 'dong_hen', '2026-11-05T05:00:00.000Z'), ('t', 3, 'dong_hen', '2026-11-05T05:00:00.000Z'), ('t', 3, 'xong', '2026-11-05T06:00:00.000Z')");
+  db.exec("INSERT INTO cai_dat (to_chuc_id, khoa, gia_tri) VALUES ('t', 'google_lich_sync', 'M0')");
+  const sk = (id, ngay) => ({ id, summary: `Họp ${'ABC'[id.slice(1) - 1]}`, status: 'confirmed', ...gio(ngay, '14:00', '15:00'), updated: '2026-11-05T04:59:00.000Z' });
+  const { goi } = giaLich({ items: [sk('e1', '2099-01-05'), sk('e2', '2026-11-04'), sk('e3', '2099-01-05')], nextSyncToken: 'M2' });
+  assert.equal((await keoLichVe(env, 't', 'tk', { goi })).ve, 1);
+  const doc = (ev) => { const v = viecCuaEv(db, ev); return [v.trang_thai, v.han_ngay, v.gio_hen, v.xong_luc]; };
+  assert.deepEqual(doc('e1'), ['mo', '2099-01-05', '14:00', null]);
+  assert.deepEqual(doc('e2'), ['xong', '2026-11-05', '09:00', '2026-11-05T02:00:00.000Z']);
+  assert.deepEqual(doc('e3'), ['xong', '2026-11-05', '09:00', '2026-11-05T02:00:00.000Z']);
+  assert.deepEqual(db.prepare("SELECT loai FROM viec_su_kien WHERE viec_id = 1 ORDER BY id").all().map((x) => x.loai), ['dong_hen', 'mo_lai', 'doi_lich']);
+});
+
 test('keoLichVe: mốc hết hạn (410) thì xóa mốc, không báo lỗi', async () => {
   const { db, env } = dung();
   db.exec("INSERT INTO cai_dat (to_chuc_id, khoa, gia_tri) VALUES ('t', 'google_lich_sync', 'CU')");

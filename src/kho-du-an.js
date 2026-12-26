@@ -32,7 +32,7 @@ export const linkThuMuc = (id) => `https://drive.google.com/drive/folders/${id}`
 
 // ---- Phần thuần (kiểm thử được) ----
 
-const NHAN_SK = { tao: 'Thêm việc', tien_do: 'Tiến độ', xong: 'Xong việc', mo_lai: 'Mở lại việc', huy: 'Hủy việc', doi_du_an: 'Đổi dự án' };
+const NHAN_SK = { tao: 'Thêm việc', tien_do: 'Tiến độ', xong: 'Xong việc', mo_lai: 'Mở lại việc', huy: 'Hủy việc', doi_du_an: 'Đổi dự án', dong_hen: 'Cuộc hẹn đã qua', de_sau: 'Cất vào Để sau', dua_ve: 'Đưa về từ Để sau' };
 
 export function vanBanTongQuan(duAn, viec) {
   const dong = [`# ${duAn.ten}`, '', 'Lưu tự động từ Sonicplan.', ''];

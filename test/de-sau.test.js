@@ -1,0 +1,151 @@
+// Mục Để sau (PM chốt 26/12/2026): việc đã cất không nằm trong danh sách hằng ngày nào, vẫn thấy ở trang Việc và qua MCP; cất và đưa về bằng tay.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { d1, dungCsdl } from './csdl-thu.js';
+import { xuLyApi } from '../src/api.js';
+import { xuLyDashboard } from '../src/api/dashboard.js';
+import { xuLyLuong } from '../src/api/luong.js';
+import { xuLyTaiKhoan } from '../src/api/tai-khoan.js';
+import { xuLyTongQuan } from '../src/api/tong-quan.js';
+import { xuLyViec } from '../src/api/viec.js';
+import { gomDauVao } from '../src/de-xuat-tro-ly.js';
+import { dsDuAnKemSo, lichSuDuAn } from '../src/du-an.js';
+import { xuLyGame } from '../src/game.js';
+import { layHieuSuat } from '../src/hieu-suat.js';
+import { ghiCaiDat } from '../src/hop-tin.js';
+import { maHoa } from '../src/ma-hoa.js';
+import { CONG_CU } from '../src/mcp.js';
+import { nhacViec } from '../src/nhac-viec.js';
+import { CAC_TAC_VU } from '../src/tac-vu.js';
+import { lenhViec } from '../src/telegram.js';
+import { congNgay, ngayVN } from '../src/tien-ich.js';
+import { dangLam } from '../src/tro-ly-dang-lam.js';
+import { nhacViecGiao } from '../src/viec-giao.js';
+import { catDeSau } from '../src/viec-qua-gio.js';
+
+const NAY = ngayVN();
+const CU = '2026-01-05T00:00:00.000Z';
+const DEM = new Date(Date.now() - 86400000).toISOString();
+const phien = { to_chuc: { id: 't', vai_tro: 'chu' }, nguoi_dung: { id: 'u' }, email: 'a@vi-du.vn' };
+
+function moi(...ds) {
+  const db = dungCsdl();
+  db.exec("INSERT INTO to_chuc (id, ten, tao_luc) VALUES ('t', 'T', 'x'); INSERT INTO du_an (id, to_chuc_id, ten, tao_luc) VALUES (1, 't', 'Dự án A', 'x')");
+  const them = (v) => {
+    const cot = { to_chuc_id: 't', trang_thai: 'mo', nguon: 'zalo', tao_luc: CU, cap_nhat_luc: 'x', ...v };
+    return Number(db.prepare(`INSERT INTO viec (${Object.keys(cot)}) VALUES (${Object.keys(cot).map(() => '?')})`).run(...Object.values(cot)).lastInsertRowid);
+  };
+  ds.forEach(them);
+  const env = { CSDL: d1(db) };
+  const goi = async (xuLy, duong, method = 'GET', than) => (await xuLy(new Request(`https://x${duong}`, { method, ...(than ? { body: JSON.stringify(than) } : {}) }), env, phien, new URL(`https://x${duong}`))).json();
+  const mcp = (ten, a = {}) => CONG_CU.find((c) => c.name === ten).chay(env, 't', a);
+  return { db, env, them, goi, mcp, doc: (cot, id) => db.prepare(`SELECT ${cot} AS x FROM viec WHERE id = ?`).get(id).x };
+}
+// Hai việc giống nhau mọi mặt, chỉ khác là việc thứ hai đã cất.
+const doi = (v) => [{ tieu_de: 'Còn làm', ...v }, { tieu_de: 'Đã cất', ...v, de_sau_luc: DEM }];
+
+test('các con số và danh sách trên web không tính việc trong Để sau', async () => {
+  const { goi, env } = moi(...doi({ han_ngay: '2026-01-10', du_an_id: 1, uu_tien: 'cao', nhom: 'claude_tu_lam' }), ...doi({ han_ngay: NAY, gio_hen: '23:59' }));
+  const tq = await goi(xuLyTongQuan, '/api/tong-quan');
+  assert.deepEqual([tq.so_lieu.viec_mo, tq.so_lieu.viec_qua_han, tq.so_lieu.viec_hom_nay], [2, 1, 1]);
+  assert.deepEqual(tq.viec_sap_toi.map((v) => v.tieu_de), ['Còn làm', 'Còn làm']);
+  assert.deepEqual([tq.du_an[0].mo, tq.du_an[0].qua_han], [1, 1]);
+  assert.doesNotMatch(JSON.stringify(tq), /Đã cất/);
+  assert.equal((await goi(xuLyTaiKhoan, '/api/dem')).viec_mo, 2);
+  const db = await goi(xuLyDashboard, '/api/dashboard/core');
+  assert.deepEqual([db.viec.length, db.so_lieu.viec_mo, db.so_lieu.viec_qua_han, db.so_lieu.viec_hom_nay, db.so_lieu.viec_uu_tien], [2, 2, 1, 1, 1]);
+  const lg = await goi(xuLyLuong, '/api/luong');
+  assert.deepEqual([lg.so_lieu.viec_mo, lg.so_lieu.nhac_sap_toi], [2, 1]);
+  const [da] = await dsDuAnKemSo(env, 't');
+  assert.deepEqual([da.dang_mo, da.qua_han, da.de_sau], [1, 1, 1]);
+  const ls = await lichSuDuAn(env, 't', 1);
+  assert.deepEqual([ls.dang_mo, ls.de_sau], [1, 1]);
+  const hs = await layHieuSuat(env, 't');
+  assert.deepEqual([hs.mo.length, hs.tai.so_viec_hom_nay], [2, 2]);
+  assert.doesNotMatch(JSON.stringify(await (await xuLyGame(new Request('https://x/api/game'), env, 't', '/api/game')).json()), /Đã cất/);
+});
+
+test('trợ lý, Telegram và tổng quan của MCP không nêu việc trong Để sau', async () => {
+  const { env, mcp } = moi(...doi({ han_ngay: NAY, gio_hen: '23:59', tao_luc: DEM }), ...doi({ han_ngay: '2026-01-10', giao_cho: 'Lan', hoi_lai_ngay: NAY }));
+  const viec = await lenhViec(env, 't');
+  assert.equal(viec.match(/Còn làm/g).length, 2);
+  assert.doesNotMatch(viec, /Đã cất/);
+  const tq = await mcp('sonicplan_tong_quan');
+  assert.deepEqual([tq.viec_dang_mo, tq.viec_qua_han, tq.viec_han_hom_nay, tq.viec_de_sau, tq.viec_qua_han_va_hom_nay.length], [2, 1, 1, 2, 2]);
+  const vao = await gomDauVao(env, 't', new Date().toISOString(), DEM);
+  assert.deepEqual([vao.viec.map((v) => v.tieu_de), vao.lich.map((v) => v.tieu_de)], [['Còn làm'], ['Còn làm']]);
+  assert.deepEqual((await dangLam(env, 't')).giao.map((v) => v.tieu_de), ['Còn làm']);
+});
+
+test('không nhắc giờ, không nhắc hỏi lại, không nâng ưu tiên việc trong Để sau', async () => {
+  const { db, env } = moi(...doi({ han_ngay: '2026-12-16', gio_hen: '10:00' }), ...doi({ han_ngay: '2026-12-16', giao_cho: 'Lan', hoi_lai_ngay: '2026-12-16' }));
+  env.KHOA_MA_HOA = Buffer.alloc(32, 7).toString('base64');
+  await ghiCaiDat(env, '', 'telegram_bot', await maHoa({ token: '123456:abc', ten: 'bot' }, env.KHOA_MA_HOA));
+  await ghiCaiDat(env, 't', 'telegram_chat_id', '99');
+  const tin = [];
+  const that = globalThis.fetch;
+  globalThis.fetch = async (_u, o) => { tin.push(JSON.parse(o.body).text); return Response.json({ ok: true, result: {} }); };
+  try {
+    await nhacViec(env, '2026-12-16T03:00:00.000Z');
+    await nhacViecGiao(env, 't', '2026-12-16T01:00:00.000Z');
+  } finally { globalThis.fetch = that; }
+  assert.equal(tin.length, 2);
+  assert.doesNotMatch(tin.join('\n'), /Đã cất/);
+  await CAC_TAC_VU['don-cuoi-ngay'](env, '2026-12-16T16:00:00.000Z');
+  assert.deepEqual(db.prepare("SELECT DISTINCT tieu_de FROM viec WHERE uu_tien = 'cao'").all().map((v) => v.tieu_de), ['Còn làm']);
+});
+
+test('trang Việc và MCP vẫn thấy việc đã cất, xếp sau mọi việc hằng ngày, kèm lúc cất', async () => {
+  const { goi, mcp } = moi(...doi({ han_ngay: '2026-01-10' }));
+  assert.deepEqual((await goi(xuLyViec, '/api/viec')).viec.map((v) => [v.tieu_de, v.de_sau_luc]), [['Còn làm', null], ['Đã cất', DEM]]);
+  assert.deepEqual((await mcp('sonicplan_ds_viec')).viec.map((v) => v.de_sau_luc), [null, DEM]);
+  assert.equal((await mcp('sonicplan_chi_tiet_viec', { id: 2 })).viec.de_sau_luc, DEM);
+});
+
+test('cất và đưa về bằng tay: ghi lịch sử và nhật ký; đưa về rồi thì 7 ngày sau máy mới cất lại; việc đã đóng thì không cất', async () => {
+  const { db, env, goi, them, doc } = moi({ tieu_de: 'Việc A', han_ngay: '2026-01-10' });
+  const sua = (id, than) => goi(xuLyApi, `/api/viec/${id}`, 'PATCH', than);
+  const suKien = () => db.prepare('SELECT loai FROM viec_su_kien ORDER BY id').all().map((r) => r.loai);
+  const nhatKy = () => db.prepare('SELECT loai FROM nhat_ky_hanh_dong ORDER BY id').all().map((r) => r.loai);
+  assert.deepEqual(await sua(1, { de_sau: true }), { ok: true });
+  const luc = doc('de_sau_luc', 1);
+  assert.ok(Date.now() - Date.parse(luc) < 60000);
+  assert.deepEqual([suKien(), nhatKy()], [['de_sau'], ['web_de_sau']]);
+  await sua(1, { de_sau: true });
+  assert.deepEqual([doc('de_sau_luc', 1), suKien()], [luc, ['de_sau']], 'cất lần nữa thì không đổi gì');
+  await sua(1, { de_sau: false });
+  assert.deepEqual([doc('de_sau_luc', 1), doc('han_ngay', 1), suKien(), nhatKy()], [null, '2026-01-10', ['de_sau', 'dua_ve'], ['web_de_sau', 'web_dua_ve']]);
+  assert.equal(await catDeSau(env, 't', new Date().toISOString()), 0);
+  assert.equal(await catDeSau(env, 't', new Date(Date.now() + 8 * 86400000).toISOString()), 1);
+  await sua(1, { han_ngay: congNgay(NAY, 1) });
+  assert.equal(doc('de_sau_luc', 1), null, 'đặt hạn mới là đưa về');
+  const xong = them({ tieu_de: 'Việc B', trang_thai: 'xong' });
+  assert.match((await sua(xong, { de_sau: true })).loi, /đã đóng/);
+  assert.equal(doc('de_sau_luc', xong), null);
+});
+
+test('chỉ sửa ghi chú, giờ, sao, ưu tiên cũng là động tới: việc chưa bị cất trong 7 ngày; lưu mà không đổi gì thì không tính', async () => {
+  const co = async (than) => {
+    const { db, env, goi } = moi({ tieu_de: 'Việc A', han_ngay: '2026-01-10', ghi_chu: 'cũ', gio_hen: '09:00', uu_tien: 'vua', sao: 0 });
+    await goi(xuLyApi, '/api/viec/1', 'PATCH', than);
+    const nk = db.prepare('SELECT loai, sau FROM nhat_ky_hanh_dong').all().map((r) => `${r.loai}:${r.sau}`);
+    return [nk, await catDeSau(env, 't', new Date().toISOString())];
+  };
+  assert.deepEqual(await co({ ghi_chu: 'mới', gio_hen: '10:00' }), [['web_sua:ghi_chu,gio_hen'], 0]);
+  assert.deepEqual(await co({ uu_tien: 'cao' }), [['web_sua:uu_tien'], 0]);
+  assert.deepEqual(await co({ sao: true }), [['web_sua:sao'], 0]);
+  assert.deepEqual(await co({ ghi_chu: 'cũ', gio_hen: '09:00', uu_tien: 'vua', sao: false, buoi: null, mau: null, tieu_de: 'Việc A', han_ngay: '2026-01-10' }), [[], 1], 'ngăn sửa gửi lại mọi ô, ô không đổi thì bỏ qua');
+  assert.deepEqual(await co({ ghi_chu: 'mới', ly_do: '[Sửa dữ liệu] gộp' }), [['web_sua:ghi_chu'], 1], 'lần dọn dữ liệu không phải người dùng động tới');
+});
+
+test('MCP: sonicplan_sua_viec cất và đưa về được, giữ nhãn dọn dữ liệu trong lịch sử; tạo việc thì không có lựa chọn này', async () => {
+  const { db, mcp, doc } = moi({ tieu_de: 'Việc A' });
+  const cc = (ten) => CONG_CU.find((c) => c.name === ten).inputSchema.properties;
+  assert.equal(cc('sonicplan_sua_viec').de_sau.type, 'boolean');
+  assert.ok(!('de_sau' in cc('sonicplan_tao_viec')));
+  assert.deepEqual(await mcp('sonicplan_sua_viec', { id: 1, de_sau: true, ly_do: '[Sửa dữ liệu] mảng cũ' }), { id: 1, da_sua: ['de_sau'] });
+  assert.ok(doc('de_sau_luc', 1));
+  assert.deepEqual({ ...db.prepare('SELECT loai, ly_do FROM viec_su_kien').get() }, { loai: 'de_sau', ly_do: '[Sửa dữ liệu] mảng cũ' });
+  await mcp('sonicplan_sua_viec', { id: 1, de_sau: false });
+  assert.equal(doc('de_sau_luc', 1), null);
+});

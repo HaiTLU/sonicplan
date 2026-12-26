@@ -92,6 +92,18 @@ test('keoLichTlu: bên sửa sau thắng', async () => {
   assert.equal(viecTlu(db, 'e1').gio_hen, '10:00');
 });
 
+test('keoLichTlu: cuộc hẹn máy đã tự đóng mà sự kiện dời sang giờ chưa tới thì mở lại; người dùng đã bấm xong thì không', async () => {
+  const xong = { han_ngay: '2026-11-05', gio_hen: '09:00', trang_thai: 'xong', cap_nhat_luc: '2026-11-05T05:00:00.000Z' };
+  const { db, env } = dung([{ ...xong, tieu_de: 'Họp A', tlu: 'e1', gmail: 'g1' }, { ...xong, tieu_de: 'Họp B', tlu: 'e2' }, { ...xong, tieu_de: 'Họp C', tlu: 'e3' }]);
+  db.exec("INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, luc) VALUES ('t', 1, 'dong_hen', '2026-11-05T05:00:00.000Z'), ('t', 2, 'xong', '2026-11-05T05:00:00.000Z'), ('t', 3, 'dong_hen', '2026-11-05T05:00:00.000Z')");
+  db.exec(MOC);
+  const doi = (id, ten, ngay) => sk(id, ten, { ...gio(ngay, '14:00', '15:00'), updated: '2026-11-05T04:59:00.000Z' });
+  const r = await keoLichTlu(env, 't', 'tk', { goi: giaLich({ items: [doi('e1', 'Họp A', '2099-01-05'), doi('e2', 'Họp B', '2099-01-05'), doi('e3', 'Họp C', '2026-11-04')], nextSyncToken: 'M2' }).goi });
+  assert.equal(r.ve, 1);
+  assert.deepEqual(['e1', 'e2', 'e3'].map((e) => { const v = viecTlu(db, e); return [v.trang_thai, v.han_ngay, v.gio_hen]; }), [['mo', '2099-01-05', '14:00'], ['xong', '2026-11-05', '09:00'], ['xong', '2026-11-05', '09:00']]);
+  assert.equal(viecTlu(db, 'e1').can_dong_bo, 1, 'đẩy ngày mới sang Lịch gmail');
+});
+
 test('keoLichTlu: mốc hết hạn (410) thì xóa mốc, không báo lỗi', async () => {
   const { db, env } = dung();
   db.exec("INSERT INTO cai_dat (to_chuc_id, khoa, gia_tri) VALUES ('t', 'google_lich_tlu_sync', 'CU')");

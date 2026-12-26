@@ -188,6 +188,8 @@ export async function dongHenDaQua(env, tc, bayGio) {
   }));
   return qua.length;
 }
+// Điều kiện SQL trên bảng viec: lần đóng gần nhất là máy đóng cuộc hẹn đã qua, không phải người dùng bấm xong.
+export const MAY_DONG_HEN = `(SELECT s.loai FROM viec_su_kien s WHERE s.viec_id = viec.id AND s.to_chuc_id = viec.to_chuc_id AND s.loai IN ('xong', 'dong_hen') ORDER BY s.id DESC LIMIT 1) IS 'dong_hen'`;
 
 // Điều kiện SQL chung của mọi danh sách hằng ngày: việc đã cất vào Để sau thì không nêu, không đếm. So trùng, nối tin, đồng bộ Google,
 // canh việc mất và sao lưu vẫn tính việc đó.

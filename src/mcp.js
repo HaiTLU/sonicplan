@@ -10,7 +10,7 @@ import { ghiTruyCap } from './du-lieu.js';
 import { docCaiDat, ghiCaiDat, ghiTinHieu } from './hop-tin.js';
 import { kiemViec, suaViec } from './api/viec.js';
 import { bam, maNgauNhien, ngayVN } from './tien-ich.js';
-import { thuTuDoc } from './viec-qua-gio.js';
+import { KHONG_DE_SAU, thuTuDoc } from './viec-qua-gio.js';
 import { themViec, viecGiongKhiThemTay } from './viec.js';
 
 const KHOA_BAM = 'mcp_bam';
@@ -65,14 +65,15 @@ async function tongQuan(env, tc) {
   const homNay = ngayVN();
   const dem = await env.CSDL.prepare(
     `SELECT
-       SUM(CASE WHEN trang_thai = 'mo' THEN 1 ELSE 0 END) AS dang_mo,
-       SUM(CASE WHEN trang_thai = 'mo' AND han_ngay IS NOT NULL AND han_ngay < ?2 THEN 1 ELSE 0 END) AS qua_han,
-       SUM(CASE WHEN trang_thai = 'mo' AND han_ngay = ?2 THEN 1 ELSE 0 END) AS han_hom_nay
-     FROM viec WHERE to_chuc_id = ?1`,
+       SUM(${KHONG_DE_SAU}) AS dang_mo,
+       SUM(${KHONG_DE_SAU} AND han_ngay < ?2) AS qua_han,
+       SUM(${KHONG_DE_SAU} AND han_ngay = ?2) AS han_hom_nay,
+       SUM(de_sau_luc IS NOT NULL) AS de_sau
+     FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo'`,
   ).bind(tc, homNay).first();
   const tin = await env.CSDL.prepare('SELECT COUNT(*) AS so FROM tin_nhan WHERE to_chuc_id = ?1 AND an = 0 AND da_xem = 0').bind(tc).first();
   const { results: gap } = await env.CSDL.prepare(
-    `SELECT id, tieu_de, han_ngay, gio_hen FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND han_ngay IS NOT NULL AND han_ngay <= ?2
+    `SELECT id, tieu_de, han_ngay, gio_hen FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND ${KHONG_DE_SAU} AND han_ngay IS NOT NULL AND han_ngay <= ?2
      ORDER BY ${thuTuDoc('?2')} LIMIT 20`,
   ).bind(tc, homNay).all();
   return {
@@ -80,6 +81,7 @@ async function tongQuan(env, tc) {
     viec_dang_mo: dem?.dang_mo || 0,
     viec_qua_han: dem?.qua_han || 0,
     viec_han_hom_nay: dem?.han_hom_nay || 0,
+    viec_de_sau: dem?.de_sau || 0,
     tin_chua_xem: tin?.so || 0,
     viec_qua_han_va_hom_nay: gap,
   };
@@ -94,10 +96,10 @@ async function dsViec(env, tc, a) {
   const tk = String(a.tu_khoa || '').trim().replace(/[%_]/g, '');
   if (tk) { ts.push(`%${tk}%`); dk.push(`(v.tieu_de LIKE ?${ts.length} OR v.ghi_chu LIKE ?${ts.length})`); }
   let thuTu = 'v.cap_nhat_luc DESC';
-  if (trangThai === 'mo') { ts.push(ngayVN()); thuTu = thuTuDoc(`?${ts.length}`, 'v.'); }
+  if (trangThai === 'mo') { ts.push(ngayVN()); thuTu = `v.de_sau_luc IS NOT NULL, ${thuTuDoc(`?${ts.length}`, 'v.')}`; }
   ts.push(so(a.gioi_han, 50, 200));
   const { results } = await env.CSDL.prepare(
-    `SELECT v.id, v.tieu_de, v.ghi_chu, v.han_ngay, v.gio_hen, v.buoi, v.trang_thai, v.sao, v.nhom, v.nguon, v.du_an_id, d.ten AS du_an, v.tin_nhan_id, v.tao_luc, v.xong_luc
+    `SELECT v.id, v.tieu_de, v.ghi_chu, v.han_ngay, v.gio_hen, v.buoi, v.trang_thai, v.sao, v.nhom, v.nguon, v.du_an_id, d.ten AS du_an, v.tin_nhan_id, v.tao_luc, v.xong_luc, v.de_sau_luc
      FROM viec v LEFT JOIN du_an d ON d.id = v.du_an_id
      WHERE ${dk.join(' AND ')} ORDER BY ${thuTu} LIMIT ?${ts.length}`,
   ).bind(...ts).all();
@@ -109,7 +111,7 @@ async function chiTietViec(env, tc, a) {
   if (!Number.isInteger(id)) return { loi: 'Thiếu id việc.' };
   const viec = await env.CSDL.prepare(
     `SELECT v.id, v.tieu_de, v.ghi_chu, v.han_ngay, v.gio_hen, v.buoi, v.trang_thai, v.sao, v.uu_tien, v.nhom, v.nguon, v.du_an_id, d.ten AS du_an,
-       v.tin_nhan_id, v.tao_luc, v.cap_nhat_luc, v.xong_luc
+       v.tin_nhan_id, v.tao_luc, v.cap_nhat_luc, v.xong_luc, v.de_sau_luc
      FROM viec v LEFT JOIN du_an d ON d.id = v.du_an_id WHERE v.id = ?1 AND v.to_chuc_id = ?2`,
   ).bind(id, tc).first();
   if (!viec) return { loi: 'Không tìm thấy việc này.' };
@@ -172,7 +174,7 @@ async function docTin(env, tc, a) {
 
 async function dsDuAn(env, tc) {
   const ds = await dsDuAnKemSo(env, tc);
-  return { du_an: ds.map(({ id, ten, sao, dang_mo, da_xong, qua_han, xong_7_ngay }) => ({ id, ten, sao, dang_mo, da_xong, qua_han, xong_7_ngay })) };
+  return { du_an: ds.map(({ id, ten, sao, dang_mo, de_sau, da_xong, qua_han, xong_7_ngay }) => ({ id, ten, sao, dang_mo, de_sau, da_xong, qua_han, xong_7_ngay })) };
 }
 
 async function timGhiNhoMcp(env, tc, a) {
@@ -197,7 +199,7 @@ async function taoViecMcp(env, tc, a) {
 async function suaViecMcp(env, tc, a) {
   const id = Number(a.id);
   if (!Number.isInteger(id)) return { loi: 'Thiếu id việc.' };
-  const than = chon(a, [...TRUONG_VIEC, 'trang_thai', 'ly_do']);
+  const than = chon(a, [...TRUONG_VIEC, 'de_sau', 'trang_thai', 'ly_do']);
   const r = await suaViec(env, tc, id, than);
   const kq = await r.json().catch(() => ({}));
   if (!r.ok) return { loi: kq.loi || 'Không sửa được.' };
@@ -222,7 +224,7 @@ export const CONG_CU = [
   {
     name: 'sonicplan_tong_quan',
     title: 'Tổng quan hôm nay',
-    description: 'Số việc đang mở, quá hạn, hạn hôm nay, tin chưa xem, và danh sách việc quá hạn hoặc đến hạn hôm nay (giờ Việt Nam). Gọi đầu tiên khi được hỏi hôm nay có việc gì.',
+    description: 'Số việc đang mở, quá hạn, hạn hôm nay, số việc trong Để sau (không tính vào các số kia), tin chưa xem, và danh sách việc quá hạn hoặc đến hạn hôm nay (giờ Việt Nam). Gọi đầu tiên khi được hỏi hôm nay có việc gì.',
     inputSchema: { type: 'object', properties: {} },
     annotations: { readOnlyHint: true },
     chay: (env, tc) => tongQuan(env, tc),
@@ -230,7 +232,7 @@ export const CONG_CU = [
   {
     name: 'sonicplan_ds_viec',
     title: 'Danh sách việc',
-    description: 'Liệt kê việc theo trạng thái (mo, xong, huy), lọc theo dự án, từ khóa, hạn đến ngày. Mặc định việc đang mở: hôm nay trước, rồi việc trễ (có sao trước), việc sắp tới, việc chưa có hạn.',
+    description: 'Liệt kê việc theo trạng thái (mo, xong, huy), lọc theo dự án, từ khóa, hạn đến ngày. Mặc định việc đang mở: hôm nay trước, rồi việc trễ (có sao trước), việc sắp tới, việc chưa có hạn, cuối cùng là việc trong Để sau (có de_sau_luc).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -263,12 +265,13 @@ export const CONG_CU = [
   {
     name: 'sonicplan_sua_viec',
     title: 'Sửa việc',
-    description: 'Sửa một việc: tên, ghi chú, hạn, giờ, dự án, sao, ưu tiên, hoặc trạng thái (xong = đã làm, mo = mở lại, huy = hủy kèm ly_do). Không xóa việc.',
+    description: 'Sửa một việc: tên, ghi chú, hạn, giờ, dự án, sao, ưu tiên, cất vào Để sau hoặc đưa về, hoặc trạng thái (xong = đã làm, mo = mở lại, huy = hủy kèm ly_do). Không xóa việc.',
     inputSchema: {
       type: 'object',
       properties: {
         id: SO,
         ...TRUONG_SUA,
+        de_sau: { type: 'boolean', description: 'true: cất vào Để sau (việc vẫn mở, rời các danh sách hằng ngày). false: đưa về.' },
         trang_thai: { type: 'string', enum: ['mo', 'xong', 'huy'] },
         ly_do: { ...T, description: 'Lý do sửa hoặc hủy, tối đa 200 ký tự.' },
       },
@@ -307,7 +310,7 @@ export const CONG_CU = [
   {
     name: 'sonicplan_ds_du_an',
     title: 'Danh sách dự án',
-    description: 'Các dự án trong Sonicplan kèm số việc đang mở, đã xong, quá hạn, xong trong 7 ngày.',
+    description: 'Các dự án trong Sonicplan kèm số việc đang mở, trong Để sau, đã xong, quá hạn, xong trong 7 ngày.',
     inputSchema: { type: 'object', properties: {} },
     annotations: { readOnlyHint: true },
     chay: (env, tc) => dsDuAn(env, tc),

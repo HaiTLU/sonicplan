@@ -4,6 +4,7 @@
 
 import { baoToChuc, baoToChucNut } from './telegram.js';
 import { cat, congNgay, ngayCoThat, ngayVN } from './tien-ich.js';
+import { KHONG_DE_SAU } from './viec-qua-gio.js';
 
 const KHOA_ZALO = /^(nhom|ca-nhan):\d{1,30}$/;
 const TOI_DA_MOI_SANG = 8;
@@ -72,7 +73,7 @@ export async function nhacViecGiao(env, tc, bayGio, goc = null) {
   const homNay = ngayVN(bayGio);
   const { results } = await env.CSDL.prepare(
     `SELECT id, tieu_de, han_ngay, giao_cho, giao_khoa, hoi_lai_ngay, so_lan_doi FROM viec
-     WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND giao_cho IS NOT NULL AND hoi_lai_ngay <= ?2 AND hoi_lai_nhac IS NOT ?2
+     WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND ${KHONG_DE_SAU} AND giao_cho IS NOT NULL AND hoi_lai_ngay <= ?2 AND hoi_lai_nhac IS NOT ?2
        AND (hoi_lai_ngay >= ?3 OR COALESCE(hoi_lai_nhac, '') < hoi_lai_ngay)
      ORDER BY hoi_lai_nhac, hoi_lai_ngay, id LIMIT 50`,
   ).bind(tc, homNay, congNgay(homNay, -1)).all();

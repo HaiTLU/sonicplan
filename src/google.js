@@ -8,6 +8,7 @@ import { docTichHop, luuTichHop, xoaTichHop } from './tich-hop.js';
 import { BUOI, congNgay, khungGio, ngayCoThat, ngayVN } from './tien-ich.js';
 import { chuanCauHinh, dauVet, ganNhan } from './google-nhan.js';
 import { ghiSuKien } from './du-an.js';
+import { MAY_DONG_HEN, henDaQua } from './viec-qua-gio.js';
 
 export const QUYEN = [
   'openid',
@@ -561,9 +562,10 @@ export async function dongBoViec(env, tc, token) {
   });
   // Việc xong hoặc hủy thì gỡ sự kiện, trừ khi bật nhãn Xong (khi đó sự kiện giữ lại, đổi màu xám).
   // Việc lấy từ Lịch (nguon 'lich') mà xong: lich_event_id là sự kiện gốc của người dùng, không bao giờ xóa (17/12/2026).
+  // Cuộc hẹn máy tự đóng thì sự kiện cũng ở lại: nó đã diễn ra thật (26/12/2026).
   const giuXong = ch.bat.includes('xong') && ch.che_do !== 'tasks';
   const canGo = (await env.CSDL.prepare(
-    `SELECT id, lich_event_id FROM viec WHERE to_chuc_id = ?1 AND ${giuXong ? "trang_thai = 'huy'" : "(trang_thai = 'huy' OR (trang_thai = 'xong' AND COALESCE(nguon, '') <> 'lich'))"} AND lich_event_id IS NOT NULL LIMIT 25`,
+    `SELECT id, lich_event_id FROM viec WHERE to_chuc_id = ?1 AND ${giuXong ? "trang_thai = 'huy'" : `(trang_thai = 'huy' OR (trang_thai = 'xong' AND COALESCE(nguon, '') <> 'lich' AND NOT ${MAY_DONG_HEN}))`} AND lich_event_id IS NOT NULL LIMIT 25`,
   ).bind(tc).all()).results;
   for (const v of canGo) {
     await goiGoogle(token, `www.googleapis.com/calendar/v3/calendars/primary/events/${v.lich_event_id}`, { method: 'DELETE' }).catch((e) => { if (e.trangThai !== 404 && e.trangThai !== 410) throw e; });
@@ -623,6 +625,14 @@ async function keoTrangLich(env, tc, token, goi, khoaMoc, moc) {
   return { ds, mocMoi };
 }
 
+// Cuộc hẹn máy đã tự đóng mà sự kiện dời sang giờ chưa tới thì mở lại việc. Người dùng đã bấm xong thì để nguyên.
+async function moLaiHenDoi(env, tc, v, moi, bay) {
+  if (v.trang_thai !== 'xong' || !moi?.doi || henDaQua({ ...moi, nguon: 'lich' }, bay)) return false;
+  const kq = await env.CSDL.prepare(`UPDATE viec SET trang_thai = 'mo', xong_luc = NULL WHERE id = ?1 AND to_chuc_id = ?2 AND trang_thai = 'xong' AND ${MAY_DONG_HEN}`).bind(v.id, tc).run();
+  if (kq.meta.changes) await ghiSuKien(env, tc, v.id, 'mo_lai', `Cuộc hẹn dời sang giờ khác trên Lịch: ${moi.tieu_de}`).catch(() => {});
+  return Boolean(kq.meta.changes);
+}
+
 // Kéo thay đổi từ calendars/primary bằng syncToken. Lần đầu chỉ ghi mốc (không biến cả lịch cũ thành việc);
 // từ lần sau, sự kiện mới mới tạo việc. `goi` thay được khi kiểm thử.
 export async function keoLichVe(env, tc, token, { goi = goiGoogle } = {}) {
@@ -676,17 +686,18 @@ export async function keoLichVe(env, tc, token, { goi = goiGoogle } = {}) {
       continue;
     }
 
+    const moi = viecTuSuKien(sk, v, ch, hn);
+    const moLai = await moLaiHenDoi(env, tc, v, moi, bay);
     // Việc đã đóng thì không đổi theo Lịch, chỉ nhớ mốc.
-    if (v.trang_thai !== 'mo') {
+    if (v.trang_thai !== 'mo' && !moLai) {
       await env.CSDL.prepare('UPDATE viec SET lich_cap_nhat = ?1 WHERE id = ?2').bind(sk.updated || null, v.id).run();
       continue;
     }
     // Bên sửa sau thắng: việc có thay đổi chờ đẩy và sửa sau sự kiện thì giữ việc, lần đẩy tới ghi đè sự kiện.
-    if (v.can_dong_bo === 1 && sk.updated && String(v.cap_nhat_luc) > sk.updated) {
+    if (!moLai && v.can_dong_bo === 1 && sk.updated && String(v.cap_nhat_luc) > sk.updated) {
       await env.CSDL.prepare('UPDATE viec SET lich_cap_nhat = ?1 WHERE id = ?2').bind(sk.updated, v.id).run();
       continue;
     }
-    const moi = viecTuSuKien(sk, v, ch, hn);
     if (!moi) continue;
     if (!moi.doi) {
       await env.CSDL.prepare('UPDATE viec SET lich_cap_nhat = ?1 WHERE id = ?2').bind(sk.updated || null, v.id).run();
@@ -747,10 +758,11 @@ export async function keoLichTlu(env, tc, token, { goi = goiGoogle } = {}) {
       }
       continue;
     }
-    if (v.trang_thai !== 'mo') continue;
-    // Bên sửa sau thắng: việc sửa sau sự kiện thì giữ việc.
-    if (sk.updated && String(v.cap_nhat_luc) > sk.updated) continue;
     const moi = viecTuSuKien(sk, v, ch, hn);
+    const moLai = await moLaiHenDoi(env, tc, v, moi, bay);
+    if (v.trang_thai !== 'mo' && !moLai) continue;
+    // Bên sửa sau thắng: việc sửa sau sự kiện thì giữ việc.
+    if (!moLai && sk.updated && String(v.cap_nhat_luc) > sk.updated) continue;
     if (!moi?.doi) continue;
     await env.CSDL.prepare(
       `UPDATE viec SET tieu_de = ?1, ghi_chu = ?2, han_ngay = ?3, gio_hen = ?4, buoi = ?5, so_lan_doi = CASE WHEN han_ngay IS ?3 THEN so_lan_doi ELSE 0 END, cap_nhat_luc = ?6, can_dong_bo = 1

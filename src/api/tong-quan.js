@@ -6,6 +6,7 @@ import { docCaiDat, ghiCaiDat } from '../hop-tin.js';
 import { TAC_VU } from '../lich-chay.js';
 import { json, loi, ngayVN } from '../tien-ich.js';
 import { tinhTinhTrang } from '../tinh-trang.js';
+import { KHONG_DE_SAU } from '../viec-qua-gio.js';
 
 // ---- Tổng quan ----
 
@@ -55,9 +56,9 @@ async function tongQuan(env, tc, phien) {
       `SELECT
         (SELECT COUNT(*) FROM tin_nhan WHERE to_chuc_id = ?1 AND an = 0 AND thoi_diem >= ?5 AND thoi_diem < ?6) AS tin_hom_nay,
         (SELECT COUNT(*) FROM tin_nhan WHERE to_chuc_id = ?1 AND an = 0 AND da_xem = 0) AS tin_chua_xem,
-        (SELECT COUNT(*) FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo') AS viec_mo,
-        (SELECT COUNT(*) FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND han_ngay < ?2) AS viec_qua_han,
-        (SELECT COUNT(*) FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND han_ngay = ?2) AS viec_hom_nay,
+        (SELECT COUNT(*) FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND ${KHONG_DE_SAU}) AS viec_mo,
+        (SELECT COUNT(*) FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND ${KHONG_DE_SAU} AND han_ngay < ?2) AS viec_qua_han,
+        (SELECT COUNT(*) FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND ${KHONG_DE_SAU} AND han_ngay = ?2) AS viec_hom_nay,
         (SELECT COUNT(*) FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'xong' AND xong_luc >= ?5 AND xong_luc < ?6) AS xong_hom_nay,
         (SELECT COUNT(*) FROM tep WHERE to_chuc_id = ?1 AND tao_luc >= ?3) AS tep_tuan,
         (SELECT COUNT(*) FROM tep WHERE to_chuc_id = ?1 AND tao_luc >= ?4 AND tao_luc < ?3) AS tep_tuan_truoc`,
@@ -69,7 +70,7 @@ async function tongQuan(env, tc, phien) {
     env.CSDL.prepare(
       // Trả trọn việc: bấm tên việc là mở ngăn sửa, ngăn này gửi lại mọi ô, thiếu cột nào thì lưu sẽ xóa trống cột đó.
       // Việc hôm nay và các ngày tới đứng trước; việc trễ có ô đếm riêng nên xếp sau, mới trễ trước.
-      `SELECT * FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo'
+      `SELECT * FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND ${KHONG_DE_SAU}
        ORDER BY han_ngay IS NULL, han_ngay < ?2, CASE WHEN han_ngay < ?2 THEN han_ngay END DESC, han_ngay, gio_hen IS NULL, gio_hen, id DESC LIMIT 8`,
     ).bind(tc, homNay),
     env.CSDL.prepare(
@@ -82,9 +83,9 @@ async function tongQuan(env, tc, phien) {
     // Bảng theo dự án: đang mở, quá hạn, tới hạn 7 ngày, xong 7 ngày.
     env.CSDL.prepare(
       `SELECT d.id, d.ten, d.mau,
-         SUM(v.trang_thai = 'mo') AS mo,
-         SUM(v.trang_thai = 'mo' AND v.han_ngay < ?2) AS qua_han,
-         SUM(v.trang_thai = 'mo' AND v.han_ngay >= ?2 AND v.han_ngay <= ?3) AS sap_han,
+         SUM(v.trang_thai = 'mo' AND v.${KHONG_DE_SAU}) AS mo,
+         SUM(v.trang_thai = 'mo' AND v.${KHONG_DE_SAU} AND v.han_ngay < ?2) AS qua_han,
+         SUM(v.trang_thai = 'mo' AND v.${KHONG_DE_SAU} AND v.han_ngay >= ?2 AND v.han_ngay <= ?3) AS sap_han,
          SUM(v.trang_thai = 'xong' AND v.xong_luc >= ?4) AS xong_7
        FROM du_an d LEFT JOIN viec v ON v.du_an_id = d.id AND v.to_chuc_id = d.to_chuc_id
        WHERE d.to_chuc_id = ?1 GROUP BY d.id ORDER BY mo DESC, qua_han DESC, d.ten`,
@@ -95,7 +96,7 @@ async function tongQuan(env, tc, phien) {
     // Đề xuất soạn prompt: việc AI xếp "Claude tự làm" được, chưa soạn prompt nào. Bạn bấm mới soạn.
     env.CSDL.prepare(
       `SELECT v.*, COUNT(*) OVER () AS tong FROM viec v
-       WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'mo' AND v.nhom = 'claude_tu_lam' AND v.github_issue IS NULL
+       WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'mo' AND v.${KHONG_DE_SAU} AND v.nhom = 'claude_tu_lam' AND v.github_issue IS NULL
          AND NOT EXISTS (SELECT 1 FROM prompt_claude l WHERE l.to_chuc_id = v.to_chuc_id AND (l.viec_id = v.id OR l.viec_ids LIKE '%,' || v.id || ',%'))
        ORDER BY v.han_ngay IS NULL, v.han_ngay, v.id DESC LIMIT 6`,
     ).bind(tc),

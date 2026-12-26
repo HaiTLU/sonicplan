@@ -1,6 +1,8 @@
 -- Mục Để sau (PM chốt 26/12/2026): việc trễ quá 7 ngày mà không ai động tới thì rời các danh sách hằng ngày, không tính là xong.
 -- de_sau_luc: lúc cất. Trạng thái vẫn là 'mo', nên mã cũ vẫn chạy khi phải quay về bản trước.
 ALTER TABLE viec ADD COLUMN de_sau_luc TEXT;
+-- Tìm lần đóng gần nhất của từng việc (máy đóng cuộc hẹn hay người dùng bấm xong) mà không đọc cả bảng.
+CREATE INDEX IF NOT EXISTS idx_viec_su_kien_viec ON viec_su_kien (viec_id);
 -- Có người động tới thì việc tự rời Để sau. Đặt ở trigger vì nhiều nơi ghi các cột này (web, Telegram, Lịch Google, đề xuất, ô hỏi, MCP).
 CREATE TRIGGER IF NOT EXISTS viec_roi_de_sau AFTER UPDATE OF han_ngay, trang_thai, sao, hoi_lai_ngay, bat_dau_luc ON viec
 WHEN OLD.de_sau_luc IS NOT NULL AND NEW.de_sau_luc IS NOT NULL AND (

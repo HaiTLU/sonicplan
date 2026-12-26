@@ -7,6 +7,7 @@ import { docCaiDat, ghiCaiDat } from './hop-tin.js';
 import { giaiThich, phutCua, phutThuc } from './hieu-suat.js';
 import { baoToChuc } from './telegram.js';
 import { congNgay, json, loi, ngayVN } from './tien-ich.js';
+import { KHONG_DE_SAU } from './viec-qua-gio.js';
 
 export const LOAI_QUAI = { nhe: 'slime', vua: 'goblin', nang: 'golem', rat_nang: 'rong' };
 export const TEN_QUAI = { slime: 'Slime', goblin: 'Yêu tinh', golem: 'Người đá', rong: 'Rồng lửa' };
@@ -220,7 +221,7 @@ async function layGame(env, tc) {
     env.CSDL.prepare(
       `SELECT id, tieu_de, trang_thai, tao_luc, xong_luc, han_ngay, han_goc, gio_hen, do_nang, phut_uoc, bat_dau_luc, viec_cha_id, du_an_id, nguon,
          CASE WHEN trang_thai = 'mo' THEN ghi_chu END AS ghi_chu, do_nang_nguon, do_nang_ly_do, chua_ro
-       FROM viec WHERE to_chuc_id = ?1 AND trang_thai IN ('mo', 'xong')`,
+       FROM viec WHERE to_chuc_id = ?1 AND ((trang_thai = 'mo' AND ${KHONG_DE_SAU}) OR trang_thai = 'xong')`,
     ).bind(tc),
     env.CSDL.prepare('SELECT id, ten, mau FROM du_an WHERE to_chuc_id = ?1').bind(tc),
   ]);
