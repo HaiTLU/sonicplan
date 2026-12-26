@@ -4,7 +4,7 @@ Cập nhật: 26/12/2026.
 
 ## Tình trạng hiện tại (đọc trước)
 
-- 26/12/2026, sửa cách sắp lịch và xếp dự án, bốn phần theo `KE-HOACH.md`. Đang ở phần 1, nhánh `claude/sap-lich-1-dung-doi`: không migration, không đổi giao diện ngoài chữ. Ba vòng phản biện đã sửa xong; cả bộ kiểm thử, trợ năng đạt, SDLC 82. Bước tiếp: gộp phần 1, rồi phần 2 (nhánh `claude/sap-lich-2-ngay-gio`).
+- 26/12/2026, sửa cách sắp lịch và xếp dự án, bốn phần theo `KE-HOACH.md`. Phần 1 đã lên bản chạy thật (PR 229, 15:49). Đang ở phần 2, nhánh `claude/sap-lich-2-ngay-gio`: không migration; giao diện chỉ đổi nút "Gộp, hủy việc này" ở trang Việc. Phần 3 và 4 đã có mã ở nhánh riêng, chờ gộp lần lượt. Còn phải kiểm trên bản chạy thật: lượt 23:00 ngày 26/12 không đổi hạn việc nào, bản tin 8h ngày 27/12.
 - 21/12/2026, nhánh `claude/tach-viec-codex`: tách việc đi Codex (gói ChatGPT) qua trạm trước, rồi khóa API, rồi Workers AI. Kế hoạch đã duyệt:
   - [x] Trạm 1.5.0: `codex exec` chỉ đọc, tắt lệnh máy; báo phiên bản Codex.
   - [x] Máy chủ: `hoi-ai` nhận `may: codex`; tách việc bật trạm Codex; trả chữ không JSON thì quay về.

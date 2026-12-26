@@ -61,9 +61,9 @@ test('khacDuAn: chỉ khác khi cả hai bên đều có dự án', () => {
 test('trùng việc vừa xong trong 3 ngày: tin nhắc lại thì không tạo mới, để lại dấu trong lịch sử việc cũ', async () => {
   const { db, env } = moiTruong();
   const id = themSan(db, 'Nộp báo cáo kinh phí quý 3', { trangThai: 'xong', xongLuc: ngayTruoc(1) });
-  assert.deepEqual(await themViec(env, 'tc1', { tieu_de: 'Nộp báo cáo kinh phí quý 3' }), { id, trung: true, trung_xong: true });
+  assert.deepEqual(await themViec(env, 'tc1', { tieu_de: 'Nộp báo cáo kinh phí quý 3' }), { id, trung: true, trung_xong: true, viec_cu: 'Nộp báo cáo kinh phí quý 3' });
   // AI tự điền ngày mà tin không nói ngày nào (hanRo: false) thì vẫn là tin nhắc lại.
-  assert.deepEqual(await themViec(env, 'tc1', { tieu_de: 'Nộp báo cáo kinh phí quý 3', han_ngay: '2099-01-01' }, { hanRo: false }), { id, trung: true, trung_xong: true });
+  assert.deepEqual(await themViec(env, 'tc1', { tieu_de: 'Nộp báo cáo kinh phí quý 3', han_ngay: '2099-01-01' }, { hanRo: false }), { id, trung: true, trung_xong: true, viec_cu: 'Nộp báo cáo kinh phí quý 3' });
   assert.equal(dem(db), 1);
   const sk = db.prepare("SELECT viec_id FROM viec_su_kien WHERE loai = 'tin_trung_xong'").all();
   assert.deepEqual(sk.map((r) => r.viec_id), [id, id]);
@@ -214,11 +214,11 @@ test('cuộc họp 9h và tin nói "chiều" cùng ngày là hai cuộc; cùng b
 const HAI_NGAY_NUA = ngayVN(ngayTruoc(-2));
 const TUAN_SAU = { han_ngay: ngayVN(ngayTruoc(-6)), gio_hen: '09:00' };
 // Hai việc của cùng nhóm Zalo: a (cuộc hẹn đã qua hôm qua 9h, còn mở hay đã xong) và b đang chờ hai ngày nữa lúc 14h, rồi một tin mới của nhóm đó.
-function haiViec(tenA, tenB, { trangThai = 'mo', duAnA = null, gioB = '14:00', ngayA = ngayVN(ngayTruoc(1)) } = {}) {
+function haiViec(tenA, tenB, { trangThai = 'mo', xongTruoc = 1, duAnA = null, gioB = '14:00', ngayA = ngayVN(ngayTruoc(xongTruoc)) } = {}) {
   const { db, env } = moiTruong();
   db.exec("INSERT INTO tin_nhan (id, to_chuc_id, nguon, ma_goc, nhom, noi_dung, thoi_diem, tao_luc) VALUES (1, 'tc1', 'zalo', 'a', 'Phòng', 'x', 'x', 'x'), (2, 'tc1', 'zalo', 'b', 'Phòng', 'x', 'x', 'x')");
   db.exec("INSERT INTO du_an (id, to_chuc_id, ten, tao_luc) VALUES (1, 'tc1', 'A', 'x'), (2, 'tc1', 'B', 'x')");
-  const a = themSan(db, tenA, { trangThai, xongLuc: trangThai === 'xong' ? ngayTruoc(1) : null, taoLuc: ngayTruoc(4) });
+  const a = themSan(db, tenA, { trangThai, xongLuc: trangThai === 'xong' ? ngayTruoc(xongTruoc) : null, taoLuc: ngayTruoc(xongTruoc + 3) });
   const b = themSan(db, tenB, { taoLuc: ngayTruoc(3) });
   db.prepare("UPDATE viec SET han_ngay = ?, gio_hen = '09:00', tin_nhan_id = 1, du_an_id = ? WHERE id = ?").run(ngayA, duAnA, a);
   db.prepare('UPDATE viec SET han_ngay = ?, gio_hen = ?, tin_nhan_id = 1 WHERE id = ?').run(HAI_NGAY_NUA, gioB, b);
@@ -244,15 +244,46 @@ test('tin nói đúng cuộc đang chờ thì vẫn vào việc đó: lần sau 
     const co = haiViec('Họp giao ban tuần', 'Họp giao ban tuần', { trangThai });
     assert.equal((await co.them({ tieu_de: 'Họp giao ban tuần', ...TUAN_SAU })).id, co.b, 'đổi giờ lần sau đã có trong danh sách');
     assert.deepEqual(co.gioB(), [TUAN_SAU.han_ngay, '09:00']);
-    for (const [gioB, gio] of [['14:00', '14:00'], ['14:00', null], [null, '14:00']]) {
-      const nhac = haiViec('Họp giao ban tuần', 'Họp giao ban tháng', { trangThai, gioB });
-      assert.equal((await nhac.them({ tieu_de: 'Họp giao ban tuần', han_ngay: HAI_NGAY_NUA, gio_hen: gio })).id, nhac.b, `${trangThai}: ${gioB} và ${gio}`);
-    }
+    const nhac = haiViec('Họp giao ban tuần', 'Họp giao ban tháng', { trangThai });
+    assert.equal((await nhac.them({ tieu_de: 'Họp giao ban tuần', han_ngay: HAI_NGAY_NUA, gio_hen: '14:00' })).id, nhac.b, trangThai);
   }
   const viec = haiViec('Chuẩn bị họp giao ban tuần 52', 'Họp giao ban Trung tâm tuần 52');
   assert.equal((await viec.them({ tieu_de: 'Họp giao ban tuần 52', ...TUAN_SAU })).id, viec.b, 'việc phải làm quanh cuộc họp không phải là cuộc hẹn giống hơn');
   const hop = haiViec('Họp giao ban tuần', 'Chuẩn bị cho buổi họp giao ban của cả tuần', { ngayA: ngayVN(ngayTruoc(-3)) });
   assert.equal((await hop.them({ tieu_de: 'Chuẩn bị họp giao ban tuần' })).id, hop.b, 'tin là việc phải làm thì cuộc họp cùng tên không cản');
+});
+
+test('lần sau rơi đúng ngày của một cuộc khác mà một bên không ghi giờ: vẫn là hai cuộc, cuộc kia giữ nguyên giờ', async () => {
+  for (const trangThai of ['mo', 'xong']) for (const [tenA, tenB] of [['Họp giao ban tuần', 'Họp giao ban tháng'], ['Họp với chị Lan', 'Họp với chị Loan']]) for (const [gioB, gio] of [['14:00', null], [null, '09:00'], [null, null]]) {
+    const m = haiViec(tenA, tenB, { trangThai, gioB });
+    const r = await m.them({ tieu_de: tenA, han_ngay: HAI_NGAY_NUA, gio_hen: gio });
+    assert.equal(r.trung, false, `${tenA}, ${trangThai}, ${gioB} và ${gio}`);
+    assert.deepEqual(m.gioB(), [HAI_NGAY_NUA, gioB]);
+    // Họp tuần và họp tháng chắc chắn là hai cuộc nên không gắn cờ; khác tên người thì gắn, phòng khi AI viết sai tên.
+    assert.equal(r.nghi_trung?.id, tenA === 'Họp giao ban tuần' ? undefined : m.b, tenA);
+  }
+});
+
+test('ba cuộc đánh số: tin báo cuộc 3 không đổi ngày giờ của cuộc 2 đang chờ', async () => {
+  for (const trangThai of ['mo', 'xong']) for (const ten of ['Phỏng vấn ứng viên', 'Họp nhóm lần', 'Gặp lớp 3']) {
+    const m = haiViec(`${ten} 1`, `${ten} 2`, { trangThai });
+    for (const gio_hen of ['09:00', '14:00']) assert.equal((await m.them({ tieu_de: `${ten} ${gio_hen === '09:00' ? 3 : 4}`, han_ngay: TUAN_SAU.han_ngay, gio_hen })).trung, false, `${ten}, ${trangThai}, ${gio_hen}`);
+    assert.deepEqual(m.gioB(), [HAI_NGAY_NUA, '14:00']);
+    const doi = haiViec(`${ten} 1`, `${ten} 2`, { trangThai });
+    assert.equal((await doi.them({ tieu_de: `${ten} 2`, ...TUAN_SAU })).id, doi.b, 'tin nêu đúng cuộc 2 thì đổi giờ cuộc 2');
+  }
+});
+
+test('cuộc đã xong từ tuần trước, tháng trước vẫn cho biết tin nói về lần sau của nó, nhưng không nhận tin mới', async () => {
+  for (const xongTruoc of [5, 8, 31]) {
+    const m = haiViec('Họp giao ban tuần', 'Họp giao ban tháng', { trangThai: 'xong', xongTruoc });
+    const r = await m.them({ tieu_de: 'Họp giao ban tuần', ...TUAN_SAU });
+    assert.equal(r.trung, false, `xong ${xongTruoc} ngày trước`);
+    assert.deepEqual(m.gioB(), [HAI_NGAY_NUA, '14:00']);
+  }
+  const { db, env } = moiTruong();
+  themSan(db, 'Gửi báo giá cho chị Lan', { trangThai: 'xong', xongLuc: ngayTruoc(5) });
+  assert.equal((await themViec(env, 'tc1', { tieu_de: 'Gửi báo giá cho chị Lan' })).trung, false, 'việc phải làm xong 5 ngày trước không nuốt việc mới');
 });
 
 test('hiện trạng: việc đã xong quá 3 ngày thì tạo việc mới', async () => {
@@ -389,4 +420,90 @@ test('gộp: hủy việc mới kèm lý do trùng thì dòng học của vòng 
   assert.equal(ds.length, 1);
   assert.match(ds[0], /lý do: "Trùng việc #1"/);
   assert.match(ds[0], /từng bị gắn cờ nghi trùng/);
+});
+
+// ---- Bổ sung 26/12/2026 theo vòng phản biện: số thứ tự, tên riêng, tin gửi sau buổi họp, gộp mang theo ngày giờ ----
+
+const MAI = congNgay(ngayVN(), 1);
+const KIA = congNgay(ngayVN(), 3);
+// Một việc đang mở (cu) rồi một tin (moi) cùng nhóm Zalo. Trả kết quả, việc cũ sau đó và số việc.
+async function thuTin(cu, moi, { thoiDiem = bay(), hanRo = true } = {}) {
+  const { db, env } = moiTruong();
+  db.prepare("INSERT INTO tin_nhan (id, to_chuc_id, nguon, ma_goc, nhom, noi_dung, thoi_diem, tao_luc) VALUES (1, 'tc1', 'zalo', 'a', 'Phòng', 'x', ?, 'x'), (2, 'tc1', 'zalo', 'b', 'Phòng', 'x', ?, 'x')").run(ngayTruoc(5), thoiDiem);
+  const id = themSan(db, cu.tieu_de, { taoLuc: ngayTruoc(4) });
+  db.prepare('UPDATE viec SET han_ngay = ?, gio_hen = ?, tin_nhan_id = 1 WHERE id = ?').run(cu.han_ngay || null, cu.gio_hen || null, id);
+  const r = await themViec(env, 'tc1', moi, { tinNhanId: 2, hanRo });
+  return { db, env, id, r, cu: { ...db.prepare('SELECT han_ngay, gio_hen, trang_thai FROM viec WHERE id = ?').get(id) }, so: dem(db) };
+}
+
+test('hai tên chỉ khác số thứ tự hoặc tên riêng là hai việc; số của ngày giờ thì không tính', async () => {
+  for (const [a, b] of [['Phỏng vấn ứng viên 1', 'Phỏng vấn ứng viên 2'], ['Gặp cô Hoa ở phòng Đào tạo', 'Gặp cô Hà ở phòng Đào tạo'], ['Gửi báo giá cho chị Lan', 'Gửi báo giá cho chị Loan'],
+    ['Nộp báo cáo quý 3/2026', 'Nộp báo cáo quý 4/2026'], ['Họp giao ban tuần 51', 'Họp giao ban tuần 52'], ['Rà soát quy trình số 12 của phòng', 'Rà soát quy trình số 13 của phòng'],
+    ['Họp giao ban tuần', 'Họp giao ban tháng'], ['Họp giao ban Khoa Toán', 'Họp giao ban Khoa Nhạc']]) {
+    const t = await thuTin({ tieu_de: a, han_ngay: MAI, gio_hen: '09:00' }, { tieu_de: b, han_ngay: KIA, gio_hen: '14:00' });
+    assert.deepEqual([t.r.trung, t.so, t.cu.han_ngay, t.cu.gio_hen], [false, 2, MAI, '09:00'], `${a} / ${b}`);
+  }
+  for (const [a, b] of [['Họp giao ban khoa 9h', 'Họp giao ban khoa 14h'], ['Họp giao ban thứ Hai', 'Họp giao ban thứ Ba'], ['Nộp báo cáo quý trước 28/12', 'Nộp báo cáo quý trước 30/12'], ['Họp giao ban tuần 52', 'Họp giao ban tuần'],
+    ['Họp giao ban khoa', 'HỌP GIAO BAN KHOA'], ['Gặp cô Hoa', 'Gặp cô Hòa'], ['Gặp cô Nguyễn Thị Hoa', 'Gặp cô Thị Hoa'], ['Họp với Phòng Đào tạo', 'Họp với phòng đào tạo']]) {
+    const t = await thuTin({ tieu_de: a, han_ngay: MAI, gio_hen: '09:00' }, { tieu_de: b, han_ngay: KIA, gio_hen: '14:00' });
+    assert.deepEqual([t.r.trung, t.so, t.cu.han_ngay, t.cu.gio_hen], [true, 1, KIA, '14:00'], `${a} / ${b}`);
+  }
+  // Đổi phòng: đúng ngày và giờ đó thì vẫn là cuộc cũ.
+  const phong = await thuTin({ tieu_de: 'Họp giao ban khoa phòng 501', han_ngay: MAI, gio_hen: '09:00' }, { tieu_de: 'Họp giao ban khoa phòng 302', han_ngay: MAI, gio_hen: '09:00' });
+  assert.deepEqual([phong.r.trung, phong.so], [true, 1]);
+});
+
+test('khác tên riêng mà giống gần hết thì gắn cờ có thể trùng; khác số thứ tự thì không gắn', async () => {
+  const ten = await thuTin({ tieu_de: 'Họp với NIX về bảng hỏi', han_ngay: MAI, gio_hen: '09:00' }, { tieu_de: 'Họp với NixLab về bảng hỏi', han_ngay: MAI, gio_hen: '14:00' });
+  assert.equal(ten.r.nghi_trung?.id, ten.id);
+  const so = await thuTin({ tieu_de: 'Phỏng vấn ứng viên 1', han_ngay: MAI, gio_hen: '09:00' }, { tieu_de: 'Phỏng vấn ứng viên 2', han_ngay: MAI, gio_hen: '10:00' });
+  assert.equal(so.r.nghi_trung, undefined);
+});
+
+test('tin gửi sau khi cuộc họp đã diễn ra, cùng ngày mà không nói giờ, là cuộc khác; gửi trước giờ họp thì là lời nhắc', async () => {
+  const homQua = ngayVN(ngayTruoc(1));
+  const luc = (gio) => new Date(`${homQua}T${gio}:00+07:00`).toISOString();
+  const cu = { tieu_de: 'Họp khoa', han_ngay: homQua, gio_hen: '08:00' };
+  const sau = await thuTin(cu, { tieu_de: 'Họp khoa', han_ngay: homQua }, { thoiDiem: luc('09:30') });
+  assert.deepEqual([sau.r.trung, sau.so], [false, 2]);
+  const truoc = await thuTin(cu, { tieu_de: 'Họp khoa', han_ngay: homQua }, { thoiDiem: luc('07:30') });
+  assert.deepEqual([truoc.r.trung, truoc.so], [true, 1]);
+});
+
+test('chữ của cờ nghi trùng nêu ngày giờ và tình trạng của việc kia', async () => {
+  const t = await thuTin({ tieu_de: 'Gửi hợp đồng cho đối tác', han_ngay: '2099-12-30', gio_hen: '09:00' }, { tieu_de: 'Gửi bản hợp đồng đã ký cho phòng kế toán' });
+  assert.match(t.db.prepare("SELECT noi_dung FROM viec_su_kien WHERE loai = 'nghi_trung'").get().noi_dung, /^Có thể trùng việc #1 "Gửi hợp đồng cho đối tác", 09:00 30\/12 \(giống \d+%\)$/);
+});
+
+test('việc của tổ chức khác không bao giờ được so trùng, kể cả khi trùng hệt tên và ngày giờ', async () => {
+  const { db, env } = moiTruong();
+  db.exec("INSERT INTO to_chuc (id, ten, tao_luc) VALUES ('tc2', 'K', '2026-01-01')");
+  const v = { tieu_de: 'Họp giao ban khoa', han_ngay: MAI, gio_hen: '09:00' };
+  const a = await themViec(env, 'tc2', v);
+  const b = await themViec(env, 'tc1', v);
+  assert.deepEqual([a.trung, b.trung, b.nghi_trung, dem(db)], [false, false, undefined, 2]);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM viec_su_kien WHERE to_chuc_id = 'tc2' AND loai <> 'tao'").get().n, 0);
+});
+
+test('bấm Gộp: ngày giờ mới chuyển sang việc cũ đang mở, việc mới hủy kèm số việc cũ; việc cũ đã xong thì chỉ hủy', async () => {
+  const dung = async (trangThai) => {
+    const t = await thuTin({ tieu_de: 'Gửi hợp đồng cho đối tác', han_ngay: MAI, gio_hen: '09:00' }, { tieu_de: 'Gửi bản hợp đồng đã ký cho phòng kế toán', han_ngay: KIA, gio_hen: '14:00' });
+    if (trangThai !== 'mo') t.db.prepare('UPDATE viec SET trang_thai = ? WHERE id = ?').run(trangThai, t.id);
+    const kq = await goiApi(t.env, `/api/viec/${t.r.id}/gop`, { method: 'POST' });
+    const doc = (id) => ({ ...t.db.prepare('SELECT trang_thai, han_ngay, gio_hen FROM viec WHERE id = ?').get(id) });
+    return { ...t, kq, viecCu: doc(t.id), viecMoi: doc(t.r.id) };
+  };
+  const mo = await dung('mo');
+  assert.equal(mo.kq.ma, 200);
+  assert.deepEqual(mo.kq.du, { ok: true, viec_id: mo.id, tieu_de: 'Gửi hợp đồng cho đối tác', truoc: { han_ngay: MAI, gio_hen: '09:00', buoi: null } });
+  assert.deepEqual([mo.viecCu, mo.viecMoi.trang_thai], [{ trang_thai: 'mo', han_ngay: KIA, gio_hen: '14:00' }, 'huy']);
+  assert.match(mo.db.prepare("SELECT ly_do FROM viec_su_kien WHERE loai = 'huy' AND viec_id = ?").get(mo.r.id).ly_do, new RegExp(`^Trùng việc #${mo.id}$`));
+  const xong = await dung('xong');
+  assert.deepEqual([xong.kq.ma, xong.kq.du.truoc, xong.viecCu, xong.viecMoi.trang_thai], [200, null, { trang_thai: 'xong', han_ngay: MAI, gio_hen: '09:00' }, 'huy']);
+  // Không có cờ, đã đóng, hoặc của tổ chức khác thì không làm gì.
+  assert.equal((await goiApi(mo.env, `/api/viec/${mo.id}/gop`, { method: 'POST' })).ma, 409);
+  assert.equal((await goiApi(mo.env, `/api/viec/${mo.r.id}/gop`, { method: 'POST' })).ma, 404);
+  const khac = await thuTin({ tieu_de: 'Gửi hợp đồng cho đối tác', han_ngay: MAI }, { tieu_de: 'Gửi bản hợp đồng đã ký cho phòng kế toán', han_ngay: KIA });
+  khac.db.exec("INSERT INTO to_chuc (id, ten, tao_luc) VALUES ('tc2', 'K', '2026-01-01'); UPDATE viec SET to_chuc_id = 'tc2'");
+  assert.equal((await goiApi(khac.env, `/api/viec/${khac.r.id}/gop`, { method: 'POST' })).ma, 404);
 });

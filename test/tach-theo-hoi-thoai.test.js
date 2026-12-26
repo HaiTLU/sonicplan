@@ -141,6 +141,10 @@ test('hạn chót nêu ở tin khác trong cuộc trò chuyện hay ở câu nh�
   assert.equal(await conLai(hen, ['Anh gặp cô Hoa ở phòng Đào tạo giúp em nhé', 'Trước 17h ngày mai ạ, cô cần chữ ký']), 1, 'hạn ở tin sau');
   assert.equal(await conLai({ ...hen, gio_hen: null, buoi: 'chieu' }, ['Anh gặp cô Hoa ở phòng Đào tạo giúp em nhé', 'Hạn chót chiều mai ạ']), 1, 'hạn theo buổi');
   assert.equal(await conLai(hen, ['17h ngày mai anh gặp cô Hoa ở phòng Đào tạo nhé', 'À anh nộp giúp em báo cáo trước 17h ngày mai luôn ạ']), 0, 'hạn của việc khác');
+  // Tin gốc đã nói rõ giờ hẹn, hoặc có tin khác nói giờ đó như giờ hẹn, thì hạn của việc khác không gán sang.
+  assert.equal(await conLai(hen, ['17h ngày mai anh gặp cô Hoa ở phòng Đào tạo nhé', 'Báo cáo tuần hạn 17h ngày mai ạ']), 0, 'hạn của việc khác, không có chữ trước');
+  assert.equal(await conLai({ ...hen, tin_so: 2 }, ['Cô Hoa rảnh 17h ngày mai', 'Anh gặp cô Hoa ở phòng Đào tạo nhé', 'Tờ trình phải nộp trước 17h ngày mai ạ']), 0, 'giờ hẹn nằm ở tin khác');
+  assert.equal(await conLai({ ...hen, gio_hen: null, buoi: 'chieu' }, ['Chiều mai anh gặp cô Hoa ở phòng Đào tạo nhé', 'Hạn nộp minh chứng là chiều mai ạ']), 0, 'hạn theo buổi của việc khác');
 });
 
 test('cuộc họp đã qua giờ không đưa cho AI để gắn tin sau buổi họp vào: gắn vào đó là mất việc', async () => {
