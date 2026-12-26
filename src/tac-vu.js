@@ -298,20 +298,29 @@ export const CAC_TAC_VU = {
   'don-cuoi-ngay': async (env, bayGio) => {
     const mai = congNgay(ngayVN(bayGio), 1);
     let [soNang, soHen, soCat] = [0, 0, 0];
+    const loiToChuc = [];
     for (const tc of await cacToChuc(env)) {
-      if (!(await docLuong(env, tc.id)).bat['don-cuoi-ngay']) continue;
-      const don = await donViecQua(env, tc.id, bayGio);
-      soHen += don.hen;
-      soCat += don.cat;
-      // Ưu tiên theo hạn: việc hạn đến hết ngày mai (gồm việc quá hạn) thành "cao". Chỉ nâng, không hạ, vì AI có thể đã
-      // xếp "cao" do người yêu cầu quan trọng.
-      const nang = await env.CSDL.prepare(
-        `UPDATE viec SET uu_tien = 'cao' WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND ${KHONG_DE_SAU} AND han_ngay IS NOT NULL AND han_ngay <= ?2 AND COALESCE(uu_tien, '') <> 'cao'`,
-      ).bind(tc.id, mai).run();
-      soNang += nang.meta.changes || 0;
+      try {
+        if (!(await docLuong(env, tc.id)).bat['don-cuoi-ngay']) continue;
+        const don = await donViecQua(env, tc.id, bayGio);
+        soHen += don.hen;
+        soCat += don.cat;
+        // Ưu tiên theo hạn: việc hạn đến hết ngày mai (gồm việc quá hạn) thành "cao". Chỉ nâng, không hạ, vì AI có thể đã
+        // xếp "cao" do người yêu cầu quan trọng.
+        const nang = await env.CSDL.prepare(
+          `UPDATE viec SET uu_tien = 'cao' WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND ${KHONG_DE_SAU} AND han_ngay IS NOT NULL AND han_ngay <= ?2 AND COALESCE(uu_tien, '') <> 'cao'`,
+        ).bind(tc.id, mai).run();
+        soNang += nang.meta.changes || 0;
+      } catch (e) {
+        // Một tổ chức lỗi không được làm các tổ chức sau không được dọn; báo lỗi sau khi đã chạy hết, như sao-luu.
+        console.error('Dọn cuối ngày lỗi ở tổ chức', tc.id, e);
+        loiToChuc.push(`tổ chức ${tc.id}: ${String(e.message || e).slice(0, 100)}`);
+      }
     }
     const chu = [soHen ? `Tự đóng ${soHen} cuộc hẹn đã qua` : 'Không có cuộc hẹn nào cần đóng', soCat && `cất ${soCat} việc vào Để sau`, soNang && `nâng ưu tiên ${soNang} việc sắp đến hạn`];
-    return { so_muc: soHen + soCat, ghi_chu: `${chu.filter(Boolean).join(', ')}. Giữ nguyên hạn mọi việc` };
+    const ghiChu = `${chu.filter(Boolean).join(', ')}. Giữ nguyên hạn mọi việc`;
+    if (loiToChuc.length) throw new Error(`Dọn lỗi ở ${loiToChuc.length} tổ chức (${loiToChuc.join('; ')}). Phần còn lại: ${ghiChu}`);
+    return { so_muc: soHen + soCat, ghi_chu: ghiChu };
   },
 
   'sao-luu': async (env, bayGio) => {

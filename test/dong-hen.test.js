@@ -2,6 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { d1, dungCsdl } from './csdl-thu.js';
+import { xuLyViec } from '../src/api/viec.js';
+import { duyetDeXuat } from '../src/de-xuat-tro-ly.js';
+import { apDungTraLoi } from '../src/hoi-y-kien.js';
+import { CONG_CU } from '../src/mcp.js';
+import { themViec } from '../src/viec.js';
 import { catDeSau, dongHenDaQua } from '../src/viec-qua-gio.js';
 
 // v: cột của bảng viec; goc: chữ của tin gốc; su_kien, hanh_dong: [loại, lúc, lý do hoặc nguồn].
@@ -50,6 +55,20 @@ test('không tự đóng: việc phải làm, việc con, việc giao còn hẹn
   assert.equal(m.doc('trang_thai', 9), 'huy');
 });
 
+test('sự kiện Lịch vào máy muộn hơn 3 giờ sau giờ hẹn vẫn tự đóng, vì ngày giờ trên Lịch là thật; việc đọc từ tin tạo muộn thì không', async () => {
+  const muon = { gio_hen: '09:00', tao_luc: vn('2026-12-14', '15:00') };
+  const m = moiTruong({ ...muon, nguon: 'lich' }, { ...muon, nguon: 'lich_tlu', tieu_de: 'Bảo vệ luận văn' }, { nguon: 'lich_tlu', tieu_de: 'Ngày hội việc làm', tao_luc: vn('2026-12-15', '10:00') }, muon);
+  assert.equal(await dongHenDaQua(m.env, 't', vn('2026-12-15', '23:00')), 3);
+  assert.deepEqual(m.mo(), [4]);
+  assert.equal(m.doc('xong_luc', 1), muon.tao_luc);
+});
+
+test('giờ hoặc ngày sai dạng trong dữ liệu cũ: chỉ bỏ qua đúng việc đó, cuộc hẹn khác cùng lượt vẫn đóng', async () => {
+  const m = moiTruong(...['9:00', '9h', '25:00', '09:00:00'].map((gio) => ({ gio_hen: gio })), { gio_hen: '09:00', han_ngay: '2026-12-1' }, { gio_hen: '09:00', han_ngay: '2026-11-31' }, { gio_hen: '09:00' });
+  assert.equal(await dongHenDaQua(m.env, 't', vn('2026-12-20', '08:00')), 1);
+  assert.deepEqual(m.mo(), [1, 2, 3, 4, 5, 6]);
+});
+
 test('mở lại sau giờ hẹn rồi chạy ba lượt vẫn mở; dời sang ngày mới thì hết giờ mới lại đóng', async () => {
   const m = moiTruong({ gio_hen: '09:00', su_kien: [['mo_lai', vn('2026-12-14', '14:00')]] }, { gio_hen: '15:00', su_kien: [['mo_lai', vn('2026-12-14', '12:00')]] });
   for (const [ngay, gio] of [['2026-12-14', '23:00'], ['2026-12-15', '08:00'], ['2026-12-15', '17:00']]) await dongHenDaQua(m.env, 't', vn(ngay, gio));
@@ -57,6 +76,153 @@ test('mở lại sau giờ hẹn rồi chạy ba lượt vẫn mở; dời sang 
   m.db.exec("UPDATE viec SET han_ngay = '2026-12-16' WHERE id = 1");
   await dongHenDaQua(m.env, 't', vn('2026-12-16', '12:01'));
   assert.deepEqual(m.mo(), []);
+});
+
+// ---- Cuộc hẹn máy đã đóng mà có ngày giờ mới ----
+const dongHo = (t, ngay, gio) => { t.mock.timers.reset(); t.mock.timers.enable({ apis: ['Date'], now: Date.parse(vn(ngay, gio)) }); };
+const goiApi = async (m, duong, method, than, tc = 't') => {
+  const url = new URL(`https://plan.vi-du.vn${duong}`);
+  const r = await xuLyViec(new Request(url, { method, ...(than && { body: JSON.stringify(than) }) }), m.env, { to_chuc: { id: tc, vai_tro: 'chu' } }, url);
+  return { ma: r.status, du: await r.json() };
+};
+const sua = (m, id, than, tc) => goiApi(m, `/api/viec/${id}`, 'PATCH', than, tc);
+const xem = (m, id = 1) => Object.values(m.db.prepare('SELECT trang_thai, han_ngay, gio_hen, buoi FROM viec WHERE id = ?').get(id));
+const lichSu = (m, id = 1) => m.db.prepare('SELECT loai FROM viec_su_kien WHERE viec_id = ? ORDER BY id').all(id).map((r) => r.loai);
+// Cuộc họp 9h ngày 14/12, máy đã đóng ở lượt 17h.
+async function mayDong(v = {}) {
+  const m = moiTruong({ gio_hen: '09:00', ...v });
+  assert.equal(await dongHenDaQua(m.env, 't', vn('2026-12-14', '17:00')), 1);
+  return m;
+}
+
+test('sửa ngày giờ của cuộc hẹn máy đã đóng: lúc mới chưa qua thì mở lại; lúc mới đã qua, hoặc chỉ sửa tên, ghi chú, thì vẫn đóng', async (t) => {
+  dongHo(t, '2026-12-14', '17:40');
+  for (const [than, con, v] of [
+    [{ han_ngay: '2026-12-21' }, ['mo', '2026-12-21', '09:00', null]],
+    [{ gio_hen: '19:30' }, ['mo', '2026-12-14', '19:30', null]],
+    [{ han_ngay: '2026-12-15', gio_hen: null, buoi: 'sang' }, ['mo', '2026-12-15', null, 'sang']],
+    [{ buoi: 'ca_ngay' }, ['mo', '2026-12-14', null, 'ca_ngay'], { gio_hen: null, buoi: 'sang' }],
+    [{ tieu_de: 'Họp giao ban', ghi_chu: null, han_ngay: '2026-12-21', gio_hen: '14:00', buoi: null }, ['mo', '2026-12-21', '14:00', null]], // ngăn sửa việc gửi đủ các ô
+    [{ han_ngay: null, gio_hen: null, buoi: null }, ['mo', null, null, null]],
+    [{ han_ngay: '2026-12-13' }, ['xong', '2026-12-13', '09:00', null]],
+    [{ gio_hen: '10:30' }, ['xong', '2026-12-14', '10:30', null]],
+    [{ tieu_de: 'Họp giao ban tháng 12', ghi_chu: 'Phòng 302' }, ['xong', '2026-12-14', '09:00', null]],
+    [{ han_ngay: '2026-12-14', gio_hen: '09:00', buoi: null, ghi_chu: 'Phòng 302' }, ['xong', '2026-12-14', '09:00', null]],
+  ]) {
+    const m = await mayDong(v);
+    assert.equal((await sua(m, 1, than)).ma, 200);
+    assert.deepEqual(xem(m), con, JSON.stringify(than));
+    assert.equal(m.doc('xong_luc', 1), con[0] === 'mo' ? null : vn('2026-12-14', '09:00'), JSON.stringify(than));
+    assert.equal(lichSu(m).includes('mo_lai_hen'), con[0] === 'mo', 'lịch sử nói rõ máy đã mở lại');
+  }
+  // Qua MCP cũng vậy; việc của tổ chức khác thì không đụng.
+  const m = await mayDong();
+  assert.equal((await sua(m, 1, { han_ngay: '2026-12-21' }, 't2')).ma, 404);
+  assert.deepEqual(xem(m), ['xong', '2026-12-14', '09:00', null]);
+  assert.deepEqual(await CONG_CU.find((c) => c.name === 'sonicplan_sua_viec').chay(m.env, 't', { id: 1, han_ngay: '2026-12-21' }), { id: 1, da_sua: ['han_ngay'] });
+  assert.deepEqual(xem(m), ['mo', '2026-12-21', '09:00', null]);
+});
+
+test('người dùng tự bấm xong thì sửa ngày giờ không mở lại, kể cả khi trước đó máy đã đóng một lần', async (t) => {
+  dongHo(t, '2026-12-14', '17:40');
+  const tuXong = moiTruong({ gio_hen: '19:30' });
+  await sua(tuXong, 1, { trang_thai: 'xong' });
+  const lanHai = await mayDong();
+  for (const trangThai of ['mo', 'xong']) await sua(lanHai, 1, { trang_thai: trangThai });
+  const huy = await mayDong();
+  await sua(huy, 1, { trang_thai: 'huy' });
+  for (const [m, con] of [[tuXong, 'xong'], [lanHai, 'xong'], [huy, 'huy']]) {
+    await sua(m, 1, { han_ngay: '2026-12-21' });
+    assert.deepEqual(xem(m).slice(0, 2), [con, '2026-12-21']);
+  }
+  // Đổi ngày và bấm xong trong cùng một lần lưu là người dùng nói rõ đã xong.
+  const cungLuc = await mayDong();
+  await sua(cungLuc, 1, { han_ngay: '2026-12-21', trang_thai: 'xong' });
+  await sua(cungLuc, 1, { tieu_de: 'Họp giao ban tháng 12' }); // không đổi ngày giờ thì không xét lại
+  assert.equal(xem(cungLuc)[0], 'xong');
+});
+
+test('cuộc hẹn máy mở lại thì hết giờ mới vẫn tự đóng, kể cả khi giờ mới vừa bắt đầu lúc sửa', async (t) => {
+  dongHo(t, '2026-12-14', '17:40');
+  const m = await mayDong();
+  await sua(m, 1, { gio_hen: '17:30' });
+  assert.equal(xem(m)[0], 'mo');
+  assert.equal(await dongHenDaQua(m.env, 't', vn('2026-12-14', '20:30')), 0);
+  assert.equal(await dongHenDaQua(m.env, 't', vn('2026-12-14', '20:31')), 1);
+  assert.deepEqual(lichSu(m), ['dong_hen', 'mo_lai_hen', 'dong_hen']);
+});
+
+test('bấm Gộp khi máy đã đóng cuộc hẹn cũ: ngày giờ mới chuyển sang cuộc cũ và mở lại; Hoàn tác thì cuộc cũ đóng như trước', async (t) => {
+  dongHo(t, '2026-12-12', '08:00');
+  const m = moiTruong();
+  m.db.exec('DELETE FROM viec');
+  const cu = await themViec(m.env, 't', { tieu_de: 'Gặp chị Lan bàn khung Kho sách mới', han_ngay: '2026-12-14', gio_hen: '09:00' });
+  dongHo(t, '2026-12-14', '08:30'); // tin dời lịch, tên hơi khác nên thành việc mới kèm cờ nghi trùng
+  const moi = await themViec(m.env, 't', { tieu_de: 'Gặp chị Lan bàn danh mục Kho sách mới', han_ngay: '2026-12-21', gio_hen: '10:00' });
+  assert.ok(moi.nghi_trung && moi.id !== cu.id);
+  assert.equal(await dongHenDaQua(m.env, 't', vn('2026-12-14', '17:00')), 1);
+  dongHo(t, '2026-12-14', '20:00');
+  const { ma, du } = await goiApi(m, `/api/viec/${moi.id}/gop`, 'POST');
+  assert.equal(ma, 200);
+  assert.deepEqual([xem(m, cu.id), xem(m, moi.id)[0]], [['mo', '2026-12-21', '10:00', null], 'huy'], 'cuộc hẹn ngày 21 còn đúng một việc đang mở');
+  // Hai lệnh trang web gửi khi bấm Hoàn tác.
+  await sua(m, moi.id, { trang_thai: 'mo' });
+  await sua(m, cu.id, du.truoc);
+  assert.deepEqual([xem(m, cu.id), xem(m, moi.id)], [['xong', '2026-12-14', '09:00', null], ['mo', '2026-12-21', '10:00', null]]);
+});
+
+test('trả lời ô hỏi giờ, hạn sau khi máy đã đóng theo giờ đoán: mở lại ở lúc thật; lúc thật đã qua hoặc người dùng đã bấm xong thì không', async () => {
+  const LUC = vn('2026-12-14', '17:40');
+  for (const [loai, luaChon, chiSo, con, viec = {}] of [
+    ['gio', ['07:00', '19:00'], 1, ['mo', '2026-12-14', '19:00', null]], ['han', ['2026-12-14', '2026-12-16'], 1, ['mo', '2026-12-16', '07:00', null]],
+    ['han', ['2026-12-14', '2026-12-16'], 1, ['mo', '2026-12-16', null, 'chieu'], { gio_hen: null, buoi: 'chieu', han_ngay: '2026-12-13' }],
+    ['gio', ['07:00', '10:00'], 1, ['xong', '2026-12-14', '10:00', null]], ['gio', ['07:00', '19:00'], 0, ['xong', '2026-12-14', '07:00', null]],
+    ['gio', ['07:00', '19:00'], 1, ['xong', '2026-12-14', '07:00', null], { su_kien: [['xong', vn('2026-12-14', '17:30')]] }],
+  ]) {
+    const m = await mayDong({ gio_hen: '07:00', ...viec, su_kien: [] });
+    for (const [l, luc] of viec.su_kien || []) m.db.prepare("INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, luc) VALUES ('t', 1, ?, ?)").run(l, luc);
+    m.db.prepare("INSERT INTO cau_hoi_ai (id, to_chuc_id, viec_id, loai, cau_hoi, lua_chon, trang_thai, tao_luc) VALUES (1, 't', 1, ?, 'Họp sáng hay tối?', ?, 'cho', ?)").run(loai, JSON.stringify(luaChon), vn('2026-12-13', '20:00'));
+    assert.ok((await apDungTraLoi(m.env, 't', 1, { chi_so: chiSo }, LUC)).thongbao);
+    assert.deepEqual(xem(m), con, `${loai} ${luaChon[chiSo]}`);
+  }
+});
+
+test('duyệt đề xuất đặt giờ, dời hạn sau khi máy đã đóng cuộc hẹn: mở lại ở ngày giờ mới; người dùng đã bấm xong thì báo việc không còn mở', async () => {
+  const LUC = vn('2026-12-14', '18:00');
+  const duyet = async (m, loai, duLieu) => {
+    m.db.prepare("INSERT INTO de_xuat_tro_ly (id, to_chuc_id, loai, tieu_de, du_lieu, khoa, tao_luc) VALUES (1, 't', ?, 'T', ?, 'k', ?)").run(loai, JSON.stringify({ viec_id: 1, ...duLieu }), vn('2026-12-14', '08:00'));
+    const r = await duyetDeXuat(m.env, 't', 1, {}, LUC);
+    return r.ok ? 200 : r.ma;
+  };
+  for (const [loai, duLieu, ma, con] of [
+    ['dat_lich', { ngay: '2026-12-21', gio: '14:00' }, 200, ['mo', '2026-12-21', '14:00', null]],
+    ['doi_han', { han_moi: '2026-12-21' }, 200, ['mo', '2026-12-21', '09:00', null]],
+    ['dat_lich', { ngay: '2026-12-14', gio: '17:45' }, 422, ['xong', '2026-12-14', '09:00', null]], // vừa bắt đầu: báo giờ đã qua, không mở lại nửa chừng
+    ['doi_han', { han_moi: '2026-12-14' }, 422, ['xong', '2026-12-14', '09:00', null]],
+  ]) {
+    const m = await mayDong();
+    assert.equal(await duyet(m, loai, duLieu), ma);
+    assert.deepEqual(xem(m), con, `${loai} ${JSON.stringify(duLieu)}`);
+    assert.deepEqual(m.db.prepare('SELECT loai FROM nhat_ky_hanh_dong WHERE viec_id = 1').all().map((r) => r.loai), ma === 200 ? [`de_xuat_${loai}`] : []);
+  }
+  for (const [loai, duLieu] of [['dat_lich', { ngay: '2026-12-21', gio: '14:00' }], ['doi_han', { han_moi: '2026-12-21' }]]) {
+    const m = await mayDong();
+    m.db.exec("INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, luc) VALUES ('t', 1, 'xong', 'x')");
+    assert.equal(await duyet(m, loai, duLieu), 422);
+    assert.deepEqual(xem(m), ['xong', '2026-12-14', '09:00', null]);
+  }
+});
+
+test('người dùng đổi ngày, giờ, buổi đúng lúc máy đang đóng: việc vẫn mở ở lúc mới, lịch sử không ghi là đã đóng', async (t) => {
+  dongHo(t, '2026-12-14', '17:00');
+  for (const [v, than] of [[{ gio_hen: '09:00' }, { han_ngay: '2026-12-21' }], [{ gio_hen: '09:00' }, { gio_hen: '19:30' }], [{ buoi: 'sang' }, { buoi: 'chieu' }]]) {
+    const m = moiTruong(v, { gio_hen: '08:00' });
+    const { batch } = m.env.CSDL;
+    m.env.CSDL.batch = async (cau) => { m.env.CSDL.batch = batch; await sua(m, 1, than); return batch(cau); }; // máy đọc xong, chưa kịp ghi
+    assert.equal(await dongHenDaQua(m.env, 't', vn('2026-12-14', '17:00')), 1, 'số đếm là số việc đóng thật');
+    assert.deepEqual(xem(m), Object.values({ trang_thai: 'mo', han_ngay: '2026-12-14', gio_hen: null, buoi: null, ...v, ...than }), JSON.stringify(than));
+    assert.deepEqual([lichSu(m).includes('dong_hen'), m.mo()], [false, [1]]);
+  }
 });
 
 // ---- Để sau ----
