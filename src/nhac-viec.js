@@ -5,6 +5,7 @@ import { dangYenLang, docLuong } from './luong.js';
 import { baoToChucNut, nutNhacViec } from './telegram.js';
 import { taoThongBao } from './thong-bao.js';
 import { gioVN, sangUTC } from './tien-ich.js';
+import { KHONG_DE_SAU } from './viec-qua-gio.js';
 
 const TRUOC_PHUT_MAC_DINH = 30;
 const QUA_GIO_TOI_DA = 3; // nhắc "đến giờ" muộn nhất 3 tiếng sau giờ hẹn
@@ -24,7 +25,7 @@ export async function nhacViec(env, bayGio) {
   const bay = Date.parse(bayGio);
   const { results } = await env.CSDL.prepare(
     `SELECT id, to_chuc_id, tieu_de, han_ngay, gio_hen FROM viec
-     WHERE trang_thai = 'mo' AND gio_hen IS NOT NULL AND han_ngay IS NOT NULL
+     WHERE trang_thai = 'mo' AND ${KHONG_DE_SAU} AND gio_hen IS NOT NULL AND han_ngay IS NOT NULL
        AND han_ngay >= ?1 AND han_ngay <= ?2 ORDER BY han_ngay, gio_hen`,
   ).bind(new Date(bay - 86400000).toISOString().slice(0, 10), new Date(bay + 86400000).toISOString().slice(0, 10)).all();
 

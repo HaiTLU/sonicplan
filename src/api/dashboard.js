@@ -7,6 +7,7 @@ import { docCaiDat } from '../hop-tin.js';
 import { docTichHop } from '../tich-hop.js';
 import { docThoiQuen } from '../rut-kinh-nghiem.js';
 import { KHONG_PHAI_SUA_DU_LIEU } from '../nhat-ky-hanh-dong.js';
+import { KHONG_DE_SAU } from '../viec-qua-gio.js';
 
 export function locDuAn(url, alias = '') {
   const raw = url.searchParams.get('du_an') || 'all';
@@ -25,15 +26,15 @@ async function core(env, tc, filter, mode = 'all') {
   const taskMode = ({all:'',overdue:` AND v.han_ngay < '${today}'`,today:` AND v.han_ngay = '${today}'`,priority:" AND v.uu_tien='cao'"})[mode];
   const [viec, projects, counts, queue, runs, signals, recovered, aiConfig] = await Promise.all([
     all(env, `SELECT v.*, d.ten AS du_an_ten FROM viec v LEFT JOIN du_an d ON d.id=v.du_an_id AND d.to_chuc_id=v.to_chuc_id
-      WHERE v.to_chuc_id=? AND v.trang_thai='mo' ${filter.sql} ${taskMode}
+      WHERE v.to_chuc_id=? AND v.trang_thai='mo' AND v.${KHONG_DE_SAU} ${filter.sql} ${taskMode}
       ORDER BY CASE WHEN v.han_ngay = '${today}' THEN 0 WHEN v.han_ngay < '${today}' THEN 1 ELSE 2 END,
       CASE v.uu_tien WHEN 'cao' THEN 0 WHEN 'thap' THEN 2 ELSE 1 END,
       CASE WHEN v.han_ngay < '${today}' THEN v.han_ngay END DESC, v.han_ngay IS NULL, v.han_ngay, v.gio_hen IS NULL, v.gio_hen, v.id DESC LIMIT 100`, args),
     all(env, 'SELECT id,ten,mau FROM du_an WHERE to_chuc_id=? ORDER BY ten', [tc]),
-    all(env, `SELECT SUM(trang_thai='mo') AS viec_mo,
-      SUM(trang_thai='mo' AND han_ngay < '${today}') AS viec_qua_han,
-      SUM(trang_thai='mo' AND han_ngay = '${today}') AS viec_hom_nay,
-      SUM(trang_thai='mo' AND uu_tien='cao') AS viec_uu_tien,
+    all(env, `SELECT SUM(trang_thai='mo' AND ${KHONG_DE_SAU}) AS viec_mo,
+      SUM(trang_thai='mo' AND ${KHONG_DE_SAU} AND han_ngay < '${today}') AS viec_qua_han,
+      SUM(trang_thai='mo' AND ${KHONG_DE_SAU} AND han_ngay = '${today}') AS viec_hom_nay,
+      SUM(trang_thai='mo' AND ${KHONG_DE_SAU} AND uu_tien='cao') AS viec_uu_tien,
       SUM(trang_thai='xong' AND date(datetime(xong_luc,'+7 hours'))='${today}') AS xong_hom_nay
       FROM viec WHERE to_chuc_id=? ${filter.sql.replaceAll('v.','')}`, args),
     all(env, `SELECT SUM(da_tach=0) AS tin_cho,SUM(da_tach=3) AS tin_loi,SUM(da_tach=2) AS dang_xu_ly,MIN(CASE WHEN da_tach IN (0,2) THEN tao_luc END) AS cu_nhat,MIN(CASE WHEN da_tach=2 THEN COALESCE(tach_luc,tao_luc) END) AS xu_ly_cu_nhat FROM tin_nhan WHERE to_chuc_id=? AND an=0`, [tc]),

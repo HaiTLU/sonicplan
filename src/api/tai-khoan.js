@@ -5,6 +5,7 @@ import { quenPhien } from '../phien.js';
 import { json, loi, ngayVN } from '../tien-ich.js';
 import { xoaToChuc } from '../xoa-to-chuc.js';
 import { laChu } from './chung.js';
+import { KHONG_DE_SAU } from '../viec-qua-gio.js';
 
 export async function xuLyTaiKhoan(yeuCau, env, phien, url) {
   const p = url.pathname;
@@ -38,7 +39,7 @@ export async function xuLyTaiKhoan(yeuCau, env, phien, url) {
   if (p === '/api/dem' && m === 'GET') {
     const r = await env.CSDL.prepare(
       `SELECT (SELECT COUNT(*) FROM tin_nhan WHERE to_chuc_id = ?1 AND an = 0 AND da_xem = 0) AS tin_chua_xem,
-              (SELECT COUNT(*) FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo') AS viec_mo`,
+              (SELECT COUNT(*) FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND ${KHONG_DE_SAU}) AS viec_mo`,
     ).bind(tc).first();
     return json({ tin_chua_xem: r?.tin_chua_xem ?? 0, viec_mo: r?.viec_mo ?? 0 });
   }

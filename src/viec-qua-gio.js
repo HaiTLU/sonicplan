@@ -2,7 +2,7 @@
 // Luật nhận cuộc hẹn chặt có chủ đích: giấu nhầm một việc phải làm hại hơn bỏ sót một cuộc hẹn. Đo ngày 26/12/2026: số ở DECISIONS.md.
 // Tên là cuộc hẹn khi mở đầu bằng chữ hẹn (họp, gặp, dự...), các đoạn sau đó ngắn, và không có động từ việc, tên sản phẩm hay chữ chỉ hạn chót.
 
-import { KHONG_PHAI_SUA_DU_LIEU } from './nhat-ky-hanh-dong.js';
+import { KHONG_PHAI_SUA_DU_LIEU, khongPhaiSuaDuLieu } from './nhat-ky-hanh-dong.js';
 import { BUOI, congNgay, khungGio, ngayCoThat, ngayVN, sangUTC } from './tien-ich.js';
 
 const CHU = '[\\p{L}\\p{N}_]'; // \w của JavaScript không nhận chữ có dấu
@@ -253,6 +253,7 @@ const GIO_MS = 3600000;
 function hetLuc(v) {
   if (!ngayCoThat(v.han_ngay)) return null;
   const k = khungGio(v);
+  if (k && Number.isNaN(sangUTC(v.han_ngay, k.bat_dau).getTime())) return null; // giờ sai dạng ("9h") còn trong dữ liệu cũ: không đoán, chỉ bỏ qua việc này
   if (k) return sangUTC(k.sang_ngay_sau ? congNgay(v.han_ngay, 1) : v.han_ngay, k.ket_thuc).getTime();
   return v.buoi === 'ca_ngay' || LA_LICH.has(v.nguon) ? sangUTC(congNgay(v.han_ngay, 1), '00:00').getTime() : null;
 }
@@ -262,32 +263,35 @@ export const laHen = (v) => LA_LICH.has(v.nguon) || (!AI_LO.has(v.nhom) && laCuo
 // Dùng khi quyết định gộp một tin vào việc cũ: giờ không rõ nghĩa thì coi là cuộc hẹn. Hiểu là hạn chót thì tin về buổi sau bị coi là nhắc lại việc đã xong.
 export const coTheLaHen = (v) => LA_LICH.has(v.nguon) || (laCuocHen(v.tieu_de) && nghiaLuc(v) !== 'han');
 
+// Việc đã giao còn được chờ, máy không tự đóng, không tự cất: ngày hỏi lại ở phía trước, tới ngày mà chưa nhắc được, hoặc mới nhắc đúng
+// ngày hẹn. Nhắc thêm hôm sau mà vẫn không bấm gì thì hết chờ, theo quy tắc chung. Hai dòng dưới là cùng một điều kiện, cho JS và cho SQL.
+const conHenHoi = (v) => Boolean(v.giao_cho && v.hoi_lai_ngay && (v.hoi_lai_nhac || '') <= v.hoi_lai_ngay);
+const CON_HEN_HOI = "(giao_cho IS NOT NULL AND hoi_lai_ngay IS NOT NULL AND COALESCE(hoi_lai_nhac, '') <= hoi_lai_ngay)";
+
 // v cần các cột của COT_HEN. choGio: chờ thêm mấy giờ sau khi kết thúc.
 export function henDaQua(v, bayGio, choGio = 0) {
   const het = hetLuc(v);
   if (het === null || Date.parse(bayGio) <= het + choGio * GIO_MS) return false;
   if (v.viec_cha_id) return false; // việc con tách từ cuộc họp là việc phải làm
-  if (v.giao_cho && v.hoi_lai_ngay && (v.hoi_lai_nhac || '') <= v.hoi_lai_ngay) return false; // còn hẹn hỏi lại, như CON_HEN_HOI ở viec-giao.js
-  if (v.tao_luc && Date.parse(v.tao_luc) > het + 3 * GIO_MS) return false; // tạo sau giờ hẹn đã lâu: nhiều khả năng máy đọc nhầm ngày
-  // Người dùng mở lại, hoặc tự kéo sang ngày này, từ giờ hẹn trở đi: còn việc phải làm (như MO_LAI_SAU_HEN).
+  if (conHenHoi(v)) return false;
+  // Tạo sau giờ hẹn đã lâu: nhiều khả năng máy đọc nhầm ngày trong tin. Sự kiện từ Lịch có ngày giờ thật nên vào muộn vẫn là đã qua.
+  if (!LA_LICH.has(v.nguon) && v.tao_luc && Date.parse(v.tao_luc) > het + 3 * GIO_MS) return false;
+  // Người dùng mở lại, hoặc tự kéo sang ngày này, từ giờ hẹn trở đi: còn việc phải làm.
   if (v.mo_lai_luc && Date.parse(v.mo_lai_luc) >= sangUTC(v.han_ngay, khungGio(v)?.bat_dau || '00:00').getTime()) return false;
   return laHen(v);
 }
-
-// Điều kiện SQL trên bảng viec: người dùng đã mở lại việc từ giờ hẹn trở đi (chỉ ghi buổi thì từ đầu buổi, không ghi gì thì từ đầu ngày hẹn). Còn việc phải làm nên máy
-// không tự đóng nữa. gio_hen là giờ Việt Nam, luc là giờ UTC.
-export const MO_LAI_SAU_HEN = `EXISTS (SELECT 1 FROM viec_su_kien e WHERE e.to_chuc_id = viec.to_chuc_id AND e.viec_id = viec.id AND e.loai = 'mo_lai'
-  AND e.luc >= strftime('%Y-%m-%dT%H:%M:%fZ', viec.han_ngay || 'T' || COALESCE(viec.gio_hen, CASE viec.buoi WHEN 'sang' THEN '${BUOI.sang[0]}' WHEN 'chieu' THEN '${BUOI.chieu[0]}' END, '00:00') || ':00', '-7 hours'))`;
 
 // Cột và bảng cho henDaQua. Tin gốc gồm tin sinh ra việc và tin gần nhất làm đổi hạn, chỉ cần khi việc có giờ hoặc buổi, cắt ngắn để không kéo cả thư dài.
 export const COT_HEN = `v.id, v.tieu_de, v.han_ngay, v.gio_hen, v.buoi, v.nguon, v.nhom, v.viec_cha_id, v.giao_cho, v.hoi_lai_ngay, v.hoi_lai_nhac, v.tao_luc,
   COALESCE(v.ghi_chu, '') LIKE '%[Hạn chót]%' AS han_chot, CASE WHEN v.gio_hen IS NOT NULL OR v.buoi IN ('sang', 'chieu') THEN substr(COALESCE(t.noi_dung, ''), 1, 4000) || char(10) || substr(COALESCE(td.noi_dung, ''), 1, 4000) END AS tin_goc,
   ml.luc AS mo_lai_luc`;
 // Lịch sử gom một lượt cho mọi việc: viec_su_kien không có chỉ mục theo việc, hỏi riêng từng việc là đọc cả bảng mỗi lần. Chỉ lần kéo hạn về sau
-// ("2026-12-24 -> 2026-12-26") mới là còn việc phải làm; sửa lại cho đúng ngày giờ đã diễn ra thì không.
+// ("2026-12-24 -> 2026-12-26") mới là còn việc phải làm; sửa lại cho đúng ngày giờ đã diễn ra thì không. Loại doi_han có hai nguồn: người dùng chọn hạn
+// bằng nút (doiHanViec, không kèm tin) thì tính như trên; tin mới dời cuộc hẹn ("Tin mới đổi hạn: ...") thì không, vì đó là giờ mới của chính cuộc hẹn.
+const KEO_VE_SAU = 'substr(e.noi_dung, 1, 10) < substr(e.noi_dung, -10)';
 export const TU_VIEC = `viec v LEFT JOIN tin_nhan t ON t.id = v.tin_nhan_id AND t.to_chuc_id = v.to_chuc_id
-  LEFT JOIN (SELECT e.to_chuc_id AS tc, e.viec_id, MAX(CASE WHEN e.loai <> 'doi_han' THEN e.luc END) AS luc, MAX(CASE WHEN e.loai = 'doi_han' THEN e.tin_nhan_id END) AS tin_doi
-    FROM viec_su_kien e WHERE e.loai IN ('mo_lai', 'doi_han') OR (e.loai = 'sua_han' AND ${KHONG_PHAI_SUA_DU_LIEU} AND substr(e.noi_dung, 1, 10) < substr(e.noi_dung, -10))
+  LEFT JOIN (SELECT e.to_chuc_id AS tc, e.viec_id, MAX(CASE WHEN e.loai <> 'doi_han' OR (e.tin_nhan_id IS NULL AND ${KEO_VE_SAU}) THEN e.luc END) AS luc, MAX(CASE WHEN e.loai = 'doi_han' THEN e.tin_nhan_id END) AS tin_doi
+    FROM viec_su_kien e WHERE e.loai IN ('mo_lai', 'doi_han') OR (e.loai = 'sua_han' AND ${KHONG_PHAI_SUA_DU_LIEU} AND ${KEO_VE_SAU})
     GROUP BY e.to_chuc_id, e.viec_id) ml ON ml.tc = v.to_chuc_id AND ml.viec_id = v.id
   LEFT JOIN tin_nhan td ON td.id = ml.tin_doi AND td.to_chuc_id = v.to_chuc_id`;
 
@@ -298,9 +302,10 @@ export function xepDeDoc(viec, homNay) {
     || (nhom(a) === 1 ? Number(Boolean(b.sao)) - Number(Boolean(a.sao)) || b.han_ngay.localeCompare(a.han_ngay) : (a.han_ngay || '').localeCompare(b.han_ngay || ''))
     || (a.gio_hen || '99').localeCompare(b.gio_hen || '99') || b.id - a.id);
 }
-// Việc đang mở của một tổ chức theo thứ tự đọc, đã bỏ cuộc hẹn đã qua giờ. them: cột cần thêm, ví dụ "v.uu_tien".
-export async function docViecMo(env, tc, bayGio, them = '') {
-  const { results } = await env.CSDL.prepare(`SELECT ${COT_HEN}, v.sao${them && `, ${them}`} FROM ${TU_VIEC} WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'mo'`).bind(tc).all();
+// Việc đang mở của một tổ chức theo thứ tự đọc, đã bỏ cuộc hẹn đã qua giờ và việc trong Để sau. them: cột cần thêm, ví dụ "v.uu_tien".
+// caDeSau: lấy cả việc trong Để sau, chỉ cho bước gắn tin mới vào việc cũ.
+export async function docViecMo(env, tc, bayGio, them = '', caDeSau = false) {
+  const { results } = await env.CSDL.prepare(`SELECT ${COT_HEN}, v.sao${them && `, ${them}`} FROM ${TU_VIEC} WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'mo'${caDeSau ? '' : ` AND ${KHONG_DE_SAU}`}`).bind(tc).all();
   return xepDeDoc(results.filter((v) => !henDaQua(v, bayGio)), ngayVN(bayGio));
 }
 // Danh sách đưa cho AI có giới hạn dòng: việc trễ chỉ chiếm quá một nửa khi còn chỗ trống, để câu "mai anh có việc gì" vẫn có việc ngày mai.
@@ -313,3 +318,101 @@ export function catChoAi(viec, homNay, toiDa) {
 // Cùng thứ tự đó cho câu SQL có LIMIT. ngay: tham số ngày hôm nay ("?2"), v: tên bảng kèm dấu chấm nếu có.
 export const thuTuDoc = (ngay, v = '') => `CASE WHEN ${v}han_ngay = ${ngay} THEN 0 WHEN ${v}han_ngay < ${ngay} THEN 1 WHEN ${v}han_ngay IS NULL THEN 3 ELSE 2 END,
   CASE WHEN ${v}han_ngay < ${ngay} THEN ${v}sao END DESC, CASE WHEN ${v}han_ngay < ${ngay} THEN ${v}han_ngay END DESC, ${v}han_ngay, ${v}gio_hen IS NULL, ${v}gio_hen, ${v}id DESC`;
+
+// ---- Máy tự dọn: đóng cuộc hẹn đã diễn ra, cất việc trễ lâu ----
+// Chạy lúc dọn cuối ngày và ngay trước bản tin 8h, 17h, nên lỡ một lượt thì lượt sau làm bù.
+
+// Hai câu đóng một cuộc hẹn ở đúng giờ hẹn thật. Loại dong_hen là máy đóng, tách khỏi 'xong' của người dùng: các chỉ số học không tính, và sự kiện trên
+// Lịch Google được giữ lại. Chỉ đóng khi ngày giờ vẫn như lúc đọc: người dùng vừa đổi sang lúc khác thì cuộc hẹn chưa qua.
+function cauDong(env, tc, v, bayGio) {
+  const conNguyen = "id = ?1 AND to_chuc_id = ?2 AND trang_thai = 'mo' AND han_ngay IS ?3 AND gio_hen IS ?4 AND buoi IS ?5";
+  const xong = sangUTC(v.han_ngay, v.gio_hen || BUOI[v.buoi]?.[1] || '17:00').toISOString();
+  const khoa = [v.id, tc, v.han_ngay, v.gio_hen, v.buoi];
+  return [
+    env.CSDL.prepare(`INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, luc) SELECT to_chuc_id, id, 'dong_hen', 'Cuộc hẹn đã qua: ' || tieu_de, ?6 FROM viec WHERE ${conNguyen}`).bind(...khoa, bayGio),
+    env.CSDL.prepare(`UPDATE viec SET trang_thai = 'xong', xong_luc = ?6, cap_nhat_luc = ?7 WHERE ${conNguyen}`).bind(...khoa, xong < v.tao_luc ? v.tao_luc : xong, bayGio),
+  ];
+}
+
+// Đóng cuộc hẹn 3 giờ sau giờ hẹn (theo buổi: 3 giờ sau khi hết buổi), không báo.
+export async function dongHenDaQua(env, tc, bayGio) {
+  const { results } = await env.CSDL.prepare(`SELECT ${COT_HEN} FROM ${TU_VIEC} WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'mo' AND v.han_ngay <= ?2`).bind(tc, ngayVN(bayGio)).all();
+  const qua = results.filter((v) => henDaQua(v, bayGio, v.gio_hen ? 2.5 : 3)); // henDaQua đã tính sẵn 30 phút của cuộc hẹn có giờ
+  if (!qua.length) return 0;
+  const kq = await env.CSDL.batch(qua.flatMap((v) => cauDong(env, tc, v, bayGio)));
+  return kq.filter((r, i) => i % 2 && r.meta.changes).length; // câu lẻ là câu đóng
+}
+// Điều kiện SQL trên bảng viec: lần đóng gần nhất là máy đóng cuộc hẹn đã qua, không phải người dùng bấm xong.
+export const MAY_DONG_HEN = `(SELECT s.loai FROM viec_su_kien s WHERE s.viec_id = viec.id AND s.to_chuc_id = viec.to_chuc_id AND s.loai IN ('xong', 'dong_hen') ORDER BY s.id DESC LIMIT 1) IS 'dong_hen'`;
+
+// Lúc này đã qua chưa: chỉ xét ngày giờ, như một sự kiện trên Lịch. Tên việc, lúc tạo việc hay thiếu giờ không nói lên là chưa qua.
+export const lucDaQua = ({ han_ngay, gio_hen, buoi }, bayGio) => henDaQua({ han_ngay, gio_hen, buoi, nguon: 'lich' }, bayGio);
+
+// Cuộc hẹn máy đã đóng mà nay có ngày giờ mới (moi) chưa qua thì mở lại, nếu không nó vẫn 'xong' và không ai thấy. Người dùng tự bấm xong thì để nguyên.
+// Ghi loại riêng, không phải mo_lai: mo_lai là người dùng còn việc phải làm nên cuộc hẹn không tự đóng nữa, còn ở đây giờ mới có khi vừa bắt đầu và hết
+// giờ đó thì vẫn phải đóng.
+export const moLaiHen = async (env, tc, id, moi, bayGio) => !lucDaQua(moi, bayGio) && moHen(env, tc, id, bayGio);
+// Lúc máy đóng, xong_luc là giờ hẹn thật. keoToi: chỉ mở khi ngày này muộn hơn ngày đã họp, kéo nhầm về hôm trước rồi Hoàn tác thì không.
+async function moHen(env, tc, id, bayGio, keoToi = null) {
+  const mayDong = `id = ?1 AND to_chuc_id = ?2 AND trang_thai = 'xong' AND (?4 IS NULL OR date(xong_luc, '+7 hours') < ?4) AND ${MAY_DONG_HEN}`;
+  const [, kq] = await env.CSDL.batch([
+    env.CSDL.prepare(`INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, luc) SELECT to_chuc_id, id, 'mo_lai_hen', 'Có ngày giờ mới: ' || tieu_de, ?3 FROM viec WHERE ${mayDong}`).bind(id, tc, bayGio, keoToi),
+    env.CSDL.prepare(`UPDATE viec SET trang_thai = 'mo', xong_luc = NULL, can_dong_bo = 1, cap_nhat_luc = ?3 WHERE ${mayDong}`).bind(id, tc, bayGio, keoToi),
+  ]);
+  return kq.meta.changes > 0;
+}
+
+// Ngày giờ của một việc vừa được sửa trên web hay qua MCP thành moi. hanCu: hạn trước khi người dùng tự kéo; null khi ngày giờ đến từ việc được gộp.
+export async function xetLaiHen(env, tc, id, moi, bayGio, hanCu = null) {
+  // Tự kéo sang hôm nay là còn việc phải làm, kể cả khi giờ hẹn cũ đã qua: chọn "Hôm nay" chỉ đổi ngày, giờ vẫn còn đó.
+  const conLam = hanCu && hanCu < moi.han_ngay && moi.han_ngay >= ngayVN(bayGio);
+  if (!lucDaQua(moi, bayGio)) return moHen(env, tc, id, bayGio);
+  if (conLam) return moHen(env, tc, id, bayGio, moi.han_ngay);
+  // Về lại lúc đã qua mà lần mở gần nhất là của máy (bấm Hoàn tác, sửa về ngày đã họp): máy đóng như trước. Người dùng tự mở lại thì để mở, và ngày muộn hơn
+  // lúc máy đóng là ngày người dùng đã kéo tới vì còn việc.
+  const v = await env.CSDL.prepare(`SELECT ${COT_HEN} FROM ${TU_VIEC} WHERE v.id = ?1 AND v.to_chuc_id = ?2 AND v.trang_thai = 'mo'
+    AND v.han_ngay <= (SELECT date(MAX(s.luc), '+7 hours') FROM viec_su_kien s WHERE s.viec_id = v.id AND s.to_chuc_id = v.to_chuc_id AND s.loai = 'dong_hen')
+    AND (SELECT s.loai FROM viec_su_kien s WHERE s.viec_id = v.id AND s.to_chuc_id = v.to_chuc_id AND s.loai IN ('xong', 'dong_hen', 'mo_lai', 'mo_lai_hen') ORDER BY s.id DESC LIMIT 1) = 'mo_lai_hen'`).bind(id, tc).first();
+  // Bỏ qua mo_lai_luc: lần kéo về sau trước đó vừa được chính người dùng rút lại.
+  if (v && henDaQua({ ...v, mo_lai_luc: null }, bayGio)) await env.CSDL.batch(cauDong(env, tc, v, bayGio));
+}
+
+// Điều kiện SQL chung của mọi danh sách hằng ngày: việc đã cất vào Để sau thì không nêu, không đếm. So trùng, nối tin, đồng bộ Google,
+// canh việc mất và sao lưu vẫn tính việc đó.
+export const KHONG_DE_SAU = 'de_sau_luc IS NULL';
+// Như trên nhưng giữ lại việc con đang cất khi việc cha còn trong danh sách (?1 là tổ chức), cho nơi đếm việc con: thiếu nó thì "2/3 việc con" thành
+// "Xong cả 2 việc con" và người dùng đóng việc cha khi còn một việc chưa làm.
+export const KHONG_DE_SAU_TRU_CON = `(${KHONG_DE_SAU} OR viec_cha_id IN (SELECT c.id FROM viec c WHERE c.to_chuc_id = ?1 AND c.trang_thai = 'mo' AND c.de_sau_luc IS NULL))`;
+const NGAY_CAT = 7;
+
+// Câu SQL lấy mã các việc có người động tới từ giờ moc: người dùng bấm hay sửa, hoặc có tin nhắc tới. Lần dọn dữ liệu không phải người dùng động tới, trừ
+// đưa về và mở lại: việc vừa trả về danh sách mà cất ngay đêm đó thì trả về vô ích. ?1 là tổ chức.
+const coNguoiDong = (moc) => `SELECT h.viec_id FROM nhat_ky_hanh_dong h WHERE h.to_chuc_id = ?1 AND h.luc >= ${moc} AND h.viec_id IS NOT NULL AND h.nguon IN ('telegram', 'web') AND ${khongPhaiSuaDuLieu('h')}
+  UNION ALL SELECT e.viec_id FROM viec_su_kien e WHERE e.to_chuc_id = ?1 AND e.luc >= ${moc} AND e.loai NOT IN ('tao', 'nghi_trung', 'de_sau')
+    AND (e.loai IN ('dua_ve', 'mo_lai') OR ${KHONG_PHAI_SUA_DU_LIEU})`;
+// Điều kiện SQL: trong 7 ngày qua không ai động tới việc hay việc con của nó, việc cũng không mới tạo hay đang làm dở. Việc có sao và việc đã giao còn
+// hẹn hỏi không tính là bỏ quên. ?1 là tổ chức, moc là tham số giờ của 7 ngày trước.
+const khongAiDong = (moc) => `COALESCE(sao, 0) = 0 AND NOT ${CON_HEN_HOI} AND tao_luc < ${moc} AND COALESCE(bat_dau_luc, '') < ${moc} AND id NOT IN (${coNguoiDong(moc)})
+  AND id NOT IN (SELECT c.viec_cha_id FROM viec c WHERE c.to_chuc_id = ?1 AND c.viec_cha_id IS NOT NULL AND c.id IN (${coNguoiDong(moc)}))`;
+const mocCat = (bayGio) => new Date(Date.parse(bayGio) - NGAY_CAT * 86400000).toISOString();
+
+// Cất vào Để sau việc trễ quá 7 ngày mà trong 7 ngày đó không ai động tới. Việc vẫn mở, không tính là xong.
+// Có người động tới thì việc tự rời Để sau (hai trigger viec_roi_de_sau, migration 0061).
+export async function catDeSau(env, tc, bayGio) {
+  const { results } = await env.CSDL.prepare(
+    `SELECT id FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND ${KHONG_DE_SAU} AND han_ngay < ?2 AND ${khongAiDong('?3')}`,
+  ).bind(tc, congNgay(ngayVN(bayGio), -NGAY_CAT), mocCat(bayGio)).all();
+  if (!results.length) return 0;
+  await env.CSDL.batch(results.flatMap(({ id }) => [
+    env.CSDL.prepare("INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, luc) SELECT to_chuc_id, id, 'de_sau', tieu_de, ?3 FROM viec WHERE id = ?1 AND to_chuc_id = ?2 AND de_sau_luc IS NULL").bind(id, tc, bayGio),
+    env.CSDL.prepare('UPDATE viec SET de_sau_luc = ?3 WHERE id = ?1 AND to_chuc_id = ?2 AND de_sau_luc IS NULL').bind(id, tc, bayGio),
+  ]));
+  return results.length;
+}
+
+// Số việc chưa có hạn bị bỏ quên: không trễ nên không vào Để sau, báo cáo tuần chỉ nêu số lượng.
+export const demChuaCoHan = (env, tc, bayGio) => env.CSDL.prepare(
+  `SELECT COUNT(*) AS n FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND ${KHONG_DE_SAU} AND han_ngay IS NULL AND ${khongAiDong('?2')}`,
+).bind(tc, mocCat(bayGio)).first().then((r) => r.n);
+
+export const donViecQua = async (env, tc, bayGio) => ({ hen: await dongHenDaQua(env, tc, bayGio), cat: await catDeSau(env, tc, bayGio) });

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { dungCsdl, d1 } from './csdl-thu.js';
 import { dongBoViec, thanCapNhatSuKien } from '../src/google.js';
+import { dongHenDaQua } from '../src/viec-qua-gio.js';
 
 const gio = (ngay, bat, ket, ngayKet = ngay) => ({ start: { dateTime: `${ngay}T${bat}:00+07:00` }, end: { dateTime: `${ngayKet}T${ket}:00+07:00` } });
 const HOP = { tieu_de: 'Họp nhóm', han_ngay: '2026-12-28', gio_hen: '09:00', buoi: null };
@@ -116,6 +117,32 @@ test('đồng bộ: sự kiện vừa bị xóa trên Lịch thì không ghi đ�
   await g2.chay(mat.env);
   assert.deepEqual(Object.keys(g2.suKien), [mat.doc().lich_event_id]);
   assert.equal(g2.suKien[mat.doc().lich_event_id].summary, 'Họp nhóm');
+});
+
+// ---- Cuộc hẹn máy tự đóng ----
+
+test('cuộc hẹn máy tự đóng: sự kiện trên Lịch còn nguyên, Task ghi xong; mở lại rồi người dùng bấm xong thì gỡ như việc thường', async () => {
+  const { db, env, id, doc } = dung({ can_dong_bo: 0, tieu_de: 'Họp nhóm' });
+  const g = googleGia({ suKien: { ev: { id: 'ev', summary: 'Họp nhóm', ...gio('2026-12-28', '09:00', '11:00') } }, task: { gt: { id: 'gt', status: 'needsAction' } } });
+  assert.equal(await dongHenDaQua(env, 'tc1', '2026-12-28T06:00:00.000Z'), 1);
+  await g.chay(env);
+  await g.chay(env);
+  assert.deepEqual([doc().trang_thai, doc().lich_event_id, g.task.gt.status], ['xong', 'ev', 'completed']);
+  assert.deepEqual([g.suKien.ev.start.dateTime, g.suKien.ev.end.dateTime], ['2026-12-28T09:00:00+07:00', '2026-12-28T11:00:00+07:00']);
+
+  db.prepare("UPDATE viec SET trang_thai = 'xong' WHERE id = ?").run(id);
+  db.prepare("INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, luc) VALUES ('tc1', ?, 'mo_lai', '2026-12-28T07:00:00.000Z'), ('tc1', ?, 'xong', '2026-12-28T08:00:00.000Z')").run(id, id);
+  await g.chay(env);
+  assert.deepEqual([doc().lich_event_id, g.suKien.ev], [null, undefined]);
+});
+
+test('hủy việc máy đã đóng thì vẫn gỡ sự kiện Sonicplan tạo', async () => {
+  const { db, env, id, doc } = dung({ can_dong_bo: 0 });
+  const g = googleGia({ suKien: { ev: { id: 'ev', ...gio('2026-12-28', '09:00', '11:00') } } });
+  await dongHenDaQua(env, 'tc1', '2026-12-28T06:00:00.000Z');
+  db.prepare("UPDATE viec SET trang_thai = 'huy' WHERE id = ?").run(id);
+  await g.chay(env);
+  assert.deepEqual([doc().lich_event_id, g.suKien.ev], [null, undefined]);
 });
 
 // ---- Việc mở lại ----

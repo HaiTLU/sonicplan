@@ -1,7 +1,7 @@
 // Rút kinh nghiệm từ nhật ký hành động (migration 0049): tìm thói quen lặp của người dùng.
 // Hàm phân tích là hàm thuần. Ứng viên lời dặn chỉ là ĐỀ XUẤT: đi qua rào chắn (rao-chan-hoc.js) và chờ người duyệt.
 
-import { docHanhDong, ghiHanhDong, KHONG_PHAI_SUA_DU_LIEU, khongPhaiSuaDuLieu, laSuaDuLieu } from './nhat-ky-hanh-dong.js';
+import { docHanhDong, ghiHanhDong, KHONG_PHAI_SUA_DU_LIEU, khongPhaiSuaDuLieu, laSuaDuLieu, LOAI_MO_XEM } from './nhat-ky-hanh-dong.js';
 import { docCaiDat, ghiCaiDat } from './hop-tin.js';
 import { ngayVN } from './tien-ich.js';
 import { COT_HEN, henDaQua, TU_VIEC } from './viec-qua-gio.js';
@@ -13,7 +13,7 @@ export const NGAY_IM_LANG = 7; // việc AI tạo, mở, không ai đụng tới
 const KHOA_BAT_DAU = 'rut_kinh_nghiem_bat_dau';
 export const KHOA_THOI_QUEN = 'thoi_quen';
 
-const LOAI_DOI = ['nut_doi_mai', 'nut_doi_tuan', 'web_sua_han'];
+const LOAI_DOI = ['nut_doi_mai', 'nut_doi_tuan', 'nut_dat_han', 'web_sua_han'];
 const LOAI_BO = ['nut_bo', 'web_huy'];
 const LOAI_XONG = ['nut_xong', 'web_xong'];
 const LOAI_IM_LANG = ['im_lang'];
@@ -74,7 +74,7 @@ export async function ghiTinHieuImLang(env, tc, bayGio = new Date().toISOString(
   const { results } = await env.CSDL.prepare(
     `SELECT ${COT_HEN} FROM ${TU_VIEC} WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'mo' AND COALESCE(v.nguon, 'tay') <> 'tay'
        AND v.tao_luc >= ?2 AND v.tao_luc <= ?3
-       AND NOT EXISTS (SELECT 1 FROM nhat_ky_hanh_dong h WHERE h.to_chuc_id = v.to_chuc_id AND h.viec_id = v.id AND ${khongPhaiSuaDuLieu('h')})
+       AND NOT EXISTS (SELECT 1 FROM nhat_ky_hanh_dong h WHERE h.to_chuc_id = v.to_chuc_id AND h.viec_id = v.id AND h.loai <> '${LOAI_MO_XEM}' AND ${khongPhaiSuaDuLieu('h')})
        AND NOT EXISTS (SELECT 1 FROM viec_su_kien e WHERE e.to_chuc_id = v.to_chuc_id AND e.viec_id = v.id AND e.luc > v.tao_luc
          AND e.loai NOT IN ('tao', 'nghi_trung') AND ${KHONG_PHAI_SUA_DU_LIEU})`,
   ).bind(tc, batDau, han).all();
@@ -87,7 +87,7 @@ export async function ghiTinHieuImLang(env, tc, bayGio = new Date().toISOString(
 export async function rutKinhNghiem(env, tc, bayGio = new Date().toISOString()) {
   const soImLang = await ghiTinHieuImLang(env, tc, bayGio);
   const tu = new Date(Date.parse(bayGio) - KY_XET_NGAY * 86400000).toISOString();
-  const hd = (await docHanhDong(env, tc, tu)).filter((h) => !laSuaDuLieu(h.ly_do));
+  const hd = (await docHanhDong(env, tc, tu)).filter((h) => !laSuaDuLieu(h.ly_do) && h.loai !== LOAI_MO_XEM);
   const thoiQuen = phanTichThoiQuen(hd);
   const loiDan = [...new Set(thoiQuen.map(loiDanTuThoiQuen).filter(Boolean))];
   await ghiCaiDat(env, tc, KHOA_THOI_QUEN, JSON.stringify({ ngay: ngayVN(bayGio), luc: bayGio, so_hanh_dong: hd.length, thoi_quen: thoiQuen }));

@@ -226,7 +226,7 @@ test('dọn cuối ngày: sự kiện Lịch đã giao người khác còn hẹn
   const con = viec('Còn hẹn', { cho: 'Lan', hoi: '2026-12-20', han: '2026-12-14', doi: 3 });
   const het = viec('Hết hẹn', { cho: 'Lan', hoi: '2026-12-14', han: '2026-12-14', doi: 3 });
   const thuong = viec('Việc thường', { han: '2026-12-14', doi: 3 });
-  db.exec(`UPDATE viec SET nguon = 'lich' WHERE id IN (${con}, ${het})`);
+  db.exec(`UPDATE viec SET nguon = 'lich', gio_hen = '09:00' WHERE id IN (${con}, ${het})`);
   db.exec(`UPDATE viec SET hoi_lai_nhac = '2026-12-14', hoi_lai_ngay = '2026-12-13' WHERE id = ${het}`); // sáng đã nhắc lại
   await CAC_TAC_VU['don-cuoi-ngay'](env, '2026-12-14T16:00:00.000Z');
   const tt = (id) => db.prepare('SELECT trang_thai AS t FROM viec WHERE id = ?').get(id).t;

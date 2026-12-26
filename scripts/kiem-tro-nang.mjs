@@ -40,6 +40,8 @@ async function dungDuLieu() {
   db.exec(`INSERT INTO viec (to_chuc_id, tieu_de, han_ngay, trang_thai, tao_luc, cap_nhat_luc) VALUES ('tc_thu', 'Gửi bản báo cáo tuần cho cô Lan', date('now'), 'mo', '${luc(5)}', '${luc(5)}')`);
   db.exec(`INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, luc) SELECT 'tc_thu', id, 'nghi_trung', 'Có thể trùng việc #1 "Gửi báo cáo tuần" (giống 62%)', '${luc(5)}' FROM viec WHERE tieu_de = 'Gửi bản báo cáo tuần cho cô Lan'`);
   db.exec(`INSERT INTO viec (to_chuc_id, tieu_de, han_ngay, trang_thai, nhom, tao_luc, cap_nhat_luc) VALUES ('tc_thu', 'Soạn nháp thư mời họp', date('now', '+1 day'), 'mo', 'claude_tu_lam', '${luc(40)}', '${luc(40)}')`);
+  // Việc đã cất vào Để sau (cột riêng ở trang Việc, có nút Đưa về).
+  db.exec(`INSERT INTO viec (to_chuc_id, tieu_de, han_ngay, trang_thai, de_sau_luc, tao_luc, cap_nhat_luc) VALUES ('tc_thu', 'Dọn tủ hồ sơ cũ', date('now', '-20 days'), 'mo', '${luc(600)}', '${luc(60000)}', '${luc(600)}')`);
   return env;
 }
 

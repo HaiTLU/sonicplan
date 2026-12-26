@@ -5,6 +5,7 @@ import { dangYenLang, docLuong } from './luong.js';
 import { goiPhong } from './tram-claude.js';
 import { GIO_GIUA_LUOT, TOI_DA_LUOT_NGAY } from './de-xuat-tro-ly.js';
 import { gioVN, ngayVN } from './tien-ich.js';
+import { KHONG_DE_SAU } from './viec-qua-gio.js';
 
 const GIO = 3600000;
 
@@ -31,7 +32,7 @@ export async function dangLam(env, tc, bayGio = new Date().toISOString()) {
   const [cho, giao] = await env.CSDL.batch([
     env.CSDL.prepare(`SELECT khoa, ten, moc FROM dang_cho WHERE to_chuc_id = ?1 AND trang_thai = 'cho' ORDER BY moc LIMIT 20`).bind(tc),
     env.CSDL.prepare(
-      `SELECT id, tieu_de, giao_cho, han_ngay, hoi_lai_ngay FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND giao_cho IS NOT NULL AND giao_cho <> ''
+      `SELECT id, tieu_de, giao_cho, han_ngay, hoi_lai_ngay FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND ${KHONG_DE_SAU} AND giao_cho IS NOT NULL AND giao_cho <> ''
        ORDER BY COALESCE(hoi_lai_ngay, han_ngay, '9999'), id LIMIT 20`,
     ).bind(tc),
   ]);

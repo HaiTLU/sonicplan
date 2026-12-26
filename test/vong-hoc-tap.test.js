@@ -1,6 +1,7 @@
 // Vòng học tập có người duyệt: lý do sửa/hủy (migration 0044), rào chắn trong đề xuất, tự phản tư và tự tắt.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { dungCsdl, d1 } from './csdl-thu.js';
 import { suaViec } from '../src/api/viec.js';
 import { docViecDaSua } from '../src/viec.js';
@@ -210,4 +211,14 @@ test('duyệt lời dặn cần người xác nhận có quyền: thiếu hoặc
   assert.match((await quyetGoiYLoiDan(env, 't', 0, 'duyet')).loi, /quyền/);
   assert.match((await quyetGoiYLoiDan(env, 't', 0, 'duyet', null, { id: 'u2', vai_tro: 'thanh_vien' })).loi, /quyền/);
   assert.ok((await quyetGoiYLoiDan(env, 't', 0, 'duyet', null, { id: 'u1', vai_tro: 'chu' })).ds);
+});
+
+test('nút Bỏ trên Telegram từ migration 0061 mới được đếm là việc bị bỏ: 21 ngày đầu chưa xét tự tắt, tổ chức có mốc cũ cũng vậy', () => {
+  const db = dungCsdl();
+  const lenh = readFileSync(new URL('../migrations/0061_de_sau.sql', import.meta.url), 'utf8').split('\n').join(' ').match(/INSERT INTO cai_dat[^;]+;/)[0];
+  db.exec("INSERT INTO to_chuc (id, ten, tao_luc) VALUES ('moi', 'M', 'x'), ('cu', 'C', 'x'); INSERT INTO cai_dat (to_chuc_id, khoa, gia_tri) VALUES ('cu', 'hoc_hang_ngay_bat_lai', '2026-11-01T00:00:00.000Z')");
+  db.exec(lenh);
+  const moc = db.prepare("SELECT t.id, c.gia_tri FROM to_chuc t LEFT JOIN cai_dat c ON c.to_chuc_id = t.id AND c.khoa = 'hoc_hang_ngay_bat_lai'").all();
+  assert.ok(moc.length >= 3);
+  for (const x of moc) assert.equal(Math.round((Date.parse(x.gia_tri) + 7 * 86400000 - Date.now()) / 86400000), 21, x.id); // mốc này nghỉ xét 7 ngày
 });

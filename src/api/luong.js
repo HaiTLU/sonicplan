@@ -4,6 +4,7 @@ import { NGUONG, docLuong, luuLuong } from '../luong.js';
 import { docTichHop } from '../tich-hop.js';
 import { json, loi, ngayVN } from '../tien-ich.js';
 import { laChu } from './chung.js';
+import { KHONG_DE_SAU } from '../viec-qua-gio.js';
 
 // ---- Luồng: cài đặt từng khâu và số liệu hiện trên sơ đồ ----
 
@@ -12,9 +13,9 @@ async function layLuong(env, tc) {
     docLuong(env, tc),
     env.CSDL.batch([
       env.CSDL.prepare(`SELECT COUNT(*) AS n FROM ghi_nho WHERE to_chuc_id = ?1 AND thay_the_boi IS NULL`).bind(tc),
-      env.CSDL.prepare(`SELECT COUNT(*) AS n FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo'`).bind(tc),
+      env.CSDL.prepare(`SELECT COUNT(*) AS n FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND ${KHONG_DE_SAU}`).bind(tc),
       env.CSDL.prepare(`SELECT COUNT(*) AS n FROM tin_nhan WHERE to_chuc_id = ?1 AND da_tach = 0`).bind(tc),
-      env.CSDL.prepare(`SELECT COUNT(*) AS n FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND gio_hen IS NOT NULL AND han_ngay >= ?2`).bind(tc, ngayVN()),
+      env.CSDL.prepare(`SELECT COUNT(*) AS n FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND ${KHONG_DE_SAU} AND gio_hen IS NOT NULL AND han_ngay >= ?2`).bind(tc, ngayVN()),
       env.CSDL.prepare(`SELECT COUNT(*) AS n FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND google_task_id IS NOT NULL`).bind(tc),
       env.CSDL.prepare(`SELECT COUNT(*) AS n FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND lich_event_id IS NOT NULL`).bind(tc),
     ]),

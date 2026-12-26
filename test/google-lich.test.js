@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { keoLichVe, suKienThanhViec, thanSuKien, viecTuSuKien } from '../src/google.js';
 import { chuanCauHinh } from '../src/google-nhan.js';
+import { dongHenDaQua } from '../src/viec-qua-gio.js';
 import { d1, dungCsdl } from './csdl-thu.js';
 
 const HOM_NAY = '2026-11-03';
@@ -165,6 +166,35 @@ test('keoLichVe: sự kiện mới tạo việc mới; sự kiện của Sonicpl
   assert.deepEqual([v.tieu_de, v.ghi_chu, v.han_ngay, v.gio_hen, v.trang_thai, v.nguon], ['Gặp đối tác', 'Tại sảnh', homNay, '15:00', 'mo', 'lich']);
   assert.equal(viecCuaEv(db, 'cu').id, co);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM viec').get().n, 2);
+});
+
+test('keoLichVe: cuộc hẹn máy đã tự đóng mà sự kiện dời sang giờ chưa tới thì mở lại; vẫn ở giờ đã qua, hoặc người dùng đã bấm xong, thì không', async () => {
+  const xong = { han_ngay: '2026-11-05', gio_hen: '09:00', trang_thai: 'xong', lich_cap_nhat: '2026-11-03T01:00:00.000Z' };
+  const { db, env } = dung([{ ...xong, tieu_de: 'Họp A', ev: 'e1', can_dong_bo: 1, cap_nhat_luc: '2026-11-05T05:00:00.000Z' }, { ...xong, tieu_de: 'Họp B', ev: 'e2' }, { ...xong, tieu_de: 'Họp C', ev: 'e3' }]);
+  db.exec("UPDATE viec SET xong_luc = '2026-11-05T02:00:00.000Z', google_task_id = 'gt' || id, google_task_xong = 1");
+  db.exec("INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, luc) VALUES ('t', 1, 'dong_hen', '2026-11-05T05:00:00.000Z'), ('t', 2, 'dong_hen', '2026-11-05T05:00:00.000Z'), ('t', 3, 'dong_hen', '2026-11-05T05:00:00.000Z'), ('t', 3, 'xong', '2026-11-05T06:00:00.000Z')");
+  db.exec("INSERT INTO cai_dat (to_chuc_id, khoa, gia_tri) VALUES ('t', 'google_lich_sync', 'M0')");
+  const sk = (id, ngay) => ({ id, summary: `Họp ${'ABC'[id.slice(1) - 1]}`, status: 'confirmed', ...gio(ngay, '14:00', '15:00'), updated: '2026-11-05T04:59:00.000Z' });
+  const { goi } = giaLich({ items: [sk('e1', '2099-01-05'), sk('e2', '2026-11-04'), sk('e3', '2099-01-05')], nextSyncToken: 'M2' });
+  assert.equal((await keoLichVe(env, 't', 'tk', { goi })).ve, 1);
+  const doc = (ev) => { const v = viecCuaEv(db, ev); return [v.trang_thai, v.han_ngay, v.gio_hen, v.xong_luc]; };
+  assert.deepEqual(doc('e1'), ['mo', '2099-01-05', '14:00', null]);
+  assert.deepEqual(doc('e2'), ['xong', '2026-11-05', '09:00', '2026-11-05T02:00:00.000Z']);
+  assert.deepEqual(doc('e3'), ['xong', '2026-11-05', '09:00', '2026-11-05T02:00:00.000Z']);
+  assert.deepEqual(db.prepare("SELECT loai FROM viec_su_kien WHERE viec_id = 1 ORDER BY id").all().map((x) => x.loai), ['dong_hen', 'mo_lai_hen', 'doi_lich']);
+});
+
+test('keoLichVe: cuộc hẹn máy đã đóng mà sự kiện dời sang giờ vừa bắt đầu thì mở lại, hết giờ đó vẫn tự đóng', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-05T17:40:00+07:00') });
+  const { db, env } = dung([{ tieu_de: 'Họp giao ban', han_ngay: '2026-11-05', gio_hen: '09:00', trang_thai: 'xong', ev: 'e1', lich_cap_nhat: '2026-11-03T01:00:00.000Z' }]);
+  db.exec("INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, luc) VALUES ('t', 1, 'dong_hen', '2026-11-05T05:00:00.000Z')");
+  db.exec("INSERT INTO cai_dat (to_chuc_id, khoa, gia_tri) VALUES ('t', 'google_lich_sync', 'M0')");
+  const { goi } = giaLich({ items: [{ id: 'e1', summary: 'Họp giao ban', status: 'confirmed', ...gio('2026-11-05', '17:30', '18:00'), updated: '2026-11-05T10:39:00.000Z' }], nextSyncToken: 'M2' });
+  await keoLichVe(env, 't', 'tk', { goi });
+  const doc = () => { const v = viecCuaEv(db, 'e1'); return [v.trang_thai, v.gio_hen]; };
+  assert.deepEqual(doc(), ['mo', '17:30']);
+  assert.equal(await dongHenDaQua(env, 't', '2026-11-05T16:00:00.000Z'), 1);
+  assert.deepEqual(doc(), ['xong', '17:30']);
 });
 
 test('keoLichVe: mốc hết hạn (410) thì xóa mốc, không báo lỗi', async () => {

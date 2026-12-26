@@ -94,6 +94,15 @@ test('im lặng: chỉ tính việc AI tạo sau mốc bắt đầu, đủ 7 ng�
   assert.deepEqual(db.prepare("SELECT viec_id FROM nhat_ky_hanh_dong WHERE loai = 'im_lang'").all().map((r) => r.viec_id), [2]);
   assert.equal(await ghiTinHieuImLang(env, 'tc1', bay), 0);
 });
+test('mới mở ra xem thì chưa phải đã chọn gì: không xóa dấu im lặng, không tính vào số hành động; bấm Dừng, trả lời ô hỏi thì có', async () => {
+  const { env, db } = await dung();
+  await ghiTinHieuImLang(env, 'tc1', '2026-11-01T00:00:00Z');
+  for (const id of [1, 2, 3]) themViecThu(db, id, 'zalo', '2026-11-05T00:00:00.000Z');
+  for (const [id, loai] of [[1, 'web_mo_viec'], [2, 'web_dung'], [3, 'hoi_tra_loi']]) await ghiHanhDong(env, 'tc1', { nguon: 'web', loai, viecId: id, luc: '2026-11-10T00:00:00.000Z' });
+  const rut = await rutKinhNghiem(env, 'tc1', '2026-11-20T00:00:00Z');
+  assert.deepEqual([rut.so_im_lang, rut.so_hanh_dong], [1, 3], 'ba hành động: Dừng, trả lời, và một dòng im lặng của việc 1');
+  assert.deepEqual(db.prepare("SELECT viec_id FROM nhat_ky_hanh_dong WHERE loai = 'im_lang'").all().map((r) => r.viec_id), [1]);
+});
 test('rút kinh nghiệm: ra thói quen, đề xuất vào danh sách chờ duyệt, chạy lại không trùng', async () => {
   const { env, db } = await dung();
   for (let i = 0; i < 6; i++) await ghiHanhDong(env, 'tc1', { nguon: 'telegram', loai: 'nut_bo', boiCanh: { nguon_viec: 'zalo' } });

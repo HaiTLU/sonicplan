@@ -450,11 +450,13 @@ function mucViec(v) {
 }
 
 
+export const DA_DUA_VE = 'Đã đưa về danh sách hằng ngày.';
 // Trình đơn chuột phải trên thẻ việc (và nút ba chấm trên điện thoại): các thao tác nhanh không cần mở ngăn sửa.
-async function suaNhanh(v, thanThay, loiNhan) {
+export async function suaNhanh(v, thanThay, loiNhan) {
   try {
     await api(`/api/viec/${v.id}`, { method: 'PATCH', body: JSON.stringify(thanThay) });
-    const cu = Object.fromEntries(Object.keys(thanThay).map((k) => [k, v[k] ?? null]));
+    // Đổi hạn, gắn sao... cũng đưa việc ra khỏi Để sau, nên hoàn tác luôn trả lại cả chỗ cũ.
+    const cu = { ...Object.fromEntries(Object.keys(thanThay).map((k) => [k, v[k] ?? null])), de_sau: Boolean(v.de_sau_luc) };
     bao(loiNhan, { hanhDong: { nhan: 'Hoàn tác', lam: async () => { await api(`/api/viec/${v.id}`, { method: 'PATCH', body: JSON.stringify(cu) }); moMuc(); } } });
   } catch (e) {
     bao(e.message, { loi: true });
@@ -477,6 +479,7 @@ export async function mucTrinhDonViec(v) {
   ];
   if (!xong) {
     muc.push(
+      v.de_sau_luc ? { nhan: 'Đưa về danh sách hằng ngày', lam: () => suaNhanh(v, { de_sau: false }, DA_DUA_VE) } : { nhan: 'Để sau', lam: () => suaNhanh(v, { de_sau: true }, 'Đã cất vào Để sau.') },
       { vach: true },
       { tieuDe: 'Đổi hạn' },
       hanMuc('Hôm nay', hn), hanMuc('Ngày mai', han(1)), hanMuc('Tuần sau', han(7)), hanMuc('Bỏ hạn', null),

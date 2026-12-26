@@ -8,6 +8,7 @@ import { docTichHop, luuTichHop, xoaTichHop } from './tich-hop.js';
 import { BUOI, congNgay, khungGio, ngayCoThat, ngayVN } from './tien-ich.js';
 import { chuanCauHinh, dauVet, ganNhan } from './google-nhan.js';
 import { ghiSuKien } from './du-an.js';
+import { lucDaQua, MAY_DONG_HEN, moLaiHen } from './viec-qua-gio.js';
 
 export const QUYEN = [
   'openid',
@@ -563,9 +564,10 @@ export async function dongBoViec(env, tc, token) {
   });
   // Việc xong hoặc hủy thì gỡ sự kiện, trừ khi bật nhãn Xong (khi đó sự kiện giữ lại, đổi màu xám).
   // Việc lấy từ Lịch (nguon 'lich') mà xong: lich_event_id là sự kiện gốc của người dùng, không bao giờ xóa (17/12/2026).
+  // Cuộc hẹn máy tự đóng thì sự kiện cũng ở lại: nó đã diễn ra thật (26/12/2026).
   const giuXong = ch.bat.includes('xong') && ch.che_do !== 'tasks';
   const canGo = (await env.CSDL.prepare(
-    `SELECT id, lich_event_id FROM viec WHERE to_chuc_id = ?1 AND ${giuXong ? "trang_thai = 'huy'" : "(trang_thai = 'huy' OR (trang_thai = 'xong' AND COALESCE(nguon, '') <> 'lich'))"} AND lich_event_id IS NOT NULL LIMIT 25`,
+    `SELECT id, lich_event_id FROM viec WHERE to_chuc_id = ?1 AND ${giuXong ? "trang_thai = 'huy'" : `(trang_thai = 'huy' OR (trang_thai = 'xong' AND COALESCE(nguon, '') <> 'lich' AND NOT ${MAY_DONG_HEN}))`} AND lich_event_id IS NOT NULL LIMIT 25`,
   ).bind(tc).all()).results;
   for (const v of canGo) {
     await goiGoogle(token, `www.googleapis.com/calendar/v3/calendars/primary/events/${v.lich_event_id}`, { method: 'DELETE' }).catch((e) => { if (e.trangThai !== 404 && e.trangThai !== 410) throw e; });
@@ -678,17 +680,19 @@ export async function keoLichVe(env, tc, token, { goi = goiGoogle } = {}) {
       continue;
     }
 
+    const moi = viecTuSuKien(sk, v, ch, hn);
+    // Cuộc hẹn máy đã tự đóng mà sự kiện dời sang giờ chưa qua thì mở lại.
+    const moLai = v.trang_thai === 'xong' && moi?.doi && await moLaiHen(env, tc, v.id, moi, bay);
     // Việc đã đóng thì không đổi theo Lịch, chỉ nhớ mốc.
-    if (v.trang_thai !== 'mo') {
+    if (v.trang_thai !== 'mo' && !moLai) {
       await env.CSDL.prepare('UPDATE viec SET lich_cap_nhat = ?1 WHERE id = ?2').bind(sk.updated || null, v.id).run();
       continue;
     }
     // Bên sửa sau thắng: việc có thay đổi chờ đẩy và sửa sau sự kiện thì giữ việc, lần đẩy tới ghi đè sự kiện.
-    if (v.can_dong_bo === 1 && sk.updated && String(v.cap_nhat_luc) > sk.updated) {
+    if (!moLai && v.can_dong_bo === 1 && sk.updated && String(v.cap_nhat_luc) > sk.updated) {
       await env.CSDL.prepare('UPDATE viec SET lich_cap_nhat = ?1 WHERE id = ?2').bind(sk.updated, v.id).run();
       continue;
     }
-    const moi = viecTuSuKien(sk, v, ch, hn);
     if (!moi) continue;
     if (!moi.doi) {
       await env.CSDL.prepare('UPDATE viec SET lich_cap_nhat = ?1 WHERE id = ?2').bind(sk.updated || null, v.id).run();
@@ -705,6 +709,14 @@ export async function keoLichVe(env, tc, token, { goi = goiGoogle } = {}) {
   await ghiCaiDat(env, tc, KHOA_LICH_SYNC, mocMoi);
   return r;
 }
+
+// Lịch thanglong chỉ đọc, nên việc dời ngày trong Sonicplan thì sự kiện vẫn ở ngày cũ: hai bên khác ngày chưa chắc là sự kiện vừa dời. Việc đổi ngày sau
+// lần sửa cuối của sự kiện (luc) rồi máy mới đóng thì giữ theo việc, như luật bên sửa sau thắng. Không so luc với giờ máy đóng: sự kiện dời trước lúc đóng
+// mà tin về sau thì vẫn phải mở lại, mất một cuộc hẹn hại hơn mở nhầm một cuộc. Không tính doi_lich: loại này ghi cả khi bản sao bên Gmail chỉ đổi tên.
+const doiNgaySauSuKien = async (env, tc, id, luc) => Boolean(luc && await env.CSDL.prepare(
+  `SELECT 1 AS co FROM viec_su_kien WHERE to_chuc_id = ?1 AND viec_id = ?2 AND loai IN ('sua_han', 'doi_han') AND luc > ?3
+   AND id < (SELECT MAX(id) FROM viec_su_kien WHERE to_chuc_id = ?1 AND viec_id = ?2 AND loai = 'dong_hen') LIMIT 1`,
+).bind(tc, id, luc).first());
 
 // Lịch của tài khoản thanglong (chỉ đọc, không ghi ngược): sự kiện mới thành việc (nguon = 'lich_tlu'), sửa thì việc đổi theo,
 // xóa thì việc chuyển huy. Việc vẫn đẩy sang Lịch gmail như việc thường (lich_event_id là sự kiện bên gmail, không lẫn
@@ -726,10 +738,11 @@ export async function keoLichTlu(env, tc, token, { goi = goiGoogle } = {}) {
       if (!suKienThanhViec(sk, hn)) continue;
       const moi = viecTuSuKien(sk, {}, ch, hn);
       if (!moi) continue;
-      // Cùng lời mời nằm cả hai lịch, hoặc đã có việc tay cùng tên cùng ngày: không nhân đôi.
+      // Cùng lời mời nằm cả hai lịch, hoặc đã có việc tay cùng tên cùng ngày: không nhân đôi. Sự kiện đã qua giờ thì việc máy đã tự đóng cũng tính;
+      // chưa qua giờ thì đó là cuộc khác cùng tên, phải tạo.
       const trung = await env.CSDL.prepare(
-        `SELECT 1 AS co FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND han_ngay = ?2 AND lower(trim(tieu_de)) = lower(trim(?3)) LIMIT 1`,
-      ).bind(tc, moi.han_ngay, moi.tieu_de).first();
+        `SELECT 1 AS co FROM viec WHERE to_chuc_id = ?1 AND han_ngay = ?2 AND lower(trim(tieu_de)) = lower(trim(?3)) AND (trang_thai = 'mo' OR (?4 = 1 AND trang_thai = 'xong' AND ${MAY_DONG_HEN})) LIMIT 1`,
+      ).bind(tc, moi.han_ngay, moi.tieu_de, lucDaQua(moi, bay) ? 1 : 0).first();
       if (trung) continue;
       const dong = await env.CSDL.prepare(
         `INSERT INTO viec (to_chuc_id, tieu_de, ghi_chu, han_ngay, gio_hen, buoi, trang_thai, tao_luc, cap_nhat_luc, nguon, lich_tlu_event_id)
@@ -749,10 +762,11 @@ export async function keoLichTlu(env, tc, token, { goi = goiGoogle } = {}) {
       }
       continue;
     }
-    if (v.trang_thai !== 'mo') continue;
-    // Bên sửa sau thắng: việc sửa sau sự kiện thì giữ việc.
-    if (sk.updated && String(v.cap_nhat_luc) > sk.updated) continue;
     const moi = viecTuSuKien(sk, v, ch, hn);
+    const moLai = v.trang_thai === 'xong' && moi?.doi && !(await doiNgaySauSuKien(env, tc, v.id, sk.updated)) && await moLaiHen(env, tc, v.id, moi, bay);
+    if (v.trang_thai !== 'mo' && !moLai) continue;
+    // Bên sửa sau thắng: việc sửa sau sự kiện thì giữ việc.
+    if (!moLai && sk.updated && String(v.cap_nhat_luc) > sk.updated) continue;
     if (!moi?.doi) continue;
     await env.CSDL.prepare(
       `UPDATE viec SET tieu_de = ?1, ghi_chu = ?2, han_ngay = ?3, gio_hen = ?4, buoi = ?5, so_lan_doi = CASE WHEN han_ngay IS ?3 THEN so_lan_doi ELSE 0 END, cap_nhat_luc = ?6, can_dong_bo = 1

@@ -420,7 +420,7 @@ async function chayLoTin(env, toChucId, tin, bayGio, khoa = null) {
   const daCo = daCoDong.map((v) => `${v.trang_thai === 'xong' ? '[đã xong] ' : ''}${v.tieu_de}${v.han_ngay ? ` (hạn ${v.han_ngay})` : ''}`);
 
   // Không đưa cuộc hẹn đã qua giờ: AI gắn tin sau buổi họp ("em gửi biên bản, anh ký giúp") vào đó thì không ai thấy nữa.
-  const viecMo = (await docViecMo(env, toChucId, bayGio)).sort((a, b) => b.id - a.id).slice(0, 60);
+  const viecMo = (await docViecMo(env, toChucId, bayGio, '', true)).sort((a, b) => b.id - a.id).slice(0, 60);
 
   const duAn = await docDuAn(env, toChucId).catch(() => []);
   const ghiNho = await ghiNhoChoAi(env, toChucId, tin.map((t) => `${t.nguoi_gui || ''} ${t.nhom || ''} ${t.tieu_de || ''} ${t.noi_dung || ''}`).join(' '));

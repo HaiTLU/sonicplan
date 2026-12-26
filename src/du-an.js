@@ -4,6 +4,7 @@ import { chuanMau, MAU_HOP_LE } from './mau.js';
 import { chuanHoa, ngayVN } from './tien-ich.js';
 import { nhayCam } from './ghi-nho.js';
 import { chanLyDo } from './nhat-ky-hanh-dong.js';
+import { KHONG_DE_SAU } from './viec-qua-gio.js';
 
 export const DU_AN_TOI_DA = 30;
 
@@ -96,12 +97,11 @@ export async function docDuAn(env, tc) {
   return results.map((d) => ({ ...d, tu_khoa: docTuKhoa(d.tu_khoa) }));
 }
 
-// Ghi một sự kiện vào lịch sử của việc: tao, tien_do, xong, mo_lai, doi_du_an, doi_han.
-export async function ghiSuKien(env, tc, viecId, loai, noiDung, tinNhanId = null, lyDo = null) {
+// Ghi một sự kiện vào lịch sử của việc: tao, tien_do, xong, mo_lai, doi_du_an, doi_han, de_sau, dua_ve...
+export async function ghiSuKien(env, tc, viecId, loai, noiDung, tinNhanId = null, lyDo = null, luc = new Date().toISOString()) {
   // Lý do là chữ người dùng gõ: lọc bí mật ngay lúc ghi, dính thì thay bằng dấu chặn.
   const ly0 = lyDo ? String(lyDo).trim().slice(0, 200) : '';
   const ly = ly0 && nhayCam(ly0) ? chanLyDo(ly0) : ly0;
-  const luc = new Date().toISOString();
   const nd = noiDung ? String(noiDung).slice(0, 500) : null;
   // Chỉ chạm cột ly_do (migration 0044) khi có lý do, để sự kiện thường không phụ thuộc thứ tự áp migration.
   if (ly) {
@@ -164,25 +164,30 @@ export function chuanDuongDanDrive(v) {
   return s;
 }
 
+// Việc trong Để sau đếm riêng, không nằm trong "đang mở".
+const NGAN = `CASE WHEN ${KHONG_DE_SAU} THEN trang_thai ELSE 'de_sau' END`;
+
 export async function dsDuAnKemSo(env, tc) {
   const ds = await docDuAn(env, tc);
   const { results } = await env.CSDL.prepare(
-    `SELECT du_an_id, trang_thai, COUNT(*) AS so FROM viec WHERE to_chuc_id = ?1 AND du_an_id IS NOT NULL GROUP BY du_an_id, trang_thai`,
+    `SELECT du_an_id, ${NGAN} AS ngan, COUNT(*) AS so FROM viec WHERE to_chuc_id = ?1 AND du_an_id IS NOT NULL GROUP BY du_an_id, ngan`,
   ).bind(tc).all();
   const homNay = ngayVN();
   const bayNgay = new Date(Date.now() - 7 * 864e5).toISOString();
   const { results: so2 } = await env.CSDL.prepare(
     `SELECT du_an_id,
-       SUM(CASE WHEN trang_thai = 'mo' AND han_ngay IS NOT NULL AND han_ngay < ?2 THEN 1 ELSE 0 END) AS qua_han,
+       SUM(CASE WHEN trang_thai = 'mo' AND ${KHONG_DE_SAU} AND han_ngay IS NOT NULL AND han_ngay < ?2 THEN 1 ELSE 0 END) AS qua_han,
        SUM(CASE WHEN trang_thai = 'xong' AND xong_luc >= ?3 THEN 1 ELSE 0 END) AS xong_7_ngay
      FROM viec WHERE to_chuc_id = ?1 AND du_an_id IS NOT NULL GROUP BY du_an_id`,
   ).bind(tc, homNay, bayNgay).all();
+  const dem = (d, ngan) => results.find((r) => r.du_an_id === d.id && r.ngan === ngan)?.so || 0;
   return ds.map((d) => ({
     ...d,
     qua_han: so2.find((r) => r.du_an_id === d.id)?.qua_han || 0,
     xong_7_ngay: so2.find((r) => r.du_an_id === d.id)?.xong_7_ngay || 0,
-    dang_mo: results.filter((r) => r.du_an_id === d.id && r.trang_thai === 'mo').reduce((a, r) => a + r.so, 0),
-    da_xong: results.filter((r) => r.du_an_id === d.id && r.trang_thai === 'xong').reduce((a, r) => a + r.so, 0),
+    dang_mo: dem(d, 'mo'),
+    de_sau: dem(d, 'de_sau'),
+    da_xong: dem(d, 'xong'),
   }));
 }
 
@@ -258,10 +263,10 @@ export async function lichSuDuAn(env, tc, id) {
          UNION SELECT e.tin_nhan_id FROM viec_su_kien e JOIN viec v ON v.id = e.viec_id WHERE e.to_chuc_id = ?1 AND v.du_an_id = ?2 AND e.tin_nhan_id IS NOT NULL)
        ORDER BY t.id DESC LIMIT 50`,
     ).bind(tc, id).all(),
-    env.CSDL.prepare('SELECT trang_thai, COUNT(*) AS so FROM viec WHERE to_chuc_id = ?1 AND du_an_id = ?2 GROUP BY trang_thai').bind(tc, id).all(),
+    env.CSDL.prepare(`SELECT ${NGAN} AS ngan, COUNT(*) AS so FROM viec WHERE to_chuc_id = ?1 AND du_an_id = ?2 GROUP BY ngan`).bind(tc, id).all(),
   ]);
-  const dem = (t) => viec.results.find((r) => r.trang_thai === t)?.so || 0;
-  return { du_an: { ...d, tu_khoa: docTuKhoa(d.tu_khoa) }, dang_mo: dem('mo'), da_xong: dem('xong'), su_kien: sk.results, tep: tep.results };
+  const dem = (ngan) => viec.results.find((r) => r.ngan === ngan)?.so || 0;
+  return { du_an: { ...d, tu_khoa: docTuKhoa(d.tu_khoa) }, dang_mo: dem('mo'), de_sau: dem('de_sau'), da_xong: dem('xong'), su_kien: sk.results, tep: tep.results };
 }
 
 // Lưu thứ tự các dự án (kéo cột ở trang Việc): ids từ đầu tới cuối.
