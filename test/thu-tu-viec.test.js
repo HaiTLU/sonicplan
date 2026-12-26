@@ -8,7 +8,7 @@ import { CONG_CU } from '../src/mcp.js';
 import { maHoa } from '../src/ma-hoa.js';
 import { biMatWebhook, lenhViec, nhanWebhook } from '../src/telegram.js';
 import { congNgay, ngayVN } from '../src/tien-ich.js';
-import { thuTuDoc, xepDeDoc } from '../src/viec-qua-gio.js';
+import { catChoAi, thuTuDoc, xepDeDoc } from '../src/viec-qua-gio.js';
 
 const phien = { nguoi_dung: { id: 'nd' }, to_chuc: { id: 'tc1', vai_tro: 'chu' }, cac_to_chuc: [{ id: 'tc1' }] };
 const goi = async (env, duong) => { const url = new URL(`http://x${duong}`); return (await xuLyApi(new Request(url), env, phien, url)).json(); };
@@ -46,6 +46,16 @@ test('câu SQL xếp giống hàm xepDeDoc', () => {
 test('thứ tự đọc: hôm nay theo giờ, việc trễ, việc sắp tới, việc chưa có hạn', () => {
   const v = [{ id: 1 }, { id: 2, han_ngay: '2026-12-16' }, { id: 3, han_ngay: '2026-12-13' }, { id: 4, han_ngay: '2026-12-14', gio_hen: '15:00' }, { id: 5, han_ngay: '2026-12-14', gio_hen: '08:00' }];
   assert.deepEqual(xepDeDoc(v, '2026-12-14').map((x) => x.id), [5, 4, 3, 2, 1]);
+});
+
+test('danh sách cắt cho AI: việc trễ chiếm tối đa một nửa, trừ khi phần còn lại không đủ việc', () => {
+  const nhieu = (n, han) => Array.from({ length: n }, () => ({ han_ngay: han }));
+  const dem = (ds) => ['2026-12-14', '2026-12-10', '2026-12-20', undefined].map((han) => ds.filter((v) => v.han_ngay === han).length);
+  const cat = (nay, tre, toi, chua, toiDa) => dem(catChoAi([...nhieu(nay, '2026-12-14'), ...nhieu(tre, '2026-12-10'), ...nhieu(toi, '2026-12-20'), ...nhieu(chua)], '2026-12-14', toiDa));
+  assert.deepEqual(cat(4, 50, 50, 50, 30), [4, 15, 11, 0]);
+  assert.deepEqual(cat(4, 50, 3, 2, 30), [4, 21, 3, 2]);
+  assert.deepEqual(cat(2, 3, 4, 1, 30), [2, 3, 4, 1]);
+  assert.deepEqual(cat(40, 50, 3, 2, 30), [30, 0, 0, 0]);
 });
 
 test('35 việc trễ: Claude (MCP), lệnh /viec và trang điều hành vẫn thấy việc hôm nay trước', async () => {
@@ -91,7 +101,10 @@ test('lệnh /chat và /hoi trên Telegram: AI nhận việc hôm nay trước, 
   for (const [i, chu] of daHoi.entries()) {
     assert.doesNotMatch(chu, /Họp giao ban/);
     assert.ok(chu.indexOf('hôm nay 14:00') > 0 && chu.indexOf('hôm nay 14:00') < chu.indexOf('trễ 9 ngày'));
-    assert.deepEqual([chu.match(/trễ \d+ ngày/g).length, (chu.match(/chưa có hạn/g) || []).length], [[28, 0], [35, 1]][i], 'tối đa 30 việc cho /chat, 40 việc cho /hoi');
+    // 35 việc trễ nhường chỗ cho việc sắp tới và việc chưa có hạn: hỏi "mai tôi có việc gì" thì AI phải thấy việc ngày mai.
+    for (const ten of ['mai (hạn', 'ba ngày nữa (hạn']) assert.ok(chu.includes(ten), ten);
+    assert.deepEqual([chu.match(/trễ \d+ ngày/g).length, chu.match(/chưa có hạn/g).length], [[22, 4], [32, 4]][i], 'tối đa 30 việc cho /chat, 40 việc cho /hoi');
+    assert.match(chu, [/còn 13 việc đang mở khác/, /còn 3 việc đang mở khác/][i], 'AI biết danh sách chưa đủ');
   }
 });
 

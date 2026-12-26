@@ -2,7 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { d1, dungCsdl } from './csdl-thu.js';
-import { tachViecChoToChuc } from '../src/viec.js';
+import { tachViecChoToChuc, xuLyVanBanTrucTiep } from '../src/viec.js';
+import { congNgay, ngayVN } from '../src/tien-ich.js';
+import { docViecMo } from '../src/viec-qua-gio.js';
 
 function moiTruong() {
   const db = dungCsdl();
@@ -71,4 +73,55 @@ test('tin kế hoạch đi gặp đứng một mình: AI đưa vào phan_van th�
   await tachViecChoToChuc(env, 'tc1');
   const hoi = db.prepare('SELECT COUNT(*) AS n FROM cau_hoi_ai').get().n;
   assert.equal(hoi, 1);
+});
+
+// Hạn chót hay nằm ngoài tin gốc của việc: ở tin gửi ngay sau, hoặc ở câu nhắn thẳng cho bot (tin này không được lưu).
+test('hạn chót nêu ở tin khác trong cuộc trò chuyện hay ở câu nhắn bot: qua giờ thì việc vẫn còn trong danh sách', async () => {
+  const mai = congNgay(ngayVN(), 1);
+  const hen = { tieu_de: 'Gặp cô Hoa ở phòng Đào tạo', han_ngay: mai, gio_hen: '17:00', tin_so: 1 };
+  const conLai = async (viec, noi, { bot = false, coSan = false } = {}) => {
+    const { db, env } = moiTruong();
+    env.AI.run = async () => ({ response: JSON.stringify({ viec: [viec] }) });
+    if (coSan) db.prepare("INSERT INTO viec (to_chuc_id, tieu_de, trang_thai, han_ngay, gio_hen, tao_luc, cap_nhat_luc) VALUES ('tc1', 'Gặp cô Hoa ở phòng Đào tạo', 'mo', ?, ?, ?, 'x')").run(coSan.han_ngay || null, coSan.gio_hen || null, new Date().toISOString());
+    if (bot) await xuLyVanBanTrucTiep(env, 'tc1', { nguon: 'telegram', noi_dung: noi[0] });
+    else { for (const n of noi) them(db, { nguoi: 'Lan', ten: 'Lan', ma: 'ca-nhan:1', noi: n }); await tachViecChoToChuc(env, 'tc1'); }
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM viec WHERE han_ngay = ?').get(mai).n, 1, noi.join(' | '));
+    return (await docViecMo(env, 'tc1', `${congNgay(mai, 1)}T01:00:00.000Z`)).length;
+  };
+  for (const coSan of [false, {}, { han_ngay: mai, gio_hen: '17:00' }]) { // chưa có việc; có việc chưa có hạn; có việc đã đúng ngày giờ đó
+    assert.equal(await conLai(hen, ['Nhắc anh ngày mai gặp cô Hoa ở phòng Đào tạo trước 17h'], { bot: true, coSan }), 1, 'câu nhắn bot');
+    assert.equal(await conLai(hen, ['Nhắc anh 17h ngày mai gặp cô Hoa ở phòng Đào tạo'], { bot: true, coSan }), 0, 'giờ hẹn thật thì vẫn là cuộc hẹn đã qua');
+  }
+  assert.equal(await conLai(hen, ['Anh gặp cô Hoa ở phòng Đào tạo giúp em nhé', 'Trước 17h ngày mai ạ, cô cần chữ ký']), 1, 'hạn ở tin sau');
+  assert.equal(await conLai({ ...hen, gio_hen: null, buoi: 'chieu' }, ['Anh gặp cô Hoa ở phòng Đào tạo giúp em nhé', 'Hạn chót chiều mai ạ']), 1, 'hạn theo buổi');
+  assert.equal(await conLai(hen, ['17h ngày mai anh gặp cô Hoa ở phòng Đào tạo nhé', 'À anh nộp giúp em báo cáo trước 17h ngày mai luôn ạ']), 0, 'hạn của việc khác');
+});
+
+test('cuộc họp đã qua giờ không đưa cho AI để gắn tin sau buổi họp vào: gắn vào đó là mất việc', async () => {
+  const { db, goi, env } = moiTruong();
+  const viec = db.prepare("INSERT INTO viec (to_chuc_id, tieu_de, trang_thai, han_ngay, gio_hen, tao_luc, cap_nhat_luc) VALUES ('tc1', ?, 'mo', ?, '09:00', '2026-01-01', 'x')");
+  viec.run('Họp giao ban khoa', congNgay(ngayVN(), -1));
+  viec.run('Nộp báo cáo quý', congNgay(ngayVN(), -1));
+  viec.run('Họp khoa tuần sau', congNgay(ngayVN(), 7));
+  them(db, { nguoi: 'Lan', ten: 'Lan', ma: 'ca-nhan:1', noi: 'Em gửi anh biên bản sau buổi họp, anh ký giúp em trước thứ Ba ạ' });
+  await tachViecChoToChuc(env, 'tc1');
+  assert.doesNotMatch(goi[0], /Họp giao ban khoa/);
+  assert.match(goi[0], /Họp khoa tuần sau[\s\S]*Nộp báo cáo quý/, 'việc mới tạo đứng trước như cũ');
+});
+
+test('dòng ghi hạn chót chỉ có ở cuộc hẹn, và chỉ một dòng dù nhắc nhiều lần', async () => {
+  const { db, env } = moiTruong();
+  const o = { han_ngay: congNgay(ngayVN(), 1), gio_hen: '17:00' };
+  env.AI.run = async () => ({ response: JSON.stringify({ viec: [{ tieu_de: 'Gặp cô Hoa ở phòng Đào tạo', ...o }, { tieu_de: 'Nộp phiếu khảo sát', ...o }] }) });
+  for (let i = 0; i < 2; i++) await xuLyVanBanTrucTiep(env, 'tc1', { nguon: 'telegram', noi_dung: 'Trước 17h ngày mai gặp cô Hoa ở phòng Đào tạo và nộp phiếu khảo sát' });
+  assert.deepEqual(db.prepare('SELECT ghi_chu FROM viec ORDER BY id').all().map((v) => (v.ghi_chu?.match(/\[Hạn chót\]/g) || []).length), [1, 0]);
+});
+
+test('việc còn phân vân mà hạn chót nằm ở tin khác: bấm Thêm thì vẫn là hạn chót', async () => {
+  const { db, env } = moiTruong();
+  env.AI.run = async () => ({ response: JSON.stringify({ viec: [], phan_van: [{ tieu_de: 'Gặp cô Hoa ở phòng Đào tạo', han_ngay: congNgay(ngayVN(), 1), gio_hen: '17:00', ly_do: 'chưa rõ', tin_so: 1 }] }) });
+  them(db, { nguoi: 'Lan', ten: 'Lan', ma: 'ca-nhan:1', noi: 'Có khi anh gặp cô Hoa ở phòng Đào tạo ạ' });
+  them(db, { nguoi: 'Lan', ten: 'Lan', ma: 'ca-nhan:1', noi: 'Trước 17h ngày mai, cô cần chữ ký' });
+  await tachViecChoToChuc(env, 'tc1');
+  assert.equal(JSON.parse(db.prepare('SELECT de_xuat FROM cau_hoi_ai').get().de_xuat).han_chot, true);
 });

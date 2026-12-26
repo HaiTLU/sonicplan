@@ -5,7 +5,7 @@ import { COT_NHO, CON_DUNG, chonGhiNho, docHoSo, nguCanhNgay } from './ghi-nho.j
 import { docCaiDat, ghiCaiDat } from './hop-tin.js';
 import { docTichHop } from './tich-hop.js';
 import { ngayVN } from './tien-ich.js';
-import { docViecMo } from './viec-qua-gio.js';
+import { catChoAi, docViecMo } from './viec-qua-gio.js';
 
 const CAT = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
 
@@ -19,7 +19,7 @@ export async function tongHopChoToChuc(env, tc, bayGio = new Date().toISOString(
   const homNay = ngayVN(bayGio);
   const tuan = new Date(Date.parse(bayGio) - 7 * 86400000).toISOString();
   const hai48 = new Date(Date.parse(bayGio) - 48 * 3600000).toISOString();
-  const mo = (await docViecMo(env, tc, bayGio, 'v.uu_tien, substr(v.ghi_chu, 1, 200) AS ghi_chu')).slice(0, 60);
+  const mo = catChoAi(await docViecMo(env, tc, bayGio, 'v.uu_tien, substr(v.ghi_chu, 1, 200) AS ghi_chu'), homNay, 60);
   const [xong, tin, nho] = await env.CSDL.batch([
     env.CSDL.prepare(`SELECT tieu_de FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'xong' AND xong_luc >= ?2 ORDER BY xong_luc DESC LIMIT 15`).bind(tc, tuan),
     env.CSDL.prepare(`SELECT nguon, nguoi_gui, nhom, tieu_de, noi_dung, thoi_diem FROM tin_nhan WHERE to_chuc_id = ?1 AND an = 0 AND tao_luc >= ?2 ORDER BY id DESC LIMIT 40`).bind(tc, hai48),

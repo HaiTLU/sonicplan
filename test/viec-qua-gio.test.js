@@ -23,13 +23,20 @@ const HEN = [
   'Giao ban tuần', 'Làm việc với Viettel', 'Làm việc với khoa Tin về hợp đồng', 'Buổi làm việc với đoàn trường bạn', 'Hội thảo AI trong giáo dục', 'Hội nghị cán bộ viên chức', 'Tọa đàm khởi nghiệp',
   'Phỏng vấn ứng viên trợ giảng', 'Coi thi giữa kỳ ca 2', 'Zoom với nhóm Nhật', 'Meeting với đối tác', 'Seminar bộ môn Toán', 'Workshop thiết kế dịch vụ', 'Lễ ký kết với Viettel', 'Lễ tốt nghiệp khóa 34',
   'Tập huấn phần mềm chấm công', 'Đá bóng với khoa Tin', 'Tham gia đá bóng giải sinh viên', 'Qua phòng anh Sơn lúc 10:00', 'Lên tầng 5 lúc 14h', 'Họp ký kết với Viettel',
+  // Người kèm đơn vị, người ghi đủ họ tên.
+  'Gặp anh Bình bên Viện Kinh tế', 'Gặp cô Hoa phòng Tài chính', 'Làm việc với anh Minh bên Sở Giáo dục', 'Hẹn gặp em Mai Anh bên trung tâm Ngoại ngữ', 'Đón thầy Khôi khoa Du lịch', 'Gặp anh Bình ở khoa Công nghệ thông tin',
+  'Tiếp chị Lan bên công ty Minh Long', 'Tiếp đoàn trường bạn ở phòng 902', 'Ăn trưa với chị Hạnh bên phòng Đào tạo', 'Phỏng vấn ứng viên Trần Văn Dũng', 'Gặp chị Nguyễn Thị Lan Anh', 'Gặp cô Hoa trường ĐH Sao Mai',
+  'Gặp chị Nguyễn Thị Phương Hoa phòng Tài chính', 'GẶP CÔ HOA VỀ ĐỀ ÁN PHÁT TRIỂN TRUNG TÂM NĂM HỌC TỚI',
   // Các đoạn quanh người, nơi, giờ đều ngắn; phần nói về chủ đề ("về", "để", "trình bày") thì dài bao nhiêu cũng được.
   'Khám răng', 'Khám sức khỏe định kỳ', 'Tái khám mắt', 'Lịch làm việc với đối tác nghiên cứu thị trường Sao Mai', 'Họp phân công nhiệm vụ trực Tết', 'Họp trình phương án kiến trúc với thầy hiệu trưởng',
   'Họp đối chiếu số liệu cuối năm', 'Có mặt tại hội trường Sao Mai cơ sở', 'Họp tiếp nội dung lần trước', 'Gặp thầy Giám đốc trình bày kế hoạch 2027', 'Họp online ABC - Sao Mai',
   'Gặp chị Tâm - CEO Sao Mai vào chiều 12/9', '[Quan trọng] [Zalo] Họp khoa', 'Gặp chị Hà lúc 10h sáng mai tại trung tâm để tư vấn dùng AI cho phòng', 'Họp xem xét hồ sơ mở ngành',
   'Lên phòng hiệu trưởng họp về tiến độ với nhóm dự án', 'Gặp cô Mai về danh sách học viên khóa 34 và khóa 35', 'Lên tầng 9 ăn trưa theo lời mời của thầy hiệu trưởng',
+  'Gặp nhóm chương trình', 'Hội thảo quy trình đào tạo', 'Hội thảo phát triển chương trình', 'Gặp thầy Bình trình bày đề án', 'Hội thảo lịch trình 2027', 'Gặp đội công trình', 'Hội nghị phát động thi đua',
 ];
-const VIEC = `Đi rút tiền|Đi photo hồ sơ|Đi trả sách|Đi công chứng giấy tờ|Lên kịch bản|Lên dự toán|Lên khung chương trình|Lên bảng lương|Qua phòng TCKT nộp hồ sơ
+const VIEC = `Gặp cô Hoa phòng CNTT thống nhất lịch|Gặp cô Hoa phòng CNTT giữ phòng cho đoàn|Gặp cô Hoa phòng TCKT giải trình khoản chi|Gặp cô Hoa phòng Đào tạo thống nhất danh sách giảng viên|Gặp cô Hoa ban hành quy chế
+Tiếp chị Lan bên công ty Minh Long chốt giá|Phỏng vấn ứng viên Trần Văn Dũng ghi hình lại|Gặp anh Nam sở hữu trí tuệ|Gặp em Hoa trường hợp nghỉ học|Gặp cô Hoa viện phí tháng 12|Gặp cô Hoa bộ mẫu phiếu|Gặp anh Nam vụ việc thang máy
+Đi rút tiền|Đi photo hồ sơ|Đi trả sách|Đi công chứng giấy tờ|Lên kịch bản|Lên dự toán|Lên khung chương trình|Lên bảng lương|Qua phòng TCKT nộp hồ sơ
 Lên phòng HC ký giấy|Đến ngân hàng nộp tiền|Gặp chị Hà xin chữ ký|Họp xong gửi biên bản cho phòng|Hẹn chị Lan chốt ngày họp|Trao đổi về báo giá với NCC|Tiếp cận khách hàng mới
 Tập làm slide|Tập đoàn X: gửi báo giá|Dự báo doanh thu quý 1|Dự chi tháng 1|Tham gia đấu thầu|Đến kỳ đóng học phí|Họp: gửi tài liệu cho mọi người|Tham dự hội nghị: đăng ký chỗ
 Gặp anh Bình đưa hồ sơ|Lịch họp tuần sau gửi cô Mai|Đi giặt áo vest|Lên mạng tra giá máy chiếu|Qua kho kiểm kê ghế|Đến cửa hàng xem máy in|Ăn trưa: đặt bàn 6 người|Đón đoàn: chuẩn bị xe
@@ -63,7 +70,8 @@ Họp BGH slide tổng kết năm|Họp hội đồng trường tài liệu bả
 Lịch họp tháng 1 của phòng|Lịch họp giao ban quý 1/2027|Lịch làm việc tuần 52 của BGH|Lịch làm việc tuần tới|Lịch khám sức khỏe cho cán bộ phòng|Gặp cô Hoa thứ Năm trước 17h|Gặp cô Hoa trong tuần trước 17h thứ Sáu|Tham dự khảo sát online của Bộ|Tham dự cuộc thi thiết kế logo|Tham dự đấu thầu gói thiết bị
 Đi công tác Đà Nẵng vé máy bay và phòng|Đi gặp nhà thầu nghiệm thu thang máy|Đi xe trường lên Hòa Lạc nghiệm thu phòng học|Đi công tác Nhật hồ sơ visa|Tiếp đoàn kiểm định minh chứng tiêu chuẩn 5|Đón tân sinh viên phân công cán bộ trực
 Đón đoàn Nhật phương án xe|Ăn trưa cho đoàn Nhật 20 suất|Tập luyện văn nghệ 20/11 danh sách tiết mục|Khám phá tính năng mới|Khám sức khỏe định kỳ cho cán bộ khoa Tin
-[Slide] Họp BGH tháng 12|[Biên bản] Họp giao ban tuần 51|[Hậu cần] Lễ khai giảng K37|[Kịch bản] Lễ bế giảng K36|[Báo cáo] Giao ban tháng 12|[Kinh phí] Tập huấn giảng viên`.split(/[|\n]/).filter(Boolean);
+[Slide] Họp BGH tháng 12|[Biên bản] Họp giao ban tuần 51|[Hậu cần] Lễ khai giảng K37|[Kịch bản] Lễ bế giảng K36|[Báo cáo] Giao ban tháng 12|[Kinh phí] Tập huấn giảng viên
+Gặp chị Hoa đòi nợ|Gặp thầy Bình trình đề án|Gặp cô Mai giục đề thi|Qua hội trường họp kê bàn ghế|Lên trường họp phát phiếu|Đón đầu xu hướng AI|Khám nghiệm hiện trường`.split(/[|\n]/).filter(Boolean);
 
 test('tên cuộc hẹn được nhận ra', () => {
   assert.deepEqual(HEN.filter((t) => !laCuocHen(t)), []);
@@ -81,7 +89,7 @@ const tach = (chu) => chu.split(/[|\n]/);
 const DONG_TU = tach(`nộp|lấy|ký|kí|gửi|trả|nhận|rút|mua|xin|photo|in|công chứng|chuẩn bị|soạn|lập|chốt|đăng ký|hoàn thành|hoàn thiện|thanh toán|bảo dưỡng|sửa|đổi|duyệt|kiểm tra|rà soát|rà|tổng hợp|cập nhật
 xác nhận|phản hồi|báo|nhắn|gọi|hỏi|nhờ|đặt|đưa|chuyển|tìm|bổ sung|điền|đăng|theo dõi|xong|rồi|đóng|giao|lùi|dời|huỷ|hủy|mang|nhắc|mời|thông báo`);
 const DONG_TU_NHOM_GAP = tach(`viết|ghi|làm|xem|quyết toán|hoàn ứng|tạm ứng|thanh lý|đối chiếu|đối soát|mượn|thuê|cài|lắp|tắt|dọn|xử lý|khắc phục|giải quyết|scan|chọn|bố trí|sắp xếp|chỉnh|so sánh|góp ý|cung cấp|liên hệ
-tóm tắt|book|chụp ảnh|thu tiền|thu học phí|thu phí|thu nợ|thu lại|thu hồi|trình hồ sơ|trình văn bản|trình ký|trình duyệt|mở tài khoản|mở lớp|mở thẻ|mở khóa|kiểm kê|kiểm đếm|tải|tạo`);
+tóm tắt|book|chụp ảnh|thu tiền|thu học phí|thu phí|thu nợ|thu lại|thu hồi|trình hồ sơ|trình văn bản|trình ký|trình duyệt|mở tài khoản|mở lớp|mở thẻ|mở khóa|kiểm kê|kiểm đếm|tải|tạo|đòi|giục|kê|phát|trình`);
 const DONG_TU_SAU_DAU = tach(`viết|ghi|làm|xem|đọc|hoàn ứng|tạm ứng|tạo|tải|scan|thu tiền|thu học phí|thu phí|thu quỹ|bố trí|sắp xếp|dựng|tính|xử lý|dọn|thuê|book|chọn|quay|up|liên hệ|góp ý|tóm tắt|cài|chỉnh|dịch|cung cấp|so sánh|thiết kế
 phân ca|phân công|nhập|thay|thêm|đánh giá|tra cứu|review|trình`);
 const CHU_HAN = tach('trước|trc|truoc|hạn|hạn chót|hạn cuối|muộn nhất|chậm nhất|không quá|deadline|đến kỳ|chưa');
@@ -164,6 +172,31 @@ test('hạn chót viết cách khác cũng nhận: trc, chậm nhất, muộn nh
   // Số giờ của việc khác, hoặc không phải giờ, thì không tính.
   for (const [t, gio] of [['gửi tài liệu trước 21h tối nay', '09:00'], ['đăng ký trước 22h thứ Năm', '10:00'], ['báo trước 2 hôm', '14:00'], ['trước 2 giảng viên phản biện', '14:00'], ['nộp trước 14.12', '14:00'],
     ['trước ngày 9', '09:00'], ['đến trước 15p', '15:00'], ['Khóa ngắn hạn 9h khai giảng', '09:00']]) assert.equal(gioLaHanChot(t, gio), false, t);
+});
+
+test('câu đòi kết quả vào giờ đó ("17h phải xong", "anh cần phụ lục lúc 15h", "hạn gửi báo cáo là 16h") cũng là hạn chót', () => {
+  for (const [t, gio] of [
+    ['17h phải xong tài liệu họp em ơi', '17:00'], ['Em hoàn thiện slide, 14h phải có nhé', '14:00'], ['Bản dịch cần gấp, 14h em phải xong', '14:00'], ['Sáng nay 9h em phải có danh sách nhé', '09:00'],
+    ['10h anh cần bản chào giá nhé', '10:00'], ['Chiều nay 5h anh cần số liệu cho họp giao ban', '17:00'], ['5h chiều ban lãnh đạo cần tờ trình', '17:00'],
+    ['Anh cần phụ lục lúc 15h, đừng trễ', '15:00'], ['Dự toán cần xong lúc 15h', '15:00'], ['Phiếu khảo sát phải in xong lúc 17h', '17:00'], ['Kịp 14h gửi slide nhé em', '14:00'], ['Đến 16h mà chưa gửi là không kịp đâu', '16:00'],
+    ['Hạn gửi báo cáo họp giao ban là 16h hôm nay', '16:00'], ['Deadline hồ sơ nghiệm thu 14h nay', '14:00'], ['Hạn chốt CV là 17h', '17:00'], ['Hạn nộp bài: 17h chiều nay', '17:00'], ['Hạn đăng ký đến 16h', '16:00'], ['Thời hạn nộp bài họp là 9h sáng mai', '09:00'],
+    ['Tối nay 9h em gửi nhé', '21:00'], ['17h thu bản kiểm điểm', '17:00'], ['11h đóng góp ý', '11:00'], ['14h chiều mai nộp hồ sơ nghiệm thu nhé', '14:00'], ['Hết 17h hôm nay là đóng cổng nộp bài', '17:00'], ['Đề cương nộp đến 13h là hết', '13:00'],
+    ['10h khai mạc nên 8h phải xong backdrop', '08:00'], ['Hết 17h hôm nay cô mới về', '17:00'], ['Bản dịch 14h xong giúp em nhé', '14:00'],
+  ]) assert.equal(gioLaHanChot(t, gio), true, t);
+  // Trong câu có cả chữ hẹn thì chữ nào gần giờ hơn là nghĩa của giờ đó; cần người có mặt thì vẫn là giờ diễn ra.
+  for (const [t, gio] of [
+    ['Họp 14h anh cần chuẩn bị slide', '14:00'], ['14h có cuộc họp cần chuẩn bị slide', '14:00'], ['Các đơn vị phải cử người dự họp lúc 14h', '14:00'], ['Em cần gặp anh lúc 15h', '15:00'], ['Anh cần trao đổi với em lúc 15h', '15:00'],
+    ['15h anh cần em qua phòng', '15:00'], ['Sáng mai 9h thầy cần có mặt tại hội trường', '09:00'], ['14h em phải đi họp ở Sở', '14:00'], ['14h mọi người phải có mặt đầy đủ', '14:00'], ['10h khai mạc nên 8h phải xong backdrop', '10:00'],
+    ['Link họp 20h anh gửi ở nhóm', '20:00'], ['Buổi nghiệm thu bắt đầu 15h, em cần gửi hồ sơ trước', '15:00'], ['Anh cần tài liệu gấp, 15h họp rồi', '15:00'], ['Khóa ngắn hạn khai giảng lúc 9h', '09:00'], ['Thầy hẹn 16h ở văn phòng', '16:00'],
+    ['Anh cần phụ lục lúc 15h, 15h họp luôn', '15:00'], ['Anh phải ký hợp đồng.\n14h ở phòng 302 nhé', '14:00'], ['Anh phải ký hợp đồng\n14h ở phòng 302 nhé', '14:00'], ['Anh phải ký hợp đồng. 14h ở phòng 302 nhé', '14:00'],
+  ]) assert.equal(gioLaHanChot(t, gio), false, t);
+});
+
+test('việc chỉ ghi buổi: câu đòi kết quả trong buổi đó cũng là hạn chót', () => {
+  const sau = '2026-12-14T12:00:00.000Z';
+  const buoi = (b, tin_goc) => henDaQua(viec({ gio_hen: null, buoi: b, tin_goc }), sau);
+  for (const [b, t] of [['chieu', 'Chiều nay anh cần số liệu cho họp giao ban'], ['sang', 'Sáng nay phải xong tài liệu họp nhé'], ['chieu', 'Hạn gửi báo cáo họp giao ban là chiều nay'], ['chieu', 'Trước chiều nay gửi anh nhé']]) assert.equal(buoi(b, t), false, t);
+  for (const [b, t] of [['chieu', 'Chiều nay họp giao ban nhé'], ['sang', 'Sáng nay họp giao ban, anh cần slide'], ['chieu', 'Chiều nay cần mọi người họp giao ban']]) assert.equal(buoi(b, t), true, t);
 });
 
 // 17:00 giờ Việt Nam ngày 14/12.
