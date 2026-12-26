@@ -444,7 +444,8 @@ test('hai tên chỉ khác số thứ tự hoặc tên riêng là hai việc; s�
     assert.deepEqual([t.r.trung, t.so, t.cu.han_ngay, t.cu.gio_hen], [false, 2, MAI, '09:00'], `${a} / ${b}`);
   }
   for (const [a, b] of [['Họp giao ban khoa 9h', 'Họp giao ban khoa 14h'], ['Họp giao ban thứ Hai', 'Họp giao ban thứ Ba'], ['Nộp báo cáo quý trước 28/12', 'Nộp báo cáo quý trước 30/12'], ['Họp giao ban tuần 52', 'Họp giao ban tuần'],
-    ['Họp giao ban khoa', 'HỌP GIAO BAN KHOA'], ['Gặp cô Hoa', 'Gặp cô Hòa'], ['Gặp cô Nguyễn Thị Hoa', 'Gặp cô Thị Hoa'], ['Họp với Phòng Đào tạo', 'Họp với phòng đào tạo']]) {
+    ['Họp giao ban khoa', 'HỌP GIAO BAN KHOA'], ['Gặp cô Hoa', 'Gặp cô Hòa'], ['Gặp cô Nguyễn Thị Hoa', 'Gặp cô Thị Hoa'], ['Họp với Phòng Đào tạo', 'Họp với phòng đào tạo'],
+    ['Gửi báo cáo tổng kết học kỳ cho khoa', 'Nộp báo cáo tổng kết học kỳ cho khoa'], ['HỌP GIAO BAN KHOA TOÁN SỚM', 'HỌP GIAO BAN KHOA TOÁN MUỘN']]) { // chữ đầu câu, tên viết hoa cả câu: không phải tên riêng
     const t = await thuTin({ tieu_de: a, han_ngay: MAI, gio_hen: '09:00' }, { tieu_de: b, han_ngay: KIA, gio_hen: '14:00' });
     assert.deepEqual([t.r.trung, t.so, t.cu.han_ngay, t.cu.gio_hen], [true, 1, KIA, '14:00'], `${a} / ${b}`);
   }
@@ -468,6 +469,8 @@ test('tin gửi sau khi cuộc họp đã diễn ra, cùng ngày mà không nói
   assert.deepEqual([sau.r.trung, sau.so], [false, 2]);
   const truoc = await thuTin(cu, { tieu_de: 'Họp khoa', han_ngay: homQua }, { thoiDiem: luc('07:30') });
   assert.deepEqual([truoc.r.trung, truoc.so], [true, 1]);
+  const noiBuoi = await thuTin(cu, { tieu_de: 'Họp khoa', han_ngay: homQua, buoi: 'sang' }, { thoiDiem: luc('09:30') }); // "sáng nay họp khoa": vẫn là cuộc đó
+  assert.deepEqual([noiBuoi.r.trung, noiBuoi.so], [true, 1]);
 });
 
 test('chữ của cờ nghi trùng nêu ngày giờ và tình trạng của việc kia', async () => {
@@ -498,6 +501,7 @@ test('bấm Gộp: ngày giờ mới chuyển sang việc cũ đang mở, việc
   assert.deepEqual(mo.kq.du, { ok: true, viec_id: mo.id, tieu_de: 'Gửi hợp đồng cho đối tác', truoc: { han_ngay: MAI, gio_hen: '09:00', buoi: null } });
   assert.deepEqual([mo.viecCu, mo.viecMoi.trang_thai], [{ trang_thai: 'mo', han_ngay: KIA, gio_hen: '14:00' }, 'huy']);
   assert.match(mo.db.prepare("SELECT ly_do FROM viec_su_kien WHERE loai = 'huy' AND viec_id = ?").get(mo.r.id).ly_do, new RegExp(`^Trùng việc #${mo.id}$`));
+  assert.equal(mo.db.prepare("SELECT noi_dung FROM viec_su_kien WHERE loai = 'tin_trung' AND viec_id = ?").get(mo.id)?.noi_dung, `Gộp việc #${mo.r.id} vào việc này: Gửi bản hợp đồng đã ký cho phòng kế toán`);
   const xong = await dung('xong');
   assert.deepEqual([xong.kq.ma, xong.kq.du.truoc, xong.viecCu, xong.viecMoi.trang_thai], [200, null, { trang_thai: 'xong', han_ngay: MAI, gio_hen: '09:00' }, 'huy']);
   // Không có cờ, đã đóng, hoặc của tổ chức khác thì không làm gì.

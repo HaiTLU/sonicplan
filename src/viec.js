@@ -111,7 +111,7 @@ export function timTrung(tieuDe, cacViec, cungNguon = null, luc = null) {
     const diem = doGiong(v.tieu_de, tieuDe);
     const nguong = cungNguon && v.nguon_khoa === cungNguon ? NGUONG_TRUNG_CUNG_NGUON : NGUONG_TRUNG;
     if (diem < nguong || diem <= diemTot) continue;
-    if (khacRieng(v.tieu_de, tieuDe) && !(luc && v.gio_hen && luc === `${v.han_ngay} ${v.gio_hen}`)) continue;
+    if (khacRieng(v.tieu_de, tieuDe) && luc !== `${v.han_ngay} ${v.gio_hen}`) continue;
     tot = v; diemTot = diem;
   }
   return tot;
