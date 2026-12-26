@@ -82,6 +82,7 @@ test('chọn dự án: tin có dấu thì so có dấu, đoạn viết không d�
   assert.equal(ra('anh gui em bao gia kho sach moi nhe \u2764\uFE0F'), 2);
   assert.equal(ra('Gửi em danh sach hoc vien nhé'), 1);
   assert.equal(ra('Lên hoa lac nhé'), 2, 'từ khóa người dùng gõ không dấu');
+  assert.equal(ra('Gửi báo giá kho sach moi nhé'), 2, 'cụm từ ba tiếng thì không xét tiếng liền kề');
   assert.equal(ra('Học viện gửi công văn'), null);
   // Cụm hai tiếng không dấu nằm giữa hai chữ có dấu thường là chữ khác: "thông tin chi tiết" không nêu từ khóa "tín chỉ".
   const tc = (chu) => chonDuAn([{ id: 5, ten: 'Lớp đêm', tu_khoa: ['tín chỉ'] }], null, chu).id;
