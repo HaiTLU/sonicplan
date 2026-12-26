@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chamViecToChuc, docKetQuaCham, heSoHoc, mucTai, phutThuc, tinhHieuSuat } from '../src/hieu-suat.js';
+import { chamViecToChuc, docKetQuaCham, heSoHoc, layHieuSuat, mucTai, phutThuc, tinhHieuSuat } from '../src/hieu-suat.js';
 import { d1, dungCsdl } from './csdl-thu.js';
 
 // Giờ UTC; 03:00Z = 10:00 giờ Việt Nam.
@@ -31,6 +31,20 @@ test('hiệu suất: đếm xong theo ngày, trung bình, đúng hạn theo hạ
   assert.equal(hs.tai.muc, 'qua_tai');
   assert.ok(hs.tai.canh_bao);
   assert.equal(hs.mo[0].id, 4);
+});
+
+test('quá tải: không cộng giờ của cuộc hẹn đã diễn ra, câu cảnh báo nói rõ gồm cả việc trễ', async () => {
+  const db = dungCsdl();
+  db.exec("INSERT INTO to_chuc (id, ten, tao_luc) VALUES ('t', 'T', '2026-01-01')");
+  const them = db.prepare("INSERT INTO viec (to_chuc_id, tieu_de, trang_thai, han_ngay, gio_hen, do_nang, phut_uoc, tao_luc, cap_nhat_luc) VALUES ('t', ?, 'mo', ?, ?, 'vua', ?, '2026-10-01T00:00:00.000Z', 'x')");
+  for (let i = 1; i <= 9; i++) them.run(`Họp với đơn vị ${i}`, `2026-10-0${i}`, '09:00', 60);
+  them.run('Soạn đề cương', '2026-10-12', null, 45);
+  const luc = '2026-10-12T05:00:00.000Z';
+  const tai = (await layHieuSuat({ CSDL: d1(db) }, 't', luc)).tai;
+  assert.equal(tai.so_viec_hom_nay, 1);
+  assert.equal(tai.canh_bao, null);
+  them.run('Nộp hồ sơ thầu', '2026-10-08', null, 480);
+  assert.match((await layHieuSuat({ CSDL: d1(db) }, 't', luc)).tai.canh_bao, /^Việc có hạn đến hôm nay cần khoảng 8\.8 giờ/);
 });
 
 test('mức tải và thời gian thực', () => {

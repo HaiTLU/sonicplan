@@ -2,8 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { docGoiY, loiNhacTachViec } from '../src/ai.js';
-import { banTinNgay, dungBanTin, gioDayDuVN } from '../src/ban-tin.js';
+import { banTinNgay, baoCaoTuan, dungBanTin, gioDayDuVN } from '../src/ban-tin.js';
 import { maHoa } from '../src/ma-hoa.js';
+import { tongHopChoToChuc } from '../src/tong-hop.js';
 import { d1, dungCsdl } from './csdl-thu.js';
 
 const viec = [
@@ -41,7 +42,7 @@ test('quá hạn: nêu tối đa 5 việc, có sao đứng trước, rồi việ
 });
 
 // Bản tin chạy thật trên cơ sở dữ liệu thử; AI và Telegram là bản giả. Trả { tin: chữ đã gửi Telegram, ai: chữ đã đưa AI lập kế hoạch ngày }.
-async function guiThu(luc, ds) {
+async function guiThu(luc, ds, chay = banTinNgay) {
   const db = dungCsdl();
   const khoa = Buffer.alloc(32, 7).toString('base64');
   db.exec("INSERT INTO to_chuc (id, ten, tao_luc) VALUES ('t', 'T', '2026-01-01')");
@@ -53,13 +54,14 @@ async function guiThu(luc, ds) {
       .run(i + 1, v.ten, v.han ?? null, v.gio ?? null, v.buoi ?? null, v.sao ? 1 : 0, v.goc ? i + 1 : null, v.tao || '2026-12-01T00:00:00.000Z');
     if (v.goc) db.prepare(`INSERT INTO tin_nhan (id, to_chuc_id, nguon, ma_goc, noi_dung, thoi_diem, tao_luc) VALUES (?, 't', 'zalo', ?, ?, 'x', 'x')`).run(i + 1, `g${i}`, v.goc);
     if (v.mo_lai) db.prepare(`INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, luc) VALUES ('t', ?, 'mo_lai', ?)`).run(i + 1, v.mo_lai);
+    if (v.sua_han) db.prepare(`INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, luc, ly_do) VALUES ('t', ?, 'sua_han', ?, ?)`).run(i + 1, v.sua_han, v.ly_do ?? null);
   });
   const tin = [];
   const ai = [];
   const env = { CSDL: d1(db), KHOA_MA_HOA: khoa, AI: { run: async (_m, o) => { ai.push(o.messages.at(-1).content); return { response: '- Làm việc này trước' }; } } };
   const that = globalThis.fetch;
   globalThis.fetch = async (u, o) => { tin.push(JSON.parse(o.body).text || ''); return new Response('{"ok":true,"result":{}}'); };
-  try { await banTinNgay(env, luc); } finally { globalThis.fetch = that; }
+  try { await chay(env, luc); } finally { globalThis.fetch = that; }
   return { tin: tin.join('\n===\n'), ai: ai.join('\n===\n') };
 }
 const H17 = '2026-12-14T10:00:00.000Z';
@@ -71,16 +73,47 @@ test('17h: cuộc hẹn đã qua không hiện nữa; việc phải làm cùng g
     { ten: 'Dự lễ khai giảng', han: '2026-12-14', buoi: 'sang' },
     { ten: 'Nộp báo cáo quý', han: '2026-12-14', gio: '09:00' },
     { ten: 'Gặp anh Bình', han: '2026-12-14', gio: '19:00' },
+    { ten: 'Gặp cô Hoa phòng Đào tạo', han: '2026-12-14', gio: '15:00', goc: 'Anh gặp cô Hoa trước 15h nhé' },
     { ten: 'Có mặt ở hội trường', han: '2026-12-14', gio: '15:00', goc: 'Mọi người có mặt trước 15h nhé' },
     { ten: 'Họp nhóm mở lại', han: '2026-12-14', gio: '08:00', mo_lai: '2026-12-14T05:00:00.000Z' },
   ]);
-  assert.doesNotMatch(tin, /Họp giao ban|Dự lễ/);
-  for (const ten of ['Nộp báo cáo quý', 'Gặp anh Bình', 'Có mặt ở hội trường', 'Họp nhóm mở lại']) assert.match(tin, new RegExp(ten));
+  assert.doesNotMatch(tin, /Họp giao ban|Dự lễ|Có mặt/);
+  for (const ten of ['Nộp báo cáo quý', 'Gặp anh Bình', 'Gặp cô Hoa', 'Họp nhóm mở lại']) assert.match(tin, new RegExp(ten));
   assert.match(tin, /Hạn hôm nay \(4\)/);
   assert.equal((await guiThu(H17, [{ ten: 'Họp giao ban', han: '2026-12-14', gio: '09:00' }])).tin, '', 'chỉ còn cuộc hẹn đã qua thì không gửi tin');
 });
 
-test('8h: cuộc hẹn hôm trước không nằm ở Quá hạn, không vào kế hoạch ngày; việc hôm nay đứng đầu, không bị việc trễ đẩy ra', async () => {
+test('cuộc hẹn cũ mà người dùng tự kéo sang hôm nay sau giờ hẹn thì vẫn nêu; lần dọn dữ liệu trả hạn thật thì không', async () => {
+  const { tin } = await guiThu(H17, [
+    { ten: 'Họp nhóm A', han: '2026-12-14', gio: '09:00', sua_han: '2026-12-14T07:00:00.000Z' },
+    { ten: 'Họp nhóm B', han: '2026-12-14', gio: '09:00', sua_han: '2026-12-12T07:00:00.000Z' },
+    { ten: 'Họp nhóm C', han: '2026-12-12', gio: '09:00', sua_han: '2026-12-14T07:00:00.000Z', ly_do: '[Sửa dữ liệu] Trả hạn thật' },
+  ]);
+  assert.match(tin, /Họp nhóm A/);
+  assert.doesNotMatch(tin, /Họp nhóm [BC]/);
+});
+
+test('báo cáo tuần: đếm và nêu tên việc quá hạn như bản tin, không tính cuộc hẹn đã diễn ra', async () => {
+  const { tin, ai } = await guiThu(H8, [
+    ...Array.from({ length: 9 }, (_, i) => ({ ten: `Họp với đơn vị ${i + 1}`, han: `2026-12-0${i + 1}`, gio: '09:00', tao: '2026-11-20T00:00:00.000Z' })),
+    { ten: 'Nộp hồ sơ thầu', han: '2026-12-10' }, { ten: 'Soạn đề cương', han: '2026-12-11' }, { ten: 'Ký hợp đồng', han: '2026-12-20' },
+  ], baoCaoTuan);
+  assert.match(tin, /trong đó quá hạn: 2\n/);
+  assert.match(ai, /Nộp hồ sơ thầu/);
+  assert.doesNotMatch(ai, /Họp với đơn vị/);
+});
+
+test('bản tổng hợp: dữ liệu đưa AI không có cuộc hẹn đã qua, việc hôm nay đứng trước việc trễ', async () => {
+  const { ai } = await guiThu(H8, [
+    { ten: 'Họp giao ban', han: '2026-12-12', gio: '09:00' }, { ten: 'Nộp hồ sơ thầu', han: '2026-12-10' }, { ten: 'Soạn đề cương', han: '2026-12-14' },
+  ], (env, luc) => tongHopChoToChuc(env, 't', luc));
+  const du = JSON.parse(ai);
+  assert.deepEqual(du.viecMo.map((v) => v.tieu_de), ['Soạn đề cương', 'Nộp hồ sơ thầu']);
+  assert.deepEqual(du.viecQuaHan, ['Nộp hồ sơ thầu']);
+  assert.deepEqual(Object.keys(du.viecMo[0]).sort(), ['gio_hen', 'han_ngay', 'nhom', 'tieu_de', 'uu_tien'], 'không đưa cột nội bộ hay tin gốc cho AI');
+});
+
+test('8h: cuộc hẹn hôm trước không nằm ở Quá hạn, không vào kế hoạch ngày; việc hôm nay đứng đầu, việc trễ chỉ gồm các việc bản tin đã nêu', async () => {
   const { tin, ai } = await guiThu(H8, [
     ...Array.from({ length: 45 }, (_, i) => ({ ten: `Việc trễ ${i + 1}`, han: '2026-12-10' })),
     { ten: 'Tập gym với Dũng', han: '2026-12-13', gio: '18:30' },
@@ -92,9 +125,12 @@ test('8h: cuộc hẹn hôm trước không nằm ở Quá hạn, không vào k�
   assert.doesNotMatch(tin + ai, /Tập gym/);
   assert.match(tin, /Quá hạn \(45\):/);
   assert.match(tin, /Kế hoạch hôm nay:\n- Làm việc này trước/);
-  const dong = ai.split('\n').filter((d) => /^- .* \| hạn /.test(d));
-  assert.equal(dong.length, 40);
-  assert.deepEqual(dong.slice(0, 2).map((d) => d.split(' |')[0]).sort(), ['- Họp khoa', '- Soạn đề cương']);
+  const dong = ai.split('\n').filter((d) => /^- .* \| hạn /.test(d)).map((d) => d.split(' |')[0]);
+  assert.deepEqual(dong.slice(0, 2).sort(), ['- Họp khoa', '- Soạn đề cương']);
+  const tre = tin.split('\n').filter((d) => /^- Việc trễ \d+/.test(d)).map((d) => d.split(' (hạn')[0]);
+  assert.equal(tre.length, 5);
+  assert.deepEqual(dong.filter((d) => /Việc trễ/.test(d)), tre, 'kế hoạch ngày không nêu thêm việc trễ ngoài 5 việc bản tin đã nêu');
+  assert.ok(dong.includes('- Ký hợp đồng') && dong.includes('- Việc chưa có hạn'));
 });
 
 test('giờ Việt Nam dạng HH:mm dd/MM', () => {

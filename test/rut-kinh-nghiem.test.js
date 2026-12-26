@@ -87,7 +87,11 @@ test('im lặng: chỉ tính việc AI tạo sau mốc bắt đầu, đủ 7 ng�
   db.prepare("INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, luc) VALUES ('tc1', 6, 'tao', 'x', '2026-11-05T00:00:00.050Z')").run();
   db.prepare("INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, luc) VALUES ('tc1', 6, 'sua_ten', 'x', '2026-11-06T00:00:00.000Z')").run();
   db.prepare("INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, luc) VALUES ('tc1', 2, 'nghi_trung', 'x', '2026-11-05T00:00:00.060Z')").run();
+  // Cuộc hẹn đã diễn ra thì người dùng không cần bấm gì: không phải việc bị bỏ mặc.
+  themViecThu(db, 7, 'zalo', '2026-11-05T00:00:00.000Z');
+  db.exec("UPDATE viec SET tieu_de = 'Họp nhóm', han_ngay = '2026-11-06', gio_hen = '09:00' WHERE id = 7");
   assert.equal(await ghiTinHieuImLang(env, 'tc1', bay), 1);
+  assert.deepEqual(db.prepare("SELECT viec_id FROM nhat_ky_hanh_dong WHERE loai = 'im_lang'").all().map((r) => r.viec_id), [2]);
   assert.equal(await ghiTinHieuImLang(env, 'tc1', bay), 0);
 });
 test('rút kinh nghiệm: ra thói quen, đề xuất vào danh sách chờ duyệt, chạy lại không trùng', async () => {
@@ -145,6 +149,59 @@ test('lần dọn dữ liệu (lý do mở đầu "[Sửa dữ liệu]") không 
   };
   assert.deepEqual(await dem('[Sửa dữ liệu] Trùng việc khác'), { viec_da_sua: 0, ty_le_sua: 0, thoi_quen: [], hieu_qua: 0, chat_luong: [0, 0, 0, 0], bang_dieu_khien: 0, so_viec: 12 });
   assert.deepEqual(await dem('Tôi không làm việc này'), { viec_da_sua: 30, ty_le_sua: 12, thoi_quen: ['hay_doi', 'hay_bo'], hieu_qua: 12, chat_luong: [6, 6, 6, 6], bang_dieu_khien: 30, so_viec: 12 });
+});
+
+test('lần dọn dữ liệu có chữ nhạy cảm trong lý do: chữ bị chặn, nhãn vẫn giữ nên vẫn không vào lịch sử học', async () => {
+  const { env, db } = await dung();
+  themViecThu(db, 1, 'zalo', new Date().toISOString());
+  assert.equal((await suaViec(env, 'tc1', 1, { trang_thai: 'huy', ly_do: '[Sửa dữ liệu] Trùng việc gửi số tài khoản cho phòng Tài chính' })).status, 200);
+  for (const bang of ['viec_su_kien', 'nhat_ky_hanh_dong']) {
+    const ghi = db.prepare(`SELECT ly_do FROM ${bang} WHERE viec_id = 1 AND ly_do IS NOT NULL`).all().map((r) => r.ly_do);
+    assert.deepEqual(ghi, ['[Sửa dữ liệu] [đã chặn]'], bang);
+  }
+  assert.doesNotMatch(JSON.stringify(db.prepare('SELECT * FROM viec_su_kien').all()), /tài khoản/);
+  assert.equal((await docViecDaSua(env, 'tc1', 50)).length, 0);
+  // Lý do thường có chữ nhạy cảm vẫn bị chặn trọn như cũ.
+  themViecThu(db, 2, 'zalo', new Date().toISOString());
+  await suaViec(env, 'tc1', 2, { trang_thai: 'huy', ly_do: 'gửi số tài khoản rồi' });
+  assert.equal(db.prepare('SELECT ly_do FROM viec_su_kien WHERE viec_id = 2').get().ly_do, '[đã chặn]');
+});
+
+test('lần dọn dữ liệu không xóa dấu "không ai đụng tới" và không đè lên lần người dùng tự hủy', async () => {
+  const { env, db } = await dung();
+  db.exec("INSERT INTO du_an (id, to_chuc_id, ten, tao_luc) VALUES (1, 'tc1', 'Dự án A', 'x')");
+  const truoc = (n) => new Date(Date.now() - n * 86400000).toISOString();
+  await ghiTinHieuImLang(env, 'tc1', truoc(20)); // đặt mốc bắt đầu
+  for (const id of [1, 2, 3]) themViecThu(db, id, 'zalo', truoc(9));
+  assert.equal((await suaViec(env, 'tc1', 1, { du_an_id: 1, ly_do: '[Sửa dữ liệu] Xếp đúng dự án' })).status, 200);
+  assert.equal((await suaViec(env, 'tc1', 2, { du_an_id: 1 })).status, 200); // người dùng tự xếp: có người đụng tới
+  assert.equal(await ghiTinHieuImLang(env, 'tc1'), 2);
+  assert.deepEqual(db.prepare("SELECT viec_id FROM nhat_ky_hanh_dong WHERE loai = 'im_lang' ORDER BY viec_id").all().map((r) => r.viec_id), [1, 3]);
+
+  await suaViec(env, 'tc1', 3, { trang_thai: 'huy' }); // người dùng tự hủy, không ghi lý do
+  await suaViec(env, 'tc1', 3, { trang_thai: 'huy', ly_do: '[Sửa dữ liệu] Trùng việc khác' });
+  assert.equal(db.prepare("SELECT ly_do FROM viec_su_kien WHERE viec_id = 3 AND loai = 'huy'").get().ly_do, null);
+  assert.equal((await docViecDaSua(env, 'tc1', 50)).filter((d) => d.startsWith('- Hủy việc')).length, 1);
+});
+
+test('chỉ số "Đúng dự án" không tăng nhờ lần dọn dữ liệu', async () => {
+  const { env, db } = await dung();
+  db.exec("INSERT INTO du_an (id, to_chuc_id, ten, tao_luc) VALUES (1, 'tc1', 'Dự án A', 'x'), (2, 'tc1', 'Dự án B', 'x')");
+  const luc = new Date(Date.now() - 3600000).toISOString();
+  const chiSo = async () => { const c = (await tinhChatLuongTachViec(env, 'tc1', { tu: '2020-01-01', den: '9999' })).chi_so.find((x) => x.ma === 'dung_du_an'); return [c.tu_so, c.mau_so]; };
+  for (let i = 1; i <= 10; i++) { themViecThu(db, i, 'zalo', luc); db.prepare('UPDATE viec SET du_an_id = 1 WHERE id = ?').run(i); }
+  for (let i = 11; i <= 20; i++) themViecThu(db, i, 'zalo', luc); // AI để trống dự án
+  for (const i of [1, 2, 3]) await suaViec(env, 'tc1', i, { du_an_id: 2 }); // người dùng sửa
+  assert.deepEqual(await chiSo(), [3, 10]);
+  for (let i = 11; i <= 20; i++) await suaViec(env, 'tc1', i, { du_an_id: 2, ly_do: '[Sửa dữ liệu] Xếp dự án' });
+  assert.deepEqual(await chiSo(), [3, 10], 'việc AI để trống, Claude xếp giúp thì không nói gì về AI');
+  await suaViec(env, 'tc1', 4, { du_an_id: 2, ly_do: '[Sửa dữ liệu] Xếp lại dự án' });
+  assert.deepEqual(await chiSo(), [3, 9], 'việc AI đã xếp mà Claude chuyển giúp: bỏ khỏi cả hai phía');
+  await suaViec(env, 'tc1', 1, { du_an_id: 1, ly_do: '[Sửa dữ liệu] Xếp lại dự án' });
+  assert.deepEqual(await chiSo(), [3, 9], 'người dùng đã sửa thì vẫn tính là AI sai');
+  for (const i of [18, 19, 20]) await suaViec(env, 'tc1', i, { trang_thai: 'huy', ly_do: '[Sửa dữ liệu] Trùng việc khác' });
+  const dungViec = (await tinhChatLuongTachViec(env, 'tc1', { tu: '2020-01-01', den: '9999' })).chi_so.find((x) => x.ma === 'dung_viec');
+  assert.deepEqual([dungViec.tu_so, dungViec.mau_so], [0, 17], 'việc trùng do Claude gộp cũng không tính');
 });
 
 test('đo hiệu quả lời dặn: giảm, không giảm, chưa đủ ngày hoặc thiếu mẫu', async () => {

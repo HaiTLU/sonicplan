@@ -5,10 +5,13 @@ export const NGUON_HANH_DONG = ['telegram', 'web', 'he_thong'];
 const TOI_DA_CHU = 200;
 
 // Lần dọn dữ liệu do Claude làm theo lệnh người dùng (qua MCP) có lý do mở đầu bằng nhãn này. Đó không phải người dùng sửa lỗi của AI,
-// nên mọi chỗ học từ lịch sử phải bỏ qua. laSuaDuLieu dùng cho nhat_ky_hanh_dong, câu SQL dùng cho bảng viec_su_kien đặt tên e.
+// nên mọi chỗ học từ lịch sử phải bỏ qua. Câu SQL nhận tên bảng (viec_su_kien hoặc nhat_ky_hanh_dong) đang dùng trong truy vấn.
 const NHAN_SUA_DU_LIEU = '[Sửa dữ liệu]';
 export const laSuaDuLieu = (lyDo) => String(lyDo || '').startsWith(NHAN_SUA_DU_LIEU);
-export const KHONG_PHAI_SUA_DU_LIEU = `COALESCE(e.ly_do, '') NOT LIKE '${NHAN_SUA_DU_LIEU}%'`;
+export const khongPhaiSuaDuLieu = (bang) => `COALESCE(${bang}.ly_do, '') NOT LIKE '${NHAN_SUA_DU_LIEU}%'`;
+export const KHONG_PHAI_SUA_DU_LIEU = khongPhaiSuaDuLieu('e');
+// Lý do có chữ nhạy cảm thì thay bằng dấu chặn, nhưng giữ nhãn dọn dữ liệu, nếu không lần dọn lại bị học như người dùng sửa.
+export const chanLyDo = (lyDo) => (laSuaDuLieu(lyDo) ? `${NHAN_SUA_DU_LIEU} [đã chặn]` : '[đã chặn]');
 
 const cat = (v) => (v == null || v === '' ? null : String(v).slice(0, TOI_DA_CHU));
 

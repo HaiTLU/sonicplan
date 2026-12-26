@@ -10,6 +10,7 @@ import { ghiTruyCap } from './du-lieu.js';
 import { docCaiDat, ghiCaiDat, ghiTinHieu } from './hop-tin.js';
 import { kiemViec, suaViec } from './api/viec.js';
 import { bam, maNgauNhien, ngayVN } from './tien-ich.js';
+import { thuTuDoc } from './viec-qua-gio.js';
 import { themViec, viecGiongKhiThemTay } from './viec.js';
 
 const KHOA_BAM = 'mcp_bam';
@@ -72,7 +73,7 @@ async function tongQuan(env, tc) {
   const tin = await env.CSDL.prepare('SELECT COUNT(*) AS so FROM tin_nhan WHERE to_chuc_id = ?1 AND an = 0 AND da_xem = 0').bind(tc).first();
   const { results: gap } = await env.CSDL.prepare(
     `SELECT id, tieu_de, han_ngay, gio_hen FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND han_ngay IS NOT NULL AND han_ngay <= ?2
-     ORDER BY han_ngay, gio_hen IS NULL, gio_hen LIMIT 20`,
+     ORDER BY ${thuTuDoc('?2')} LIMIT 20`,
   ).bind(tc, homNay).all();
   return {
     hom_nay: homNay,

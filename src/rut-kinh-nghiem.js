@@ -1,9 +1,10 @@
 // Rút kinh nghiệm từ nhật ký hành động (migration 0049): tìm thói quen lặp của người dùng.
 // Hàm phân tích là hàm thuần. Ứng viên lời dặn chỉ là ĐỀ XUẤT: đi qua rào chắn (rao-chan-hoc.js) và chờ người duyệt.
 
-import { docHanhDong, ghiHanhDong, KHONG_PHAI_SUA_DU_LIEU, laSuaDuLieu } from './nhat-ky-hanh-dong.js';
+import { docHanhDong, ghiHanhDong, KHONG_PHAI_SUA_DU_LIEU, khongPhaiSuaDuLieu, laSuaDuLieu } from './nhat-ky-hanh-dong.js';
 import { docCaiDat, ghiCaiDat } from './hop-tin.js';
 import { ngayVN } from './tien-ich.js';
+import { COT_HEN, henDaQua, TU_VIEC } from './viec-qua-gio.js';
 
 export const KY_XET_NGAY = 14; // xét hành động trong ngần này ngày
 export const MAU_TOI_THIEU = 5; // ít hơn thế thì chưa đủ để gọi là thói quen
@@ -71,15 +72,15 @@ export async function ghiTinHieuImLang(env, tc, bayGio = new Date().toISOString(
   if (!batDau) { await ghiCaiDat(env, tc, KHOA_BAT_DAU, bayGio); batDau = bayGio; }
   const han = new Date(Date.parse(bayGio) - NGAY_IM_LANG * 86400000).toISOString();
   const { results } = await env.CSDL.prepare(
-    `SELECT v.id FROM viec v WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'mo' AND COALESCE(v.nguon, 'tay') <> 'tay'
+    `SELECT ${COT_HEN} FROM ${TU_VIEC} WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'mo' AND COALESCE(v.nguon, 'tay') <> 'tay'
        AND v.tao_luc >= ?2 AND v.tao_luc <= ?3
-       AND NOT EXISTS (SELECT 1 FROM nhat_ky_hanh_dong h WHERE h.to_chuc_id = v.to_chuc_id AND h.viec_id = v.id)
+       AND NOT EXISTS (SELECT 1 FROM nhat_ky_hanh_dong h WHERE h.to_chuc_id = v.to_chuc_id AND h.viec_id = v.id AND ${khongPhaiSuaDuLieu('h')})
        AND NOT EXISTS (SELECT 1 FROM viec_su_kien e WHERE e.to_chuc_id = v.to_chuc_id AND e.viec_id = v.id AND e.luc > v.tao_luc
-         AND e.loai NOT IN ('tao', 'nghi_trung'))
-     LIMIT 200`,
+         AND e.loai NOT IN ('tao', 'nghi_trung') AND ${KHONG_PHAI_SUA_DU_LIEU})`,
   ).bind(tc, batDau, han).all();
-  for (const r of results) await ghiHanhDong(env, tc, { nguon: 'he_thong', loai: 'im_lang', viecId: r.id, luc: bayGio });
-  return results.length;
+  const im = results.filter((v) => !henDaQua(v, bayGio)).slice(0, 200); // cuộc hẹn đã diễn ra thì không cần ai bấm gì
+  for (const v of im) await ghiHanhDong(env, tc, { nguon: 'he_thong', loai: 'im_lang', viecId: v.id, luc: bayGio });
+  return im.length;
 }
 
 // Chạy hằng ngày: ghi im lặng, phân tích 14 ngày, lưu thẻ "thói quen". Ứng viên lời dặn do hàm gọi quyết định (themUngVienTuMau).
