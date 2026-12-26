@@ -15,7 +15,7 @@ import { cat, chuanHoa, doGiong, khungGio, lucVN, ngayVN } from './tien-ich.js';
 import { chonDuAn, docDuAn, ghiSuKien } from './du-an.js';
 import { moTaViec, taoThongBao } from './thong-bao.js';
 import { TOI_DA_MOI_LUOT as TOI_DA_HOI, taoCauHoi, taoCauHoiThem } from './hoi-y-kien.js';
-import { cauXacNhan, chiLichSu, DANG_GOP, dongViecMay, ghiMayGop, ghiMayXepDuAn, GOI_Y_DONG, hopTenViec, MAY_DA_DONG, nguoiNhanKhac } from './may-tu-lam.js';
+import { cauXacNhan, chiLichSu, chuaChac, DANG_GOP, dongViecMay, ghiMayGop, ghiMayXepDuAn, GOI_Y_DONG, hopTenViec, MAY_DA_DONG, nguoiNhanKhac } from './may-tu-lam.js';
 import { boGhiHanChot, COT_HEN, coTheLaHen, docViecMo, GHI_HAN_CHOT, ghiHanChot, henDaQua, laCuocHen, laHanChot, laHen, TU_VIEC } from './viec-qua-gio.js';
 
 // Tiêu đề giống từ 80% với một việc đang mở trong 60 ngày (hoặc vừa xong 3 ngày) thì coi là trùng.
@@ -419,8 +419,8 @@ async function xetDong(env, toChucId, viecId, t) {
      SELECT v.id, v.tieu_de, v.giao_cho, cuoc.thoi_diem > ?3 AS co_sau, ${DANG_GOP} AS dang_gop FROM viec v JOIN cuoc ON cuoc.id = v.tin_nhan_id
      WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'mo' AND cuoc.khoa NOT LIKE 'nhom%' AND cuoc.khoa = (SELECT khoa FROM cuoc WHERE id = ?2)`,
   ).bind(toChucId, t.id, t.thoi_diem).all();
-  const [v, them] = results.filter((x) => !x.giao_cho && hopTenViec(xn.loai, x.tieu_de, xn.vat, xn.cau));
-  if (them || v?.id !== viecId || v.co_sau || v.dang_gop || laCuocHen(v.tieu_de) || nguoiNhanKhac(v.tieu_de, t.nguoi_gui)) return null;
+  const [v, them] = results.filter((x) => !x.giao_cho && hopTenViec(xn.loai, x.tieu_de, xn.vat));
+  if (them || v?.id !== viecId || v.co_sau || v.dang_gop || laCuocHen(v.tieu_de) || nguoiNhanKhac(v.tieu_de, t.nguoi_gui) || chuaChac(xn.loai, v.tieu_de, xn.cau)) return null;
   return { id: v.id, tieu_de: v.tieu_de, cau: xn.cau };
 }
 
@@ -511,7 +511,7 @@ export function laTinVun(t) {
 }
 
 // Chữ ký thư: từ một dòng chỉ có lời chào cuối ("Trân trọng,", "Best regards", "--") tới hết. "Trân trọng kính mời thầy dự..." là lời của thư.
-const CHU_KY_THU = /\n[^\S\n]*(?:--|(?:trân trọng|thân(?: mến| ái| chào)?|kính thư|kính chào|(?:(?:best|kind|warm) )?regards|sincerely)(?: (?:cảm ơn|kính chào|và cảm ơn))?[,.!]?)[^\S\n]*(?:\n[\s\S]*)?$/iu;
+const CHU_KY_THU = /\n[^\S\n]*(?:--|(?:trân trọng|thân mến|thân ái|kính thư|kính chào|(?:(?:best|kind|warm) )?regards|sincerely)(?: (?:cảm ơn|kính chào|và cảm ơn))?[,.!]?)[^\S\n]*(?:\n[\s\S]*)?$/iu;
 
 // Lõi xử lý một lô tin: AI đọc cùng ghi nhớ, tạo việc, lưu ghi nhớ. Dùng cho tin trong hộp tin và cho tin nhắn trực tiếp.
 // tin: [{ id (hoặc null), nguon, nguoi_gui, nhom, tieu_de, noi_dung, thoi_diem }]. Trả { soViec, viec: [{ id, tieu_de, han_ngay, gio_hen, trung }] }.

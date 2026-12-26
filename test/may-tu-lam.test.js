@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { d1, dungCsdl } from './csdl-thu.js';
-import { cauXacNhan, dongViecMay, hopTenViec } from '../src/may-tu-lam.js';
+import { cauXacNhan, dongViecMay, chuaChac, hopTenViec } from '../src/may-tu-lam.js';
 import { dsDeXuat, hoanTacMayLam } from '../src/de-xuat-tro-ly.js';
 import { apDungTraLoi } from '../src/hoi-y-kien.js';
 import { suaViec } from '../src/api/viec.js';
@@ -93,10 +93,19 @@ test('loại câu phải hợp với tên việc: "nhận được rồi" chỉ 
   for (const t of ['Gửi danh mục cho chị Hoa duyệt rồi đặt mua', 'Gửi danh mục cho chị Hoa duyệt rồi báo kho', 'Gửi chị Hoa hồ sơ, sau đó đặt lịch họp', 'Soạn công văn rồi gửi chị Hoa rồi lưu hồ sơ']) for (const loaiCau of ['nhan', 'thay']) assert.equal(hopTenViec(loaiCau, t), false, `${t}: gửi xong còn bước nữa`);
   assert.equal(hopTenViec('thay', 'Mở quyền truy cập web cho Dũng'), true);
   assert.equal(hopTenViec('thay', 'Gửi lại đường dẫn cho Dũng'), true);
-  for (const t of ['Sửa lỗi đăng nhập giúp chị Hoa', 'Xử lý lỗi trang mượn sách', 'Tạo tài khoản thư viện cho chị Hoa', 'Đổi mật khẩu web cho Dũng', 'Thêm chị Hoa vào nhóm Drive', 'Hỗ trợ chị Hoa vào thư mục chung', 'Khôi phục tệp cho chị Hoa']) assert.equal(hopTenViec('thay', t), true, t);
-  for (const t of ['Sửa hợp đồng cho chị Hoa', 'Sửa danh sách lớp A theo góp ý', 'Xử lý đơn của chị Hoa', 'Đổi lịch trực giúp chị Hoa', 'Thêm hai mục vào báo cáo', 'Hỗ trợ chị Hoa soạn báo cáo', 'Tạo danh sách lớp A']) assert.equal(hopTenViec('thay', t), false, `${t}: mới mở được tệp, việc chưa làm`);
   for (const t of ['Rà soát danh mục', 'Kiểm tra số liệu mượn sách giúp chị Hoa', 'Cập nhật số liệu mượn sách']) assert.equal(hopTenViec('thay', t), false, `${t}: mới mở được tệp, việc chưa làm`);
   assert.equal(hopTenViec('xong', 'Rà soát danh mục'), true);
+});
+
+test('"xem được rồi" mới là mở được tệp: việc sửa, xử lý tài liệu và việc gửi bản giấy thì chưa đủ chắc để đóng', () => {
+  const chac = (ten, chu) => { const x = cauXacNhan(chu); return hopTenViec(x.loai, ten, x.vat) && !chuaChac(x.loai, ten, x.cau); };
+  for (const t of ['Sửa lỗi đăng nhập giúp cô Hoa', 'Xử lý lỗi trang mượn sách', 'Tạo tài khoản thư viện cho cô Hoa', 'Đổi mật khẩu web cho Dũng', 'Thêm cô Hoa vào nhóm Drive', 'Hỗ trợ cô Hoa vào thư mục chung', 'Mở quyền truy cập web cho Dũng', 'Khôi phục tệp cho cô Hoa', 'Sửa hợp đồng rồi gửi cô Hoa']) assert.equal(chac(t, 'Cô xem được rồi nhé'), true, t);
+  for (const t of ['Sửa hợp đồng cho cô Hoa', 'Sửa danh sách lớp A theo góp ý', 'Xử lý đơn của cô Hoa', 'Đổi lịch trực giúp cô Hoa', 'Thêm hai mục vào báo cáo', 'Hỗ trợ cô Hoa soạn báo cáo', 'Tạo danh sách lớp A']) assert.equal(chac(t, 'Cô xem được rồi nhé'), false, t);
+  for (const c of ['Cô nhận được file rồi nhé', 'Cô xem được link rồi nhé', 'Cô nhận được tệp rồi nhé', 'Cô xem được rồi nhé', 'Cô mở được rồi nhé', 'Cô tải được rồi nhé']) {
+    for (const t of ['Gửi bản cứng hợp đồng cho cô Hoa', 'Gửi hợp đồng bản giấy cho cô Hoa', 'Gửi hợp đồng bản in cho cô Hoa', 'Gửi hợp đồng bản chính cho cô Hoa', 'Gửi hồ sơ giấy cho cô Hoa', 'Gửi hợp đồng có dấu đỏ cho cô Hoa', 'Gửi văn bản gốc cho cô Hoa']) assert.equal(chac(t, c), false, `${t} | ${c}`);
+    for (const t of ['Gửi hợp đồng cho cô Hoa', 'Gửi văn bản chính thức cho cô Hoa']) assert.equal(chac(t, c), true, `${t} | ${c}`);
+  }
+  for (const c of ['Cô nhận được bản cứng rồi nhé', 'Cô nhận được rồi nhé']) assert.equal(chac('Gửi bản cứng hợp đồng cho cô Hoa', c), true, c);
 });
 
 test('câu nêu món đồ thì tên việc phải có đúng món đó, và chỉ có món đó', () => {
@@ -106,16 +115,6 @@ test('câu nêu món đồ thì tên việc phải có đúng món đó, và ch�
 });
 
 // Tên việc có chữ "báo cáo" chưa đủ: "Gửi góp ý báo cáo" là gửi góp ý, "Nhắn chị Hoa gửi báo cáo" là chị Hoa gửi.
-test('nhận được tệp thì chưa phải là đã nhận bản cứng', () => {
-  const hop = (ten, chu) => { const { loai: l, vat, cau } = cauXacNhan(chu); return hopTenViec(l, ten, vat, cau); };
-  for (const c of ['Cô nhận được file rồi nhé', 'Cô xem được link rồi nhé', 'Cô nhận được tệp rồi nhé', 'Cô xem được rồi nhé', 'Cô mở được rồi nhé', 'Cô tải được rồi nhé']) {
-    for (const t of ['Gửi bản cứng hợp đồng cho cô Hoa', 'Gửi hợp đồng bản giấy cho cô Hoa', 'Gửi hợp đồng bản in cho cô Hoa', 'Gửi hợp đồng bản chính cho cô Hoa', 'Gửi hồ sơ giấy cho cô Hoa', 'Gửi hợp đồng có dấu đỏ cho cô Hoa']) assert.equal(hop(t, c), false, `${t} | ${c}`);
-    assert.equal(hop('Gửi hợp đồng cho cô Hoa', c), true, c);
-  }
-  assert.equal(hop('Gửi bản cứng hợp đồng cho cô Hoa', 'Cô nhận được bản cứng rồi nhé'), true);
-  assert.equal(hop('Gửi bản cứng hợp đồng cho cô Hoa', 'Cô nhận được rồi nhé'), true);
-});
-
 test('câu nêu món đồ: món đó phải là thứ việc ấy gửi, không phải chữ nằm trong tên một thứ khác', () => {
   for (const [ten, vat] of [['Gửi góp ý báo cáo cho chị Hoa', 'báo cáo'], ['Gửi góp ý danh mục sách mới cho chị Hoa', 'danh mục sách mới'], ['Gửi danh sách hồ sơ còn thiếu cho chị Hoa', 'hồ sơ'], ['Gửi mẫu báo cáo cho chị Hoa', 'báo cáo'], ['Gửi lịch nộp báo cáo cho chị Hoa', 'báo cáo'],
     ['Gửi bản góp ý hợp đồng cho chị Hoa', 'hợp đồng'], ['Nhắn chị Hoa gửi báo cáo', 'báo cáo'], ['Báo chị Hoa nộp hồ sơ', 'hồ sơ'], ['Báo chị Hoa lịch nhận tiền', 'tiền'], ['Đưa chị Hoa ký hợp đồng', 'hợp đồng'], ['Gửi thông tin tài khoản cho chị Hoa để chuyển tiền', 'tiền'], ['Làm mẫu báo cáo rồi gửi chị Hoa', 'báo cáo'],
@@ -340,6 +339,25 @@ test('đóng việc: câu nói về món khác, việc còn người nhận khá
     await m.nhan({ noi, ...(cu?.nguoi && { nguoi: cu.nguoi }), ...moi }, m.ao(v));
     assert.deepEqual([m.doc(v).trang_thai, m.may().length], ['mo', 0], `${ten} <- ${noi}`);
     assert.match(m.doc(v).ghi_chu, /có vẻ đã đủ, anh xem rồi đóng việc/, ten);
+  }
+});
+
+// Đếm việc có thể được nói tới thì đếm rộng: bỏ bớt một việc ở bước đếm là việc còn lại thành duy nhất và bị đóng nhầm.
+test('đóng việc: hai việc cùng hợp với câu thì không đoán, kể cả khi một việc chưa đủ chắc để đóng', async () => {
+  for (const [gui, kia, noi] of [
+    ['Gửi báo cáo tháng 11 cho cô Hoa', 'Sửa danh sách lớp A cho cô Hoa', 'Cô xem được rồi nhé'], ['Gửi báo cáo tháng 11 cho cô Hoa', 'Tạo phòng họp trực tuyến cho cô Hoa', 'Cô vào được rồi nhé'],
+    ['Gửi báo cáo tháng 11 cho cô Hoa', 'Gửi hợp đồng bản in cho cô Hoa', 'Cô nhận được file rồi nhé'], ['Gửi báo cáo tháng 11 cho cô Hoa', 'Gửi bản cứng hợp đồng cho cô Hoa', 'Cô xem được rồi nhé'],
+  ]) {
+    const m = moiTruong();
+    const [a, b] = [gui, kia].map((ten) => m.viec({ ten }));
+    await m.nhan({ noi }, m.ao(a));
+    assert.deepEqual([a, b].map((v) => m.doc(v).trang_thai), ['mo', 'mo'], `${gui} | ${kia} <- ${noi}`);
+  }
+  for (const [ten, noi] of [['Sửa danh sách lớp A cho cô Hoa', 'Cô xem được rồi nhé'], ['Gửi hợp đồng bản in cho cô Hoa', 'Cô nhận được file rồi nhé']]) {
+    const m = moiTruong();
+    const v = m.viec({ ten });
+    await m.nhan({ noi }, m.ao(v));
+    assert.deepEqual([m.doc(v).trang_thai, m.may().length], ['mo', 0], `${ten} <- ${noi}`);
   }
 });
 

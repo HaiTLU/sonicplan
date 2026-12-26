@@ -55,14 +55,12 @@ function tachDoan(chu, nho) {
 
 // Mã các dự án có cụm (theoTiengDau, thêm các cụm trong them) nằm nguyên trong chu. Cụm nằm trong một cụm dài hơn thì bỏ ở chỗ đó: "hồ sơ thầu" không nêu dự
 // án có từ khóa "hồ sơ". Cụm từ hai tiếng mà đúng chỗ đó gõ không dấu thì so chữ bỏ dấu, dù chỗ khác trong đoạn có dấu ("... kho sach moi nhé").
-// Riêng cụm hai tiếng đứng giữa toàn chữ có dấu thì không: "thông tin chi tiết" không nêu từ khóa "tín chỉ".
 function duAnDuocNeu(theoTiengDau, chu, them, nho) {
   const ra = new Set();
   for (const { van, coDau } of [chu].flat().filter(Boolean).flatMap((x) => tachDoan(String(x), nho))) {
     const nam = (cum, i) => {
       const o = van.slice(i, i + cum.tieng.length);
-      const canh = [van[i - 1], van[i + o.length]].filter(Boolean);
-      const soDau = coDau && !cum.goTat && !(o.length > 1 && khongDau(o) && (o.length > 2 || canh.some((t) => khongDau([t]))));
+      const soDau = coDau && !cum.goTat && !(o.length > 1 && khongDau(o));
       return o.length === cum.tieng.length && o.every((a, j) => (soDau ? a.dau === cum.tieng[j].dau : a.tron === cum.tieng[j].tron) && (!cum.hoa || a.goc === a.goc.toUpperCase()));
     };
     const khop = van.flatMap((a, i) => [...(theoTiengDau.get(a.tron) || []), ...them.filter((c) => c.tieng[0].tron === a.tron)].filter((cum) => nam(cum, i)).map((cum) => ({ id: cum.id, dau: i, cuoi: i + cum.tieng.length })));
