@@ -169,6 +169,30 @@ test('chỉ sửa ghi chú, giờ, sao, ưu tiên cũng là động tới: việ
   assert.deepEqual(await co({ ghi_chu: 'mới', ly_do: '[Sửa dữ liệu] gộp' }), [['web_sua:ghi_chu'], 1], 'lần dọn dữ liệu không phải người dùng động tới');
 });
 
+test('nói rõ là cất thì phải cất: gửi kèm hạn mới hay gắn sao, việc vẫn nằm trong Để sau và giữ lúc cất cũ', async () => {
+  const han = congNgay(NAY, 60);
+  const cat = async (sua) => {
+    const m = moi({ tieu_de: 'Việc A', han_ngay: '2026-01-10', de_sau_luc: DEM });
+    await sua(m);
+    return [m.doc('de_sau_luc', 1), m.doc('han_ngay', 1), m.doc('sao', 1), m.db.prepare('SELECT loai FROM viec_su_kien ORDER BY id').all().map((r) => r.loai).join()];
+  };
+  assert.deepEqual(await cat(({ goi }) => goi(xuLyApi, '/api/viec/1', 'PATCH', { de_sau: true, han_ngay: han })), [DEM, han, 0, 'sua_han']);
+  assert.deepEqual(await cat(({ goi }) => goi(xuLyApi, '/api/viec/1', 'PATCH', { de_sau: true, sao: true })), [DEM, '2026-01-10', 1, '']);
+  assert.deepEqual(await cat(({ mcp }) => mcp('sonicplan_sua_viec', { id: 1, de_sau: true, han_ngay: han })), [DEM, han, 0, 'sua_han']);
+  assert.deepEqual(await cat(({ goi }) => goi(xuLyApi, '/api/viec/1', 'PATCH', { han_ngay: han })), [null, han, 0, 'sua_han'], 'chỉ đổi hạn thì vẫn là đưa về');
+});
+
+test('đưa về, mở lại khi dọn dữ liệu cũng là vừa động tới: lượt dọn cùng ngày không cất lại', async () => {
+  const lyDo = '[Sửa dữ liệu] đóng nhầm';
+  for (const [cot, than] of [[{ de_sau_luc: DEM }, { de_sau: false }], [{ trang_thai: 'xong', xong_luc: DEM }, { trang_thai: 'mo' }]]) {
+    const { env, mcp, doc } = moi({ tieu_de: 'Việc A', han_ngay: '2026-01-10', ...cot });
+    await mcp('sonicplan_sua_viec', { id: 1, ...than, ly_do: lyDo });
+    assert.equal(await catDeSau(env, 't', new Date().toISOString()), 0, JSON.stringify(than));
+    assert.deepEqual([doc('trang_thai', 1), doc('de_sau_luc', 1)], ['mo', null]);
+    assert.equal(await catDeSau(env, 't', new Date(Date.now() + 8 * 86400000).toISOString()), 1);
+  }
+});
+
 // Mỗi thao tác của người dùng trên một việc trễ 10 ngày phải để lại dấu, nếu không lượt dọn cùng ngày cất luôn việc vừa động tới.
 const AI_GOI_Y = { run: async () => ({ response: JSON.stringify({ nhom: 3, lyDo: 'cần tự làm', cacBuoc: ['Gọi hỏi lại', 'Gửi bản cuối'], viec_con: [{ tieu_de: 'Gom số liệu', phut: 30 }, { tieu_de: 'Viết nháp', phut: 60 }] }) }) };
 const hieuSuat = (than) => ({ goi }) => goi(xuLyApi, '/api/hieu-suat/viec/1', 'PATCH', than);

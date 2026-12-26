@@ -166,6 +166,8 @@ export async function suaViec(env, tc, id, than) {
     `UPDATE viec SET ${gan.join(', ')}, cap_nhat_luc = ?${cot.length + 3} WHERE id = ?1 AND to_chuc_id = ?2`,
   ).bind(id, tc, ...giaTri, bayGio).run();
   if (!kq.meta.changes) return loi(404, 'Không tìm thấy việc này.');
+  // Đang ở Để sau mà gửi "cất" kèm hạn mới (hay gắn sao) thì trigger viec_roi_de_sau thấy có người động tới và gỡ dấu cất: đặt lại, giữ lúc cất cũ.
+  if (than.de_sau && truoc.de_sau_luc) await env.CSDL.prepare('UPDATE viec SET de_sau_luc = ?3 WHERE id = ?1 AND to_chuc_id = ?2').bind(id, tc, truoc.de_sau_luc).run();
   const ghi = (loai, noiDung) => ghiSuKien(env, tc, id, loai, noiDung, null, lyDo).catch(() => {});
   const xem = (v) => v || 'trống';
   const tt = k.viec.trang_thai;
