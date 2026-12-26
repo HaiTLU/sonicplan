@@ -271,12 +271,12 @@ test('tin gõ không dấu: có chữ hẹn thì là giờ hẹn, có chữ hạ
     ['a gap co Hoa truoc 15h nhe, 15h co hop', '15:00'], ['e gap thay truoc 15h nhe, 15h thay di hop BGH', '15:00'], ['Gap co Hoa dl 15h chieu nay, 15h co tiep doan', '15:00'],
     ['15h chot danh sach hop khoa nhe', '15:00'], ['Em qua gap thay som nhe, 10h thay phai len lop', '10:00'],
     ['a gap anh Tuan truoc 15h nhe', '15:00'], ['Gap chi Lan trc 15h nhe', '15:00'], ['a gap Lan truoc 15h nhe, 15h co hop', '15:00'], ['a gap anh Tuan ky giay truoc 15h nhe', '15:00']]) assert.equal(gioLaHanChot(t, luc), true, t);
-  assert.equal(gioLaHanChot('Hop khoa nhu lan truoc 15h nhe', '15:00'), false);
+  for (const [t, luc] of [['Hop khoa nhu lan truoc 15h nhe', '15:00'], ['Hop khoa giong bua truoc 15h nhe', '15:00'], ['15h mai gap lai doi tac lan truoc nhe', '15:00'], ['hom truoc a hen 15h gap nhe', '15:00']]) assert.equal(gioLaHanChot(t, luc), false, t);
 });
 
 test('một giờ nhắc hai lần: "gặp xong trước 15h" là hạn của cuộc gặp, lần sau có chữ họp cũng không đổi nghĩa', () => {
   for (const [t, luc] of [['Anh gặp cô Hoa xong trước 15h nhé, 15h cô có họp', '15:00'], ['Họp xong trước 11h nhé, 11h đón đoàn', '11:00']]) assert.equal(gioLaHanChot(t, luc), true, t);
-  for (const [t, luc] of [['Các thầy cô nộp phiếu trước 15h nhé, 15h họp khoa', '15:00'], ['Gửi danh sách dự họp trước 15h nhé, 15h họp khoa', '15:00'], ['Mai họp khoa 15h, các bạn nộp phiếu trước 15h nhé', '15:00'], ['Mai họp khoa 15h các bạn nộp phiếu trước 15h nhé', '15:00']]) assert.equal(gioLaHanChot(t, luc), false, t);
+  for (const [t, luc] of [['Họp khoa xong em lên phòng trước 15h nhé, 15h gặp thầy', '15:00'], ['Các thầy cô nộp phiếu trước 15h nhé, 15h họp khoa', '15:00'], ['Gửi danh sách dự họp trước 15h nhé, 15h họp khoa', '15:00'], ['Mai họp khoa 15h, các bạn nộp phiếu trước 15h nhé', '15:00'], ['Mai họp khoa 15h các bạn nộp phiếu trước 15h nhé', '15:00']]) assert.equal(gioLaHanChot(t, luc), false, t);
 });
 
 // Khi quyết định gộp tin vào việc cũ thì "không rõ" phải hiểu ngược lại: coi là cuộc hẹn, để tin về buổi khác không bị nuốt.

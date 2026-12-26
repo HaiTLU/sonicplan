@@ -32,7 +32,8 @@ Mỗi đêm lúc 23:00 máy đổi hạn của mọi việc chưa xong sang ngà
   - [x] Phản biện vòng ba (hai người đọc): sáu lỗi, đã sửa kèm bài thử. Việc phải làm thì nghiêng về hôm nay, lời dời thì phải kèm giờ, ngày hay buổi.
   - [x] Phản biện vòng bốn (hai người đọc): bảy lỗi, năm lỗi do chính phần vá vòng ba. Đã sửa bằng cách bỏ bớt: tin trước, tiêu đề thư không còn tự điền ngày giờ.
   - [x] Phản biện vòng năm (hai người đọc, tiêu chí đạt đặt bằng số từ trước): phần đọc ngày và gộp tin đạt; phần giờ hẹn còn một lỗi hiếm ở tin không dấu có tên người, đã sửa kèm bài thử.
-  - [ ] Đọc lại phần sửa cuối, biên nhận, gộp, kiểm trên bản chạy thật.
+  - [x] Đọc lại phần sửa cuối, hai lượt, mỗi lượt một người đọc mới: đều duyệt.
+  - [ ] Biên nhận, gộp, kiểm trên bản chạy thật.
 - [ ] **Phần 3, nhánh `claude/sap-lich-3-dong-hen`, migration 0061.** Tự đóng cuộc hẹn; mục Để sau; bản tin có nút.
 - [ ] **Phần 4, nhánh `claude/sap-lich-4-du-an`, migration 0062.** Ngừng dự án; xếp dự án theo cuộc trò chuyện; ba bước máy tự làm.
 

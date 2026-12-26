@@ -163,11 +163,10 @@ const GIO_CU = new RegExp(`\\s+từ\\s+${GIO}(?:\\s+${CHU_GIO})*(?=\\s+(?:sang|t
 const CHI_TEN = new RegExp(`^(?:\\s+${CHU_GIO})*\\s+(?:bạn|anh|chị|em|thầy|cô|ông|bà|khối|khoa|lớp|nhóm|tổ|ca|phòng|đoàn|ban|bên|ứng viên)(?: (?!(?:đi|về|ra|rời|bay|phải|có)(?!${CHU}))\\S+){1,4}\\s*$`, 'u');
 // Tin gõ không dấu: các danh sách trên chỉ có chữ có dấu, nên xét gọn cả mệnh đề. Có chữ hẹn mà không có chữ chỉ hạn hay việc phải làm thì là giờ hẹn.
 const HEN_KD = tu('hop|gap|hen|an (?:sang|trua|toi|com|tiec)|tap|kham|phong van|giao ban|hoi (?:thao|nghi)|dai hoi|toa dam|du|co mat|lich|tiep|don|le|thi|sinh hoat|(?:qua|len|den) (?:cho|phong|gap)');
-const TRUOC_KD = '(?<!(?:co mat|(?:nhu|giong) (?:lan|hom|bua|tuan)) )(?:truoc|trc)'; // "nhu lan truoc 15h" là như lần trước; "gap chi Lan truoc 15h" là hạn
-const VIEC_KD = tu(`nop|gui|ky (?:giup|to|cong|hop dong|quyet|van ban|nhay|duyet)|duyet|xong|han|${TRUOC_KD}|deadline|tra|nhan|in|lay|bao cao|tai lieu|danh sach|slide|file|ho so|bien ban|cham|muon|tre|dong cua|khoa so|kip|can|phai(?! (?:co mat|hop|gap|du|den))|di roi|(?:co|bi|dang) ban|ban (?:roi|hop|day|viec)|nghi|(?:den|toi|het)(?= \\d)|bat buoc|chuan bi|dang ky|so (?:luong|lieu)`);
+const VIEC_KD = tu('nop|gui|ky (?:giup|to|cong|hop dong|quyet|van ban|nhay|duyet)|duyet|xong|han|(?<!(?:co mat|lan|hom|bua|tuan) )(?:truoc|trc)|deadline|tra|nhan|in|lay|bao cao|tai lieu|danh sach|slide|file|ho so|bien ban|cham|muon|tre|dong cua|khoa so|kip|can|phai(?! (?:co mat|hop|gap|du|den))|di roi|(?:co|bi|dang) ban|ban (?:roi|hop|day|viec)|nghi|(?:den|toi|het)(?= \\d)|bat buoc|chuan bi|dang ky|so (?:luong|lieu)');
 const CHOT_KD = tu('chot'); // "15h chot nhe" là hạn, "chot 15h gap khach nhe" là giờ gặp
-// Chữ chỉ hạn đứng ngay trước giờ thì giờ đó là hạn, dù chỗ khác trong tin nó đi với chữ hẹn: "gap co Hoa truoc 15h nhe, 15h co hop".
-const HAN_KD = new RegExp(`(?<!${CHU})(?:${TRUOC_KD}|dl|deadline|han(?: chot)?|(?:cham|muon|tre) nhat|(?:ko|k|khong) qua)(?: (?:la|luc|vao|sang|trua|chieu|toi|nay|mai))*\\s+$`, 'u');
+// Chữ chỉ hạn đứng ngay trước giờ thì giờ đó là hạn, dù chỗ khác trong tin nó đi với chữ hẹn: "gap co Hoa truoc 15h nhe, 15h co hop". "Nhu lan truoc 15h" là như lần trước.
+const HAN_KD = new RegExp(`(?<!${CHU})(?:(?<!(?:co mat|(?:nhu|giong) (?:lan|hom|bua|tuan)) )(?:truoc|trc)|dl|deadline|han(?: chot)?|(?:cham|muon|tre) nhat|(?:ko|k|khong) qua)(?: (?:la|luc|vao|sang|trua|chieu|toi|nay|mai))*\\s+$`, 'u');
 const KHOANG_KD = /(?<=\d\s*(?:h|g|gio)\d{0,2})\s*(?:den|toi)\s+\d{1,2}\s*(?:h|g|gio)\d{0,2}/g; // "hop tu 9h den 11h"
 const nghiaKhongDau = (cau, i, m) => {
   if (HAN_KD.test(cau[i].slice(0, m.index).slice(-200))) return 'han';
