@@ -712,7 +712,7 @@ export async function keoLichVe(env, tc, token, { goi = goiGoogle } = {}) {
 
 // Lịch thanglong chỉ đọc, nên việc dời ngày trong Sonicplan thì sự kiện vẫn ở ngày cũ: hai bên khác ngày chưa chắc là sự kiện vừa dời. Việc đổi ngày sau
 // lần sửa cuối của sự kiện (luc) rồi máy mới đóng thì giữ theo việc, như luật bên sửa sau thắng. Không so luc với giờ máy đóng: sự kiện dời trước lúc đóng
-// mà tin về sau thì vẫn phải mở lại, mất một cuộc hẹn hại hơn mở nhầm một cuộc.
+// mà tin về sau thì vẫn phải mở lại, mất một cuộc hẹn hại hơn mở nhầm một cuộc. Không tính doi_lich: loại này ghi cả khi bản sao bên Gmail chỉ đổi tên.
 const doiNgaySauSuKien = async (env, tc, id, luc) => Boolean(luc && await env.CSDL.prepare(
   `SELECT 1 AS co FROM viec_su_kien WHERE to_chuc_id = ?1 AND viec_id = ?2 AND loai IN ('sua_han', 'doi_han') AND luc > ?3
    AND id < (SELECT MAX(id) FROM viec_su_kien WHERE to_chuc_id = ?1 AND viec_id = ?2 AND loai = 'dong_hen') LIMIT 1`,

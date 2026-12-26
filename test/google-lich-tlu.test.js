@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { suaViec } from '../src/api/viec.js';
-import { keoLichTlu, layTruyCapTlu, taoDiaChiDangNhapTlu } from '../src/google.js';
+import { keoLichTlu, keoLichVe, layTruyCapTlu, taoDiaChiDangNhapTlu } from '../src/google.js';
 import { dongHenDaQua } from '../src/viec-qua-gio.js';
 import { d1, dungCsdl } from './csdl-thu.js';
 
@@ -110,8 +110,9 @@ test('keoLichTlu: cuộc hẹn máy đã tự đóng mà sự kiện dời sang 
 const denLuc = (t, ngay, luc) => { t.mock.timers.reset(); t.mock.timers.enable({ apis: ['Date'], now: Date.parse(`${ngay}T${luc}:00+07:00`) }); return new Date().toISOString(); };
 
 test('keoLichTlu: người dùng tự dời sớm rồi máy đóng thì kéo lại từ đầu không mở lại; sự kiện dời thật thì mở lại, dù tin về sau lúc đóng', async (t) => {
-  // suKien: sự kiện ở lượt kéo cuối (12:05 ngày 28), nhận hàm lấy lúc sửa. suaThem: ngày người dùng ghi lại sau khi máy đã đóng.
-  const chay = async (suKien, suaThem = null) => {
+  // suKien: phần sự kiện đổi trước lượt kéo cuối (12:05 ngày 28). suaThem: ngày người dùng ghi lại sau khi máy đã đóng. doiTen: tên mới đặt cho bản sao
+  // bên Gmail ngay sau khi sự kiện đổi, tức lịch sử có dòng doi_lich mà ngày không đổi.
+  const chay = async (suKien, { suaThem, doiTen } = {}) => {
     const { db, env } = dung();
     const keo = (ev) => keoLichTlu(env, 't', 'tk', { goi: giaLich({ items: [ev], nextSyncToken: 'M' }).goi });
     const cu = sk('e1', 'Họp giao ban', { ...gio('2026-12-31', '09:00', '10:00'), updated: denLuc(t, '2026-12-26', '08:00') });
@@ -119,6 +120,12 @@ test('keoLichTlu: người dùng tự dời sớm rồi máy đóng thì kéo l�
     denLuc(t, '2026-12-27', '09:00');
     await suaViec(env, 't', 1, { han_ngay: '2026-12-28' }); // lịch thanglong chỉ đọc nên sự kiện vẫn ở ngày 31
     const cuoi = suKien ? { ...cu, ...suKien, updated: denLuc(t, '2026-12-28', suaThem ? '12:02' : '08:50') } : cu;
+    if (doiTen) {
+      db.exec("UPDATE viec SET lich_event_id = 'g1'");
+      const updated = denLuc(t, '2026-12-28', '08:55');
+      await keoLichVe(env, 't', 'tk', { goi: giaLich({ items: [sk('g1', doiTen, { ...gio('2026-12-28', '09:00', '10:00'), updated })], nextSyncToken: 'M' }).goi });
+      assert.equal(viecTlu(db, 'e1').tieu_de, doiTen);
+    }
     assert.equal(await dongHenDaQua(env, 't', denLuc(t, '2026-12-28', '12:01')), 1);
     if (suaThem) { denLuc(t, '2026-12-28', '12:03'); await suaViec(env, 't', 1, { han_ngay: suaThem }); }
     denLuc(t, '2026-12-28', '12:05');
@@ -127,7 +134,8 @@ test('keoLichTlu: người dùng tự dời sớm rồi máy đóng thì kéo l�
   };
   assert.deepEqual(await chay(null), ['xong', '2026-12-28', '09:00'], 'không ai dời sự kiện');
   assert.deepEqual(await chay(gio('2027-01-04', '09:00', '10:00')), ['mo', '2027-01-04', '09:00'], 'dời trước lúc máy đóng, tin về sau');
-  assert.deepEqual(await chay(gio('2027-01-04', '09:00', '10:00'), '2026-12-27'), ['mo', '2027-01-04', '09:00'], 'ghi lại ngày đã họp không chặn lần dời');
+  assert.deepEqual(await chay(gio('2027-01-04', '09:00', '10:00'), { suaThem: '2026-12-27' }), ['mo', '2027-01-04', '09:00'], 'ghi lại ngày đã họp không chặn lần dời');
+  assert.deepEqual(await chay(gio('2027-01-04', '09:00', '10:00'), { doiTen: 'Họp giao ban phòng' }), ['mo', '2027-01-04', '09:00'], 'đổi tên bản sao không chặn lần dời');
 });
 
 test('keoLichTlu: lời mời nằm ở cả hai lịch thì không tạo lại cuộc máy đã đóng; cuộc cùng tên chưa qua giờ thì vẫn tạo', async (t) => {

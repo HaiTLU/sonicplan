@@ -97,10 +97,11 @@ async function mayDong(v = {}) {
 
 test('sửa ngày giờ của cuộc hẹn máy đã đóng: lúc mới chưa qua thì mở lại; lúc mới đã qua, hoặc chỉ sửa tên, ghi chú, thì vẫn đóng', async (t) => {
   dongHo(t, '2026-12-14', '17:40');
-  for (const [than, con] of [
+  for (const [than, con, v] of [
     [{ han_ngay: '2026-12-21' }, ['mo', '2026-12-21', '09:00', null]],
     [{ gio_hen: '19:30' }, ['mo', '2026-12-14', '19:30', null]],
     [{ han_ngay: '2026-12-15', gio_hen: null, buoi: 'sang' }, ['mo', '2026-12-15', null, 'sang']],
+    [{ buoi: 'ca_ngay' }, ['mo', '2026-12-14', null, 'ca_ngay'], { gio_hen: null, buoi: 'sang' }],
     [{ tieu_de: 'Họp giao ban', ghi_chu: null, han_ngay: '2026-12-21', gio_hen: '14:00', buoi: null }, ['mo', '2026-12-21', '14:00', null]], // ngăn sửa việc gửi đủ các ô
     [{ han_ngay: null, gio_hen: null, buoi: null }, ['mo', null, null, null]],
     [{ han_ngay: '2026-12-13' }, ['xong', '2026-12-13', '09:00', null]],
@@ -108,7 +109,7 @@ test('sửa ngày giờ của cuộc hẹn máy đã đóng: lúc mới chưa qu
     [{ tieu_de: 'Họp giao ban tháng 12', ghi_chu: 'Phòng 302' }, ['xong', '2026-12-14', '09:00', null]],
     [{ han_ngay: '2026-12-14', gio_hen: '09:00', buoi: null, ghi_chu: 'Phòng 302' }, ['xong', '2026-12-14', '09:00', null]],
   ]) {
-    const m = await mayDong();
+    const m = await mayDong(v);
     assert.equal((await sua(m, 1, than)).ma, 200);
     assert.deepEqual(xem(m), con, JSON.stringify(than));
     assert.equal(m.doc('xong_luc', 1), con[0] === 'mo' ? null : vn('2026-12-14', '09:00'), JSON.stringify(than));
@@ -137,6 +138,7 @@ test('người dùng tự bấm xong thì sửa ngày giờ không mở lại, k
   // Đổi ngày và bấm xong trong cùng một lần lưu là người dùng nói rõ đã xong.
   const cungLuc = await mayDong();
   await sua(cungLuc, 1, { han_ngay: '2026-12-21', trang_thai: 'xong' });
+  await sua(cungLuc, 1, { tieu_de: 'Họp giao ban tháng 12' }); // không đổi ngày giờ thì không xét lại
   assert.equal(xem(cungLuc)[0], 'xong');
 });
 
