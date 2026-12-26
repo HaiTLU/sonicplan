@@ -235,3 +235,28 @@ test('MCP: tạo, đổi tên, đổi từ khóa, ngừng và mở lại dự á
   assert.deepEqual({ ...db.prepare('SELECT to_chuc_id, ten, drive_link, sao FROM du_an WHERE id = ?').get(id) }, { to_chuc_id: 'a', ten: 'Quy trình', drive_link: null, sao: 0 });
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM du_an').get().n, 1);
 });
+
+test('MCP: tạo, sửa dự án với tham số sai kiểu thì báo tham số sai, không tạo dở, không sửa nhầm dự án khác', async () => {
+  const { env, db } = moi();
+  const d = `/nhan/mcp/${await taoMaMcp(env, 'a')}`;
+  const sua = (doiSo) => goiCc(env, d, 'sonicplan_sua_du_an', doiSo);
+  const { id } = (await sua({ ten: 'Khảo sát bạn đọc 2031', tu_khoa: ['khaosat'] })).du_lieu;
+  await sua({ ten: 'Kho sách mới' });
+  const hien = () => db.prepare('SELECT id, ten, tu_khoa, ngung_luc FROM du_an ORDER BY id').all().map((x) => ({ ...x }));
+  const truoc = hien();
+  const sai = {
+    id: [true, null, '', '1', 0, -1, 1.5, [1]].map((x) => ({ id: x, ten: 'Đổi nhầm' })),
+    ten: [2032, null, true, ['Lớp đêm']].flatMap((ten) => [{ ten }, { id, ten }]),
+    ngung: ['false', 'true', null, 0, 1].map((ngung) => ({ id, ngung })),
+    tu_khoa: ['lớp đêm, lớp tối', null, 5, ['lớp đêm', 5], { 0: 'lớp đêm' }].flatMap((tu_khoa) => [{ ten: 'Lớp đêm', tu_khoa }, { id, tu_khoa }]),
+  };
+  for (const [ten, ds] of Object.entries(sai)) {
+    for (const doiSo of ds) {
+      const r = await sua(doiSo);
+      assert.equal(r.isError, true, JSON.stringify(doiSo));
+      assert.match(r.du_lieu.loi, new RegExp(`^${ten} phải là`), JSON.stringify(doiSo));
+    }
+  }
+  assert.equal((await sua({ ten: 'KHO SÁCH  MỚI' })).isError, true);
+  assert.deepEqual(hien(), truoc);
+});

@@ -170,11 +170,19 @@ async function dsDuAn(env, tc) {
   return { du_an: ds.map(({ id, ten, tu_khoa, ngung_luc, sao, dang_mo, de_sau, da_xong, qua_han, xong_7_ngay }) => ({ id, ten, tu_khoa, ngung_luc, sao, dang_mo, de_sau, da_xong, qua_han, xong_7_ngay })) };
 }
 
+const KIEU_DU_AN = {
+  id: ['số nguyên dương, tạo mới thì không gửi id', (x) => Number.isInteger(x) && x > 0],
+  ten: ['chữ', (x) => typeof x === 'string'],
+  tu_khoa: ['danh sách chữ', (x) => Array.isArray(x) && x.every((k) => typeof k === 'string')],
+  ngung: ['true hoặc false', (x) => typeof x === 'boolean'],
+};
+
 // Không có id thì tạo dự án, có id thì sửa. Không xóa: dự án thôi dùng thì ngừng, việc và lịch sử còn nguyên.
+// Kiểm kiểu trước khi ghi: ngung "false" là chữ nên từng bị hiểu là true, id true thì sửa nhầm dự án số 1.
 async function suaDuAnMcp(env, tc, a) {
-  const tao = a.id === undefined;
-  const id = Number(a.id);
-  if (!tao && !Number.isInteger(id)) return { loi: 'Thiếu id dự án.' };
+  for (const [k, [kieu, hop]] of Object.entries(KIEU_DU_AN)) if (a[k] !== undefined && !hop(a[k])) return { loi: `${k} phải là ${kieu}.` };
+  const { id } = a;
+  const tao = id === undefined;
   const than = chon(a, ['ten', 'tu_khoa', 'ngung']); // tạo mới thì ngung bị bỏ qua
   const r = tao ? await taoDuAn(env, tc, than) : await suaDuAn(env, tc, id, than);
   if (r.loi) return { loi: r.loi };
@@ -328,8 +336,8 @@ export const CONG_CU = [
       type: 'object',
       properties: {
         id: { ...SO, description: 'Id dự án cần sửa. Bỏ trống để tạo mới.' },
-        ten: { ...T, description: 'Tên dự án, tối đa 60 ký tự.' },
-        tu_khoa: { type: 'array', items: T, description: 'Thay toàn bộ danh sách từ khóa, tối đa 20 cụm, mỗi cụm 40 ký tự. Tin nêu nguyên một cụm của đúng một dự án thì việc vào dự án đó, nên chỉ dùng cụm riêng của dự án.' },
+        ten: { ...T, description: 'Tên dự án, tối đa 60 ký tự. Tên một, hai tiếng ("Cá nhân") thì máy không tự nhận ra trong tin, nên kèm tu_khoa.' },
+        tu_khoa: { type: 'array', items: T, description: 'Thay toàn bộ danh sách từ khóa, tối đa 20 cụm, mỗi cụm 40 ký tự. Tin nêu nguyên một cụm của đúng một dự án thì việc vào dự án đó, nên chỉ dùng cụm riêng của dự án. Cụm viết tắt từ 3 chữ cái trở xuống ("AI") chỉ khớp chữ viết hoa.' },
         ngung: { type: 'boolean', description: 'true: ngừng nhận việc mới. false: nhận việc lại. Chỉ dùng khi có id.' },
       },
     },

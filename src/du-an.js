@@ -233,9 +233,19 @@ export async function dsDuAnKemSo(env, tc) {
   }));
 }
 
+// Tên chỉ khác chữ hoa, khoảng trắng cũng là trùng: để hai dự án như vậy thì tin nêu tên nào cũng thấy cả hai nên máy không xếp được.
+// id: dự án đang sửa. Giữ nguyên tên cũ thì không tính, để dự án đã trùng từ trước vẫn sửa được phần khác.
+const TRUNG_TEN = { loi: 'Đã có dự án tên này.' };
+const tenSo = (ten) => ten.normalize('NFC').toLowerCase().replace(/\s+/g, ' ');
+async function trungTen(env, tc, ten, id = null) {
+  const { results } = await env.CSDL.prepare('SELECT id, ten FROM du_an WHERE to_chuc_id = ?1').bind(tc).all();
+  return !results.some((d) => d.id === id && d.ten === ten) && results.some((d) => d.id !== id && tenSo(d.ten) === tenSo(ten));
+}
+
 export async function taoDuAn(env, tc, than) {
   const k = kiemDuAn(than, { batBuoc: true });
   if (k.loi) return { loi: k.loi };
+  if (await trungTen(env, tc, k.duAn.ten)) return TRUNG_TEN;
   const dem = await env.CSDL.prepare('SELECT COUNT(*) AS so, COALESCE(MAX(thu_tu), 0) AS cuoi FROM du_an WHERE to_chuc_id = ?1').bind(tc).first();
   if (dem.so >= DU_AN_TOI_DA) return { loi: `Tối đa ${DU_AN_TOI_DA} dự án.` };
   // Không chọn màu thì lấy màu chưa dùng đầu tiên, hết thì quay vòng.
@@ -251,7 +261,7 @@ export async function taoDuAn(env, tc, than) {
     ).bind(tc, k.duAn.ten, JSON.stringify(k.duAn.tu_khoa || []), dem.cuoi + 1, new Date().toISOString(), mau, k.duAn.drive_link ?? null, k.duAn.drive_duong_dan ?? null).first();
     return { id: d.id };
   } catch (e) {
-    if (/UNIQUE/i.test(String(e.message))) return { loi: 'Đã có dự án tên này.' };
+    if (/UNIQUE/i.test(String(e.message))) return TRUNG_TEN;
     throw e;
   }
 }
@@ -259,6 +269,7 @@ export async function taoDuAn(env, tc, than) {
 export async function suaDuAn(env, tc, id, than) {
   const k = kiemDuAn(than, { batBuoc: false });
   if (k.loi) return { loi: k.loi };
+  if ('ten' in k.duAn && await trungTen(env, tc, k.duAn.ten, id)) return TRUNG_TEN;
   const gan = [];
   const gt = [];
   if ('ten' in k.duAn) { gt.push(k.duAn.ten); gan.push(`ten = ?${gt.length + 2}`); }
@@ -277,7 +288,7 @@ export async function suaDuAn(env, tc, id, than) {
     if (kq.meta.changes && 'mau' in k.duAn) await env.CSDL.prepare("UPDATE viec SET can_dong_bo = 1 WHERE to_chuc_id = ?1 AND du_an_id = ?2 AND mau IS NULL AND lich_event_id IS NOT NULL AND trang_thai = 'mo'").bind(tc, id).run();
     return kq.meta.changes ? {} : { loi: 'Không tìm thấy dự án.', ma: 404 };
   } catch (e) {
-    if (/UNIQUE/i.test(String(e.message))) return { loi: 'Đã có dự án tên này.' };
+    if (/UNIQUE/i.test(String(e.message))) return TRUNG_TEN;
     throw e;
   }
 }
