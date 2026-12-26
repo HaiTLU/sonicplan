@@ -222,8 +222,9 @@ export async function xuLyViec(yeuCau, env, phien, url) {
   // Thợ Claude chỉ soạn prompt (PM dặn 19/10/2026): mỗi lần bấm một lần gọi AI, prompt lưu lại để sao chép lại. Không có đường nào tự soạn.
   // Ngăn sửa của mọi việc đang mở đều gọi đường này khi mở ra (khối Prompt cho Claude), nên đây cũng là dấu "vừa mở việc".
   if ((khop = p.match(/^\/api\/viec\/(\d+)\/prompt$/)) && m === 'GET') {
-    await ghiMoXem(Number(khop[1]));
-    return json({ prompt: await dsPrompt(env, tc, Number(khop[1])) });
+    const id = Number(khop[1]);
+    if (await env.CSDL.prepare('SELECT id FROM viec WHERE id = ?1 AND to_chuc_id = ?2').bind(id, tc).first()) await ghiMoXem(id);
+    return json({ prompt: await dsPrompt(env, tc, id) });
   }
   if (p === '/api/claude/soan-prompt' && m === 'POST') {
     if (!laChu(phien)) return loi(403, 'Chỉ chủ tổ chức soạn prompt được.');

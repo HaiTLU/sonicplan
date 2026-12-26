@@ -260,6 +260,28 @@ for (const [ten, cot, lam, dau] of [
   });
 }
 
+test('động tới việc con cũng là động tới việc cha: hôm nay mới xong, bắt đầu hay sửa một việc con thì cha trễ 10 ngày chưa bị cất', async () => {
+  const cha = async (lam, con = {}) => {
+    const m = moi({ tieu_de: 'Khảo sát bạn đọc 2031', han_ngay: congNgay(NAY, -10) }, { tieu_de: 'Gom số liệu', viec_cha_id: 1, ...con });
+    await lam(m);
+    await catDeSau(m.env, 't', new Date().toISOString());
+    return m.doc('de_sau_luc', 1);
+  };
+  const goiCon = (duong, than) => ({ goi }) => goi(xuLyApi, duong, 'PATCH', than);
+  assert.equal(await cha(goiCon('/api/viec/2', { trang_thai: 'xong' })), null);
+  assert.equal(await cha(goiCon('/api/hieu-suat/viec/2', { hanh_dong: 'bat_dau' })), null);
+  assert.equal(await cha(goiCon('/api/viec/2', { ghi_chu: 'Đã có nửa số liệu' })), null);
+  assert.ok(await cha(() => {}), 'không ai động tới cả cha lẫn con thì vẫn cất');
+  assert.ok(await cha(goiCon('/api/viec/2', { ghi_chu: 'gộp', ly_do: '[Sửa dữ liệu] gộp' })), 'dọn dữ liệu ở việc con không phải người dùng động tới');
+  assert.ok(await cha(goiCon('/api/viec/2', { trang_thai: 'xong' }), { viec_cha_id: null }), 'việc không phải con thì không liên quan');
+});
+
+test('mở một mã việc không có hoặc của tổ chức khác thì không ghi dấu động tới', async () => {
+  const { db, goi } = moi({ tieu_de: 'Việc A', giao_cho: 'Lan', to_chuc_id: 'khac' });
+  for (const p of ['1', '1/prompt', '1/nhap-hoi', '9', '9/prompt', '9/nhap-hoi']) await goi(xuLyApi, `/api/viec/${p}`);
+  assert.deepEqual(db.prepare('SELECT * FROM nhat_ky_hanh_dong').all(), []);
+});
+
 test('kéo thả sắp xếp: chỉ việc vừa kéo là được động tới; mã lạ hoặc của tổ chức khác thì bỏ qua', async () => {
   const tre = { han_ngay: congNgay(NAY, -10) };
   const con = async (viecId, ids = [2, 1, 3]) => {

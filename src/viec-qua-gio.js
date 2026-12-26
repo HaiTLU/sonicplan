@@ -303,13 +303,15 @@ export const KHONG_DE_SAU = 'de_sau_luc IS NULL';
 export const KHONG_DE_SAU_TRU_CON = `(${KHONG_DE_SAU} OR viec_cha_id IN (SELECT c.id FROM viec c WHERE c.to_chuc_id = ?1 AND c.trang_thai = 'mo' AND c.de_sau_luc IS NULL))`;
 const NGAY_CAT = 7;
 
-// Điều kiện SQL: trong 7 ngày qua không ai động tới việc, tức người dùng không bấm hay sửa gì, không có tin nào nhắc tới, việc cũng không mới
-// tạo hay đang làm dở. Việc có sao và việc đã giao còn hẹn hỏi không tính là bỏ quên. Lần dọn dữ liệu không phải người dùng động tới, trừ đưa về và
-// mở lại: việc vừa trả về danh sách mà cất ngay đêm đó thì trả về vô ích. ?1 là tổ chức, moc là tham số giờ của 7 ngày trước.
-const khongAiDong = (moc) => `COALESCE(sao, 0) = 0 AND NOT ${CON_HEN_HOI} AND tao_luc < ${moc} AND COALESCE(bat_dau_luc, '') < ${moc}
-  AND id NOT IN (SELECT h.viec_id FROM nhat_ky_hanh_dong h WHERE h.to_chuc_id = ?1 AND h.luc >= ${moc} AND h.viec_id IS NOT NULL AND h.nguon IN ('telegram', 'web') AND ${khongPhaiSuaDuLieu('h')})
-  AND id NOT IN (SELECT e.viec_id FROM viec_su_kien e WHERE e.to_chuc_id = ?1 AND e.luc >= ${moc} AND e.loai NOT IN ('tao', 'nghi_trung', 'de_sau')
-    AND (e.loai IN ('dua_ve', 'mo_lai') OR ${KHONG_PHAI_SUA_DU_LIEU}))`;
+// Câu SQL lấy mã các việc có người động tới từ giờ moc: người dùng bấm hay sửa, hoặc có tin nhắc tới. Lần dọn dữ liệu không phải người dùng động tới, trừ
+// đưa về và mở lại: việc vừa trả về danh sách mà cất ngay đêm đó thì trả về vô ích. ?1 là tổ chức.
+const coNguoiDong = (moc) => `SELECT h.viec_id FROM nhat_ky_hanh_dong h WHERE h.to_chuc_id = ?1 AND h.luc >= ${moc} AND h.viec_id IS NOT NULL AND h.nguon IN ('telegram', 'web') AND ${khongPhaiSuaDuLieu('h')}
+  UNION ALL SELECT e.viec_id FROM viec_su_kien e WHERE e.to_chuc_id = ?1 AND e.luc >= ${moc} AND e.loai NOT IN ('tao', 'nghi_trung', 'de_sau')
+    AND (e.loai IN ('dua_ve', 'mo_lai') OR ${KHONG_PHAI_SUA_DU_LIEU})`;
+// Điều kiện SQL: trong 7 ngày qua không ai động tới việc hay việc con của nó, việc cũng không mới tạo hay đang làm dở. Việc có sao và việc đã giao còn
+// hẹn hỏi không tính là bỏ quên. ?1 là tổ chức, moc là tham số giờ của 7 ngày trước.
+const khongAiDong = (moc) => `COALESCE(sao, 0) = 0 AND NOT ${CON_HEN_HOI} AND tao_luc < ${moc} AND COALESCE(bat_dau_luc, '') < ${moc} AND id NOT IN (${coNguoiDong(moc)})
+  AND id NOT IN (SELECT c.viec_cha_id FROM viec c WHERE c.to_chuc_id = ?1 AND c.viec_cha_id IS NOT NULL AND c.id IN (${coNguoiDong(moc)}))`;
 const mocCat = (bayGio) => new Date(Date.parse(bayGio) - NGAY_CAT * 86400000).toISOString();
 
 // Cất vào Để sau việc trễ quá 7 ngày mà trong 7 ngày đó không ai động tới. Việc vẫn mở, không tính là xong.
