@@ -5,7 +5,10 @@ import { d1, dungCsdl } from './csdl-thu.js';
 import { banTinNgay, baoCaoTuan } from '../src/ban-tin.js';
 import { ghiCaiDat } from '../src/hop-tin.js';
 import { maHoa } from '../src/ma-hoa.js';
-import { apDungNutViec, biMatWebhook, nhanWebhook, phanTichNut } from '../src/telegram.js';
+import { apDungNutViec, biMatWebhook, lenhViec, nhanWebhook, phanTichNut } from '../src/telegram.js';
+import { congNgay, ngayVN } from '../src/tien-ich.js';
+import { nhacViecGiao } from '../src/viec-giao.js';
+import { catDeSau } from '../src/viec-qua-gio.js';
 import { chonViecTre, deNghiNgay } from '../src/viec-tre.js';
 
 const KHOA = Buffer.alloc(32, 7).toString('base64');
@@ -136,6 +139,38 @@ test('nút chọn ngày: chỉ nhận ngày có thật; đặt hạn mới, đ�
   assert.equal(doc('han_ngay', 1), '2026-12-21');
   assert.equal(await apDungNutViec(env, 't2', { viec_id: 1, hanh_dong: 'han', ngay: '2026-12-17' }, SANG), null, 'việc của tổ chức khác');
 });
+
+// Gửi một lượt bấm nút (data) hoặc một tin trả lời (tin) qua đúng đường Telegram gọi vào.
+async function quaWebhook(env, { data, tin }) {
+  const cho = [];
+  const than = data ? { callback_query: { id: '1', data, message: { message_id: 7, chat: { id: 99 }, text: 'x' } } } : { message: { message_id: 8, chat: { id: 99, type: 'private' }, ...tin } };
+  return ghiLai(env, async () => {
+    await nhanWebhook(new Request('https://x/nhan/telegram', { method: 'POST', headers: { 'x-telegram-bot-api-secret-token': await biMatWebhook(BOT) }, body: JSON.stringify(than) }), env, { waitUntil: (p) => cho.push(p) });
+    await Promise.all(cho);
+  });
+}
+
+// Bấm hay trả lời về một việc trễ 10 ngày là động tới việc đó, kể cả khi câu trả lời không đổi gì trong việc.
+for (const [ten, cot, hoi, gui, loai] of [
+  ['hẹn hỏi lại mai', { giao_cho: 'Lan' }, null, { data: 'g:1:1' }, 'nut_hoi_lai'],
+  ['ô hỏi: đúng như AI đoán', {}, ['viec', ['Đúng là việc', 'Không phải việc']], { data: 'h:1:0' }, 'hoi_tra_loi'],
+  ['ô hỏi: nhắn tên người', {}, ['nguoi', []], { tin: { text: 'chị Hoa', reply_to_message: { message_id: 55, text: 'Ai nhờ việc này?' } } }, 'hoi_tra_loi'],
+  ['ô hỏi: bỏ qua câu hỏi', {}, ['gio', ['09:00', '14:00']], { data: 'h:1:bo' }, 'hoi_bo_qua'],
+]) {
+  test(`Telegram, động tới việc trễ 10 ngày thì chưa bị cất vào Để sau: ${ten}`, async () => {
+    const nay = Date.now();
+    const sau = (n) => new Date(nay + n * 86400000).toISOString();
+    const { db, env } = await moiTruong({ tieu_de: 'Khảo sát bạn đọc 2031', han_ngay: congNgay(ngayVN(), -10), tao_luc: sau(-30), ...cot });
+    if (hoi) db.prepare("INSERT INTO cau_hoi_ai (id, to_chuc_id, viec_id, loai, cau_hoi, lua_chon, trang_thai, tg_tin_id, tao_luc) VALUES (1, 't', 1, ?, '?', ?, 'cho', 55, 'x')").run(hoi[0], JSON.stringify(hoi[1]));
+    await quaWebhook(env, gui);
+    // Việc đã giao: máy nhắc đúng ngày hẹn và hôm sau rồi hết chờ. Người dùng mới bấm hai ngày trước nên việc vẫn được giữ.
+    await ghiLai(env, async () => { for (const n of [1, 2]) await nhacViecGiao(env, 't', sau(n)); });
+    assert.equal(await catDeSau(env, 't', sau(2)), 0);
+    assert.match(await lenhViec(env, 't'), /Khảo sát bạn đọc 2031/);
+    assert.deepEqual({ ...db.prepare('SELECT nguon, loai, viec_id FROM nhat_ky_hanh_dong').get() }, { nguon: 'telegram', loai, viec_id: 1 });
+    assert.equal(await catDeSau(env, 't', sau(9)), 1, 'quá 7 ngày không ai động tới nữa thì cất');
+  });
+}
 
 test('bấm nút của một việc: chỉ gỡ nút của việc đó, ghi kết quả kèm số thứ tự; tin nhắc một việc thì gỡ hết nút như trước', async () => {
   const { env, doc } = await moiTruong({ han_ngay: '2026-12-10' }, { han_ngay: '2026-12-10' });

@@ -169,6 +169,58 @@ test('chỉ sửa ghi chú, giờ, sao, ưu tiên cũng là động tới: việ
   assert.deepEqual(await co({ ghi_chu: 'mới', ly_do: '[Sửa dữ liệu] gộp' }), [['web_sua:ghi_chu'], 1], 'lần dọn dữ liệu không phải người dùng động tới');
 });
 
+// Mỗi thao tác của người dùng trên một việc trễ 10 ngày phải để lại dấu, nếu không lượt dọn cùng ngày cất luôn việc vừa động tới.
+const AI_GOI_Y = { run: async () => ({ response: JSON.stringify({ nhom: 3, lyDo: 'cần tự làm', cacBuoc: ['Gọi hỏi lại', 'Gửi bản cuối'], viec_con: [{ tieu_de: 'Gom số liệu', phut: 30 }, { tieu_de: 'Viết nháp', phut: 60 }] }) }) };
+const hieuSuat = (than) => ({ goi }) => goi(xuLyApi, '/api/hieu-suat/viec/1', 'PATCH', than);
+for (const [ten, cot, lam, dau] of [
+  ['bấm Bắt đầu rồi Dừng', {}, async (m) => { await hieuSuat({ hanh_dong: 'bat_dau' })(m); await hieuSuat({ hanh_dong: 'dung' })(m); }, ['web_bat_dau', 'web_dung']],
+  ['bấm Dừng việc bắt đầu từ mấy hôm trước', { bat_dau_luc: '2026-01-07T00:00:00.000Z' }, hieuSuat({ hanh_dong: 'dung' }), ['web_dung']],
+  ['tự chấm độ nặng và số phút', {}, hieuSuat({ hanh_dong: 'cham', do_nang: 'nang', phut_uoc: 90 }), ['web_cham']],
+  ['nhờ AI chia thành việc con', {}, ({ goi }) => goi(xuLyApi, '/api/hieu-suat/viec/1/chia', 'POST'), ['web_chia']],
+  ['tạo việc con', {}, ({ goi }) => goi(xuLyApi, '/api/hieu-suat/viec/1/tao-con', 'POST', { viec_con: [{ tieu_de: 'Gom số liệu', phut: 30 }, { tieu_de: 'Viết nháp', phut: 60 }] }), ['web_tach_con']],
+  ['nhờ AI gợi ý cách làm', {}, ({ goi }) => goi(xuLyApi, '/api/viec/1/goi-y', 'POST'), ['web_goi_y']],
+  ['soạn prompt', {}, ({ goi }) => goi(xuLyApi, '/api/claude/soan-prompt', 'POST', { viec_ids: [1] }), ['web_soan_prompt']],
+  ['mở từ thông báo', {}, ({ goi }) => goi(xuLyApi, '/api/viec/1'), ['web_mo_viec']],
+  ['mở ngăn sửa', {}, ({ goi }) => goi(xuLyApi, '/api/viec/1/prompt'), ['web_mo_viec']],
+  ['mở khung hỏi tiến độ', { giao_cho: 'Lan' }, ({ goi }) => goi(xuLyApi, '/api/viec/1/nhap-hoi'), ['web_mo_viec']],
+]) {
+  test(`động tới việc trễ 10 ngày thì chưa bị cất vào Để sau: ${ten}`, async () => {
+    const m = moi({ tieu_de: 'Khảo sát bạn đọc 2031', han_ngay: congNgay(NAY, -10), ...cot });
+    m.env.AI = AI_GOI_Y;
+    const kq = await lam(m);
+    assert.equal(kq?.loi, undefined);
+    assert.equal(await catDeSau(m.env, 't', new Date().toISOString()), 0);
+    assert.match(await lenhViec(m.env, 't'), /Khảo sát bạn đọc 2031/);
+    assert.deepEqual(m.db.prepare('SELECT nguon, loai, viec_id FROM nhat_ky_hanh_dong ORDER BY id').all().map((r) => `${r.nguon} ${r.loai} ${r.viec_id}`), dau.map((x) => `web ${x} 1`));
+    await catDeSau(m.env, 't', new Date(Date.now() + 8 * 86400000).toISOString());
+    assert.ok(m.doc('de_sau_luc', 1), 'quá 7 ngày không ai động tới nữa thì cất');
+  });
+}
+
+test('kéo thả sắp xếp: chỉ việc vừa kéo là được động tới; mã lạ hoặc của tổ chức khác thì bỏ qua', async () => {
+  const tre = { han_ngay: congNgay(NAY, -10) };
+  const con = async (viecId, ids = [2, 1, 3]) => {
+    const { db, env, goi } = moi({ tieu_de: 'Việc A', ...tre }, { tieu_de: 'Việc B', ...tre }, { tieu_de: 'Việc C', ...tre, to_chuc_id: 'khac' });
+    assert.deepEqual(await goi(xuLyApi, '/api/viec/sap-xep', 'POST', { ids, viec_id: viecId }), { ok: true });
+    await catDeSau(env, 't', new Date().toISOString());
+    return [db.prepare("SELECT tieu_de FROM viec WHERE to_chuc_id = 't' AND de_sau_luc IS NULL").all().map((v) => v.tieu_de).join(), db.prepare('SELECT viec_id FROM nhat_ky_hanh_dong').get().viec_id];
+  };
+  assert.deepEqual(await con(1), ['Việc A', 1]);
+  assert.deepEqual(await con('2'), ['Việc B', 2]);
+  assert.deepEqual(await con(3), ['', null], 'việc của tổ chức khác');
+  assert.deepEqual(await con(1, [2]), ['', null], 'mã không nằm trong danh sách gửi lên');
+  assert.deepEqual(await con(undefined), ['', null], 'trang cũ chưa gửi mã thì vẫn lưu được thứ tự');
+});
+
+test('soạn prompt cho nhiều việc một lượt: việc nào trong lượt cũng được động tới', async () => {
+  const tre = { han_ngay: congNgay(NAY, -10) };
+  const { db, env, goi } = moi({ tieu_de: 'Việc A', ...tre }, { tieu_de: 'Việc B', ...tre }, { tieu_de: 'Việc C', ...tre });
+  env.AI = AI_GOI_Y;
+  assert.equal((await goi(xuLyApi, '/api/claude/soan-prompt', 'POST', { viec_ids: [1, 3] })).loi, undefined);
+  assert.equal(await catDeSau(env, 't', new Date().toISOString()), 1);
+  assert.deepEqual(db.prepare('SELECT tieu_de FROM viec WHERE de_sau_luc IS NULL ORDER BY id').all().map((v) => v.tieu_de), ['Việc A', 'Việc C']);
+});
+
 test('MCP: sonicplan_sua_viec cất và đưa về được, giữ nhãn dọn dữ liệu trong lịch sử; tạo việc thì không có lựa chọn này', async () => {
   const { db, mcp, doc } = moi({ tieu_de: 'Việc A' });
   const cc = (ten) => CONG_CU.find((c) => c.name === ten).inputSchema.properties;

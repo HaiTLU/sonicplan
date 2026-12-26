@@ -6,6 +6,7 @@
 import { NHOM_THEO_SO } from './ai.js';
 import { ghiSuKien } from './du-an.js';
 import { nhayCam } from './ghi-nho.js';
+import { ghiHanhDong } from './nhat-ky-hanh-dong.js';
 import { docNgayGio, ngayChoGio } from './ngay-viet.js';
 import { cat, chuanHoa, ngayCoThat } from './tien-ich.js';
 
@@ -235,6 +236,8 @@ export async function apDungTraLoi(env, tc, id, tra, bayGio = new Date().toISOSt
   if (!dapAn) return { loi: 'Anh bấm một nút hoặc nhắn câu trả lời giúp em nhé.' };
 
   await env.CSDL.prepare(`UPDATE cau_hoi_ai SET trang_thai = 'xong', tra_loi = ?2, tra_loi_luc = ?3 WHERE id = ?1`).bind(id, dapAn, bayGio).run();
+  // Trả lời đúng như AI đoán thì việc không đổi gì, lịch sử việc trống: dòng này cho biết người dùng vừa động tới việc. Chữ người dùng nhắn không ghi vào nhật ký.
+  await ghiHanhDong(env, tc, { nguon: 'telegram', loai: 'hoi_tra_loi', viecId: r.viec_id || null, truoc: `cau_hoi:${id}`, sau: tra.chi_so != null ? `lua_chon:${tra.chi_so}` : null, boiCanh: null, luc: bayGio });
   await luuBaiHoc(env, tc, r, nhanLuaChon(r.loai, dapAn), khac, bayGio).catch((e) => console.error('Lưu bài học từ ô hỏi lỗi', e));
   return { thongbao: `${thongbao} Em ghi nhớ để lần sau hỏi ít hơn.` };
 }

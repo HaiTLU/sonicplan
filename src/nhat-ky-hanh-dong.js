@@ -3,6 +3,8 @@
 
 export const NGUON_HANH_DONG = ['telegram', 'web', 'he_thong'];
 const TOI_DA_CHU = 200;
+// Mở một việc ra xem: đủ để máy chưa cất việc đó vào Để sau, nhưng chưa phải người dùng đã chọn gì nên phần học thói quen bỏ qua.
+export const LOAI_MO_XEM = 'web_mo_viec';
 
 // Lần dọn dữ liệu do Claude làm theo lệnh người dùng (qua MCP) có lý do mở đầu bằng nhãn này. Đó không phải người dùng sửa lỗi của AI,
 // nên mọi chỗ học từ lịch sử phải bỏ qua. Câu SQL nhận tên bảng (viec_su_kien hoặc nhat_ky_hanh_dong) đang dùng trong truy vấn.

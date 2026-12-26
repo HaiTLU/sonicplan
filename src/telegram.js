@@ -347,9 +347,12 @@ async function luotBamNut(env, ctx, cb) {
   }
   if (nutH) {
     let ketQua;
-    if (nutH.chon === 'bo') { await boCauHoi(env, toChuc.to_chuc_id, [nutH.cau_hoi_id]); ketQua = { thongbao: 'Đã bỏ qua.' }; }
-    else ketQua = await apDungTraLoi(env, toChuc.to_chuc_id, nutH.cau_hoi_id, { chi_so: nutH.chon });
-    if (ketQua?.thongbao) await ghiHanhDong(env, toChuc.to_chuc_id, { nguon: 'telegram', loai: nutH.chon === 'bo' ? 'hoi_bo_qua' : 'hoi_tra_loi', truoc: 'cau_hoi:' + nutH.cau_hoi_id, sau: nutH.chon === 'bo' ? null : 'lua_chon:' + nutH.chon, boiCanh: null });
+    if (nutH.chon === 'bo') {
+      await boCauHoi(env, toChuc.to_chuc_id, [nutH.cau_hoi_id]);
+      const hoi = await env.CSDL.prepare('SELECT viec_id FROM cau_hoi_ai WHERE id = ?1 AND to_chuc_id = ?2').bind(nutH.cau_hoi_id, toChuc.to_chuc_id).first();
+      await ghiHanhDong(env, toChuc.to_chuc_id, { nguon: 'telegram', loai: 'hoi_bo_qua', viecId: hoi?.viec_id || null, truoc: `cau_hoi:${nutH.cau_hoi_id}`, boiCanh: null });
+      ketQua = { thongbao: 'Đã bỏ qua.' };
+    } else ketQua = await apDungTraLoi(env, toChuc.to_chuc_id, nutH.cau_hoi_id, { chi_so: nutH.chon });
     tra(ketQua?.thongbao || ketQua?.loi || 'Câu hỏi này đã được trả lời rồi.');
     if (ketQua?.thongbao) ctx.waitUntil(goiTelegram(bot.token, 'editMessageText', { chat_id: chat, message_id: cb.message.message_id, text: `${cb.message.text}\n${ketQua.thongbao}` }).catch(() => {}));
     return new Response('ok');
