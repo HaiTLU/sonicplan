@@ -151,10 +151,10 @@ const VIEC_LIEN_SAU = new RegExp(`^(?:\\s+${CHU_GIO})*(?:\\s+(?:(?:${XUNG}|cô|t
 const CHOT_SAU = new RegExp(`^(?:\\s+${CHU_GIO})*\\s+chốt(?!${CHU})(\\s+\\p{L})?`, 'u');
 const HOI_AI = tu('ai|nào|danh sách|khách mời|số người');
 const laHanQuanhHen = (truoc, sau) => {
-  const yMoi = Y_MOI.test(truoc), chot = CHOT_SAU.exec(sau);
-  return (yMoi && VIEC_LIEN_SAU.test(sau)) || Boolean(chot && (chot[1] || yMoi || CHI_GIO.test(truoc) || HOI_AI.test(truoc)));
+  const chot = CHOT_SAU.exec(sau);
+  return (Y_MOI.test(truoc) && VIEC_LIEN_SAU.test(sau)) || Boolean(chot && (chot[1] || CHI_GIO.test(truoc) || HOI_AI.test(truoc)));
 };
-// "Họp khoa 9h đổi thành 14h": chữ đổi đứng ngay trước giờ mới, giữa nó và chữ họp còn giờ cũ.
+// "Họp khoa 9h đổi thành 14h": chữ đổi đứng ngay trước giờ mới thì xét từ chữ đổi, bỏ qua giờ cũ nằm giữa nó và chữ họp.
 const DOI_SAT = tu(`(?:dời|đổi|chuyển|lùi|hoãn)(?: (?:lịch|giờ|lại|sang|xuống|lên|qua|về|thành))+(?=(?:[^\\p{L}\\p{N}]|${CHU_GIO})*$)`);
 
 // Nghĩa của một lần nhắc giờ trong mệnh đề thứ i: 'hen' là giờ diễn ra, 'han' là hạn của cuộc hẹn, '' là không rõ.
@@ -172,9 +172,7 @@ function nghiaGio(cau, i, m) {
     sau = `${sau} ${(phai || '').slice(0, 200)}`;
   }
   const tr = boChot(truoc);
-  let trai = CHU_HEN.exec(tr);
-  const doi = trai && DOI_SAT.exec(tr), phai = CHU_HEN.exec(sau);
-  if (doi && CO_GIO.test(tr.slice(trai.index, doi.index))) trai = doi;
+  const trai = DOI_SAT.exec(tr) || CHU_HEN.exec(tr), phai = CHU_HEN.exec(sau);
   const xa = phai && boGio(sau.slice(0, phai.index)); // chữ chen giữa giờ và chữ hẹn
   const ganTrai = trai && !CHAN_TRUOC.test(tr.slice(0, trai.index)) && !CHAN_GIUA.test(tr.slice(trai.index + trai[0].length));
   const ganPhai = phai && !CHAN_SAU.test(sau.slice(0, phai.index));

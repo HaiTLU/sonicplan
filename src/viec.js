@@ -220,7 +220,8 @@ function doiSangBuoi(chu, tieuDe, buoi) {
     const tuNoi = tuCua(`${truoc} ${giua}`).filter((w) => !CHU_DEM_DOI.test(w));
     if (tuNoi.some((w) => !cuaViec.has(w)) || (!tuNoi.length && !/^(?:sang|xuống)$/i.test(gioi) && !/^(?:dời|lùi|hoãn)$/i.test(dong))) continue;
     const moi = { sáng: 'sang', chiều: 'chieu' }[ten.toLowerCase()] || null;
-    if (!buoi || buoi === moi || (!moi && (buoi !== 'sang' || /trưa/i.test(ten)))) return { buoi: moi || buoi || null };
+    const khop = !buoi || buoi === moi || (!moi && (buoi !== 'sang' || /trưa/i.test(ten)));
+    if (khop || tuNoi.length) return { buoi: moi || (khop && buoi) || null }; // AI đọc nhầm buổi mà tin nêu đích danh cuộc này thì theo tin
   }
   return null;
 }

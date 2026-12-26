@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { boSungHan, docNgayGio, gioTuChu, laNgayTrongTin, ngayChoGio } from '../src/ngay-viet.js';
+import { boSungHan, canNgay, docNgayGio, gioTuChu, laNgayTrongTin, ngayChoGio } from '../src/ngay-viet.js';
 
 const T2 = '2026-10-12T05:12:00Z'; // thứ Hai 12/10/2026, 12:12 giờ Việt Nam
 
@@ -289,6 +289,9 @@ test('giờ đi sớm: tin có nói buổi sáng thì giữ 4h30, 6h sáng AI đ
 test('giờ họp đứng đầu câu rồi tới việc của buổi khác: buổi sau không đổi giờ họp', () => {
   for (const [cau, gio] of [['Mai 8h, tối nay em gửi tài liệu trước nhé', '08:00'], ['mai 8h, toi nay em gui tai lieu truoc nhe', '08:00'], ['15/10 8h30, tối 14/10 em gửi tài liệu', '08:30'], ['Mai 8h (tối nay em gửi tài liệu trước)', '08:00'],
     ['Họp khoa 9h, tối mai ăn cơm', '09:00'], ['Họp khoa 8h, tối mai nhé', '20:00'], ['8h, tối nay họp online nhé', '20:00']]) assert.equal(gioTuChu(cau), gio, cau);
+  // Buổi đứng sau dấu phẩy kèm một việc là cách đọc kém chắc: AI đưa ngày khác thì giữ giờ của AI.
+  const gio = (han_ngay) => boSungHan({ tieu_de: 'Họp online', han_ngay, gio_hen: '08:00' }, '8h, tối mai họp online nhé', T2).gio_hen;
+  assert.deepEqual([gio('2026-10-13'), gio('2026-10-15')], ['20:00', '08:00']);
 });
 
 test('8h30\' tối mai, 8h30p tối: phút có dấu vẫn nhận buổi; "8h-10h toi phong em" không dấu là tới phòng', () => {
@@ -327,10 +330,31 @@ test('số ghi trống không là số của ngày gửi; số đi với giờ, 
   assert.equal(laNgayTrongTin('2026-10-15', 'Họp tổ kho sách như đã bàn nhé', { mocGui: T2 }), true);
 });
 
+test('tin chỉ hỏi lại thì ngày AI đưa là tự đặt, trừ khi tên việc, tiêu đề thư hay tin trước có nêu thời gian', () => {
+  const luc = T2, hoi = { noi_dung: 'Anh ơi xong chưa ạ', thoi_diem: luc };
+  const co = (o = {}, tin = hoi) => laNgayTrongTin('2026-10-15', [tin], { mocGui: T2, ...o });
+  assert.deepEqual([co(), co({ tieuDe: 'Nộp báo cáo trước 15/10' }), co({}, { ...hoi, tieu_de: 'Góp ý hợp đồng trước 15/10' }), co({ tinTruoc: [{ noi_dung: 'Thứ 5 anh nộp giúp em nhé', thoi_diem: luc }] })], [false, true, true, true]);
+});
+
+test('AI đưa đúng ngày gửi hay ngày xử lý thì phải có tin nói tới ngày đó, tính theo giờ gửi của từng tin', () => {
+  const co = (ngay, tin, o = {}) => laNgayTrongTin(ngay, tin, { mocGui: T2, ...o });
+  const nho = 'Anh nộp báo cáo giúp em nhé';
+  assert.equal(co('2026-10-13', nho, { bayGio: new Date('2026-10-13T01:00:00Z') }), false, 'tin hôm trước, sáng hôm sau mới xử lý');
+  assert.equal(co('2026-10-12', [{ noi_dung: 'Mai anh họp khoa nhé', thoi_diem: '2026-10-11T02:00:00Z' }, { noi_dung: 'Phòng 302 ạ', thoi_diem: T2 }], { laHen: true }), true, '"mai" của tin gửi hôm qua');
+  assert.deepEqual([co('2026-10-12', nho), co('2026-10-12', nho, { tieuDe: 'Nộp báo cáo ngày 12/10' }), co('2026-10-12', nho, { tieuDe: 'Nộp báo cáo trong hôm nay' })], [false, true, true]);
+  const truoc = (noi_dung) => ({ laHen: true, tinTruoc: [{ noi_dung, thoi_diem: '2026-10-10T02:00:00Z' }] });
+  assert.deepEqual([co('2026-10-12', 'ok anh, 14h nhé', truoc('Thứ 2 họp được không anh')), co('2026-10-12', 'ok anh, 14h nhé', truoc('Họp ngày 12 được không anh')), co('2026-10-12', 'ok anh, 14h nhé', truoc('Phòng họp 12 người được không anh'))], [true, true, false]);
+});
+
+test('"gửi luôn", "nộp liền" là cần ngay với việc phải làm, không phải với cuộc họp', () => {
+  assert.deepEqual([canNgay('Anh gửi luôn giúp em nhé'), canNgay('Em gửi luôn link họp nhé', true), canNgay('Họp gấp nhé anh', true)], [true, false, true]);
+});
+
 test('việc phải làm có giờ mà không nêu ngày là hôm nay; cuộc họp chỉ nói giờ mới thì chưa phải', () => {
   const co = (chu, gio, o = {}) => laNgayTrongTin('2026-10-12', chu, { mocGui: T2, gio, ...o });
   assert.deepEqual([co('Anh gửi em trước 17h nhé', '17:00'), co('Anh gửi em trước 17h nhé', '09:00'), co('Hạn nộp chuyển sang 17h anh nhé', '17:00'), co('Anh họp lúc 17h nhé', '17:00', { laHen: true })], [true, false, false, false]);
   assert.deepEqual([co('Chiều họp nhé, 14h ạ', '14:00', { laHen: true, aiDua: false }), co('Họp mai dời lên chiều nhé', null, { laHen: true }), co('Họp dời sang chiều nhé', null, { laHen: true })], [true, true, false]);
+  assert.deepEqual([co('Họp mai dời sang chiều nhé', null, { laHen: true }), co('Họp mai dời sang chiều nhé', null, { laHen: true, aiDua: false }), co('Họp nhóm 3h chiều nhé', '15:00', { laHen: true })], [true, false, false]);
 });
 
 test('"mai", "31/12" ghi trong tên: giữ năm AI đọc ra khi cùng ngày tháng, không giữ khi tên ghi rõ năm', () => {

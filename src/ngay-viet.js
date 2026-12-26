@@ -189,7 +189,6 @@ export function laNgayTrongTin(ngay, lo, { tieuDe = '', mocGui = new Date(), bay
   if (aiDua && ![ngayVN(mocGui), ngayVN(bayGio)].includes(ngay)) return !chiHoiLai(chu, [tachTu(tieuDe), ...tin.map((t) => tachTu(t.tieu_de)), ...tinTruoc.map((t) => tachTu(t.noi_dung))]);
   const dungNgay = (t) => docNgayGio(t.noi_dung, t.thoi_diem).han_ngay === ngay;
   if (docNgayGio(tieuDe, mocGui).han_ngay === ngay || tin.some(dungNgay) || tinTruoc.some((t) => dungNgay(t) || coSoNgay(tachTu(t.noi_dung), ngay, TRUOC_SO_NGAY))) return true;
-  if (coNay(tachTu(tieuDe))) return true;
   return tin.some((t, i) => {
     const c = chu[i], doi = coDoi(c);
     if (coNay(c) || coSoNgay(c, ngay) || (coLatNua(c) && !(laHen && doi)) || buoiTrong(c, laHen)) return true;
