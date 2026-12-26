@@ -4,7 +4,7 @@ Cập nhật: 26/12/2026.
 
 ## Tình trạng hiện tại (đọc trước)
 
-- 26/12/2026, sửa cách sắp lịch và xếp dự án, bốn phần theo `KE-HOACH.md`. Phần 1 đã lên bản chạy thật (PR 229, 15:49). Phần 2, nhánh `claude/sap-lich-2-ngay-gio`: qua năm vòng phản biện, chờ gộp; không migration; giao diện chỉ đổi nút "Gộp, hủy việc này" ở trang Việc và nhãn "Tin nhắc lại" ở lịch sử dự án. Luật đọc ngày giờ sót ở bốn vòng đầu vì dựa vào danh sách chữ; từ vòng bốn chỉ còn dùng để nghi ngờ ngày AI đưa, không tự điền ngày. Còn sót nặng thì bỏ hẳn phần giữ hạn, tin ngày AI như trước. Phần 3 và 4 đã có mã ở nhánh riêng, chờ gộp lần lượt. Còn phải kiểm trên bản chạy thật: lượt 23:00 ngày 26/12 không đổi hạn việc nào, bản tin 8h ngày 27/12.
+- 26/12/2026, sửa cách sắp lịch và xếp dự án, bốn phần theo `KE-HOACH.md`. Đã lên bản chạy thật: phần 1 (PR 229, 15:49) và phần 2 (PR 230, 20:49). Phần 3, nhánh `claude/sap-lich-3-dong-hen`, chờ gộp: có migration 0061 (cột `viec.de_sau_luc`, một chỉ mục, hai trigger) và tắt vòng học hằng ngày chưa ai xét trong 21 ngày đầu. Phần 4 đã có mã ở nhánh riêng. Luật đọc ngày giờ của phần 2 sót ở bốn lượt soát đầu vì dựa vào danh sách chữ; nay chỉ dùng để nghi ngờ ngày AI đưa, không tự điền ngày. Còn sót nặng thì bỏ hẳn phần giữ hạn, tin ngày AI như trước. Còn phải kiểm trên bản chạy thật: lượt 23:00 ngày 26/12 không đổi hạn việc nào, bản tin 8h ngày 27/12.
 - 21/12/2026, nhánh `claude/tach-viec-codex`: tách việc đi Codex (gói ChatGPT) qua trạm trước, rồi khóa API, rồi Workers AI. Kế hoạch đã duyệt:
   - [x] Trạm 1.5.0: `codex exec` chỉ đọc, tắt lệnh máy; báo phiên bản Codex.
   - [x] Máy chủ: `hoi-ai` nhận `may: codex`; tách việc bật trạm Codex; trả chữ không JSON thì quay về.
