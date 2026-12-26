@@ -6,6 +6,7 @@
 // vẫn chỉ đi một đường là lệnh của chủ bot trên Telegram (src/giao-claude.js, kiểm ở test/giao-claude.test.js).
 import { chayAi } from './ai.js';
 import { chuTinZalo, khongCanTraLoi } from './dang-cho.js';
+import { ghiSuKien } from './du-an.js';
 import { docHoSo } from './ghi-nho.js';
 import { taoNhapGmail } from './google.js';
 import { laHetHanMucNgay } from './han-muc-ai.js';
@@ -70,7 +71,7 @@ export async function gomDauVao(env, tc, bayGio, tu) {
       `SELECT ${COT_HEN}, v.du_an_id FROM ${TU_VIEC} WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'mo' AND v.${KHONG_DE_SAU} AND v.du_an_id IS NULL AND v.tao_luc >= ?2
        ORDER BY COALESCE(v.han_ngay, '9999'), v.id DESC`,
     ).bind(tc, luiGio(bayGio, 14 * 24)),
-    env.CSDL.prepare('SELECT id, ten FROM du_an WHERE to_chuc_id = ?1 ORDER BY id LIMIT 60').bind(tc),
+    env.CSDL.prepare('SELECT id, ten FROM du_an WHERE to_chuc_id = ?1 AND ngung_luc IS NULL ORDER BY id LIMIT 60').bind(tc),
     // Lịch 7 ngày tới: việc mở có giờ hẹn (đồng bộ sang Google Lịch), để AI thấy chỗ trùng giờ và đề xuất đặt, dời giờ.
     env.CSDL.prepare(
       `SELECT ${COT_HEN}, v.du_an_id FROM ${TU_VIEC} WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'mo' AND v.${KHONG_DE_SAU} AND v.gio_hen IS NOT NULL
@@ -327,11 +328,13 @@ const HANH_DONG = {
     return { chu: `Đã dời "${cat(v.tieu_de, 60)}" sang ${d.han_moi.slice(8, 10)}/${d.han_moi.slice(5, 7)}.` };
   },
   async xep_du_an(env, tc, d, { bayGio, qua }) {
-    const da = await env.CSDL.prepare('SELECT id, ten FROM du_an WHERE id = ?1 AND to_chuc_id = ?2').bind(d.du_an_id, tc).first();
+    const da = await env.CSDL.prepare('SELECT id, ten, ngung_luc FROM du_an WHERE id = ?1 AND to_chuc_id = ?2').bind(d.du_an_id, tc).first();
     if (!da) throw new Error('Dự án không còn.');
+    if (da.ngung_luc) throw new Error(`Dự án ${da.ten} đã ngừng nhận việc.`);
     const kq = await env.CSDL.prepare(`UPDATE viec SET du_an_id = ?3, cap_nhat_luc = ?4 WHERE id = ?1 AND to_chuc_id = ?2 AND trang_thai = 'mo' AND du_an_id IS NULL`).bind(d.viec_id, tc, da.id, bayGio).run();
     // Không ghi đè dự án thầy đã tự xếp sau lúc đề xuất.
     if (!kq.meta?.changes) throw new Error('Việc này đã đóng hoặc đã có dự án.');
+    await ghiSuKien(env, tc, d.viec_id, 'doi_du_an', `Chuyển vào dự án ${da.ten}`).catch(() => {}); // việc sau của cùng cuộc trò chuyện theo dự án này
     await ghiHanhDong(env, tc, { nguon: qua, loai: 'de_xuat_xep_du_an', viecId: d.viec_id, truoc: null, sau: `du_an:${da.id}`, luc: bayGio });
     return { chu: `Đã xếp việc vào dự án ${da.ten}.` };
   },

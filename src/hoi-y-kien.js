@@ -214,7 +214,7 @@ export async function apDungTraLoi(env, tc, id, tra, bayGio = new Date().toISOSt
     }
     thongbao = khac ? `Đã đổi sang "${dapAn}".` : 'Đã ghi nhớ.';
   } else if (r.loai === 'du_an') {
-    const { results: ds } = await env.CSDL.prepare('SELECT id, ten FROM du_an WHERE to_chuc_id = ?1').bind(tc).all();
+    const { results: ds } = await env.CSDL.prepare('SELECT id, ten FROM du_an WHERE to_chuc_id = ?1 AND ngung_luc IS NULL').bind(tc).all();
     const ten = khopLuaChon(dapAn, ds.map((d) => d.ten));
     const da = ds.find((d) => d.ten === ten);
     if (ten) dapAn = ten;

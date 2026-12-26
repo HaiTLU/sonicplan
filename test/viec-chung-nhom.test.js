@@ -37,13 +37,15 @@ test('đoạn chat nhóm bàn trà sữa và hoa thành một việc của anh',
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM viec').get().n, 1);
 });
 
-test('nhận ra dự án CPG - TLU theo từ riêng, bỏ từ TLU chung nhiều dự án', () => {
+// Trước 26/12/2026 máy đoán theo từng tiếng của tên dự án ("CPG" trong "CPG - TLU"). Nay chỉ khớp nguyên tên hoặc nguyên từ khóa, nên tên gọi tắt phải nằm ở từ khóa.
+test('tên gọi tắt của dự án nhận ra qua từ khóa, không đoán theo từng tiếng của tên', () => {
   const DA = [
-    { id: 1, ten: 'CPG - TLU', tu_khoa: [] },
-    { id: 2, ten: 'AI Lab - TLU', tu_khoa: [] },
+    { id: 1, ten: 'CPG - TLU', tu_khoa: ['cpg'] },
+    { id: 2, ten: 'AI Lab - TLU', tu_khoa: ['ai lab'] },
     { id: 3, ten: 'NCS K5 TLU', tu_khoa: [] },
   ];
-  assert.equal(chonDuAn(DA, null, 'Bác ơi, bên CPG gửi bản thiết kế ý tưởng của không gian chung'), 1);
-  assert.equal(chonDuAn(DA, null, 'họp TLU chiều nay'), null);
-  assert.equal(chonDuAn(DA, null, 'CPG và AI Lab'), null);
+  assert.equal(chonDuAn(DA, null, 'Bác ơi, bên CPG gửi bản thiết kế ý tưởng của không gian chung').id, 1);
+  assert.equal(chonDuAn(DA, null, 'họp TLU chiều nay').id, null);
+  assert.equal(chonDuAn(DA, null, 'CPG và AI Lab').id, null);
+  assert.equal(chonDuAn(DA, null, 'nhóm K5 gửi bài').id, null);
 });

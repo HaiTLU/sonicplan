@@ -37,6 +37,23 @@ export async function tinTruocChoLo(env, toChucId, tin, khoa) {
   return results.reverse().map((t) => ({ noi_dung: t.noi_dung, dong: `[${lucVN(t.thoi_diem)}${t.nhom ? ` nhóm "${t.nhom}"` : ''} từ ${t.nguoi_gui || 'không rõ'}] ${t.tieu_de ? `${t.tieu_de}: ` : ''}${String(t.noi_dung || '').replace(/\s+/g, ' ').slice(0, 300)}` }));
 }
 
+// Dự án người dùng đã xếp cho cuộc trò chuyện này, xét việc trong 90 ngày. Những lần người dùng tự xếp phải cùng một dự án; việc vừa bị gỡ khỏi dự án là khác,
+// còn lần xếp vào dự án nay đã ngừng thì không tính. Chỉ có lần dọn dữ liệu thì mọi việc của cuộc, kể cả việc đã đóng, phải cùng một dự án.
+export async function duAnCuaCuoc(env, toChucId, khoa) {
+  if (!khoa) return null;
+  const coLanXep = (dieuKien) => `EXISTS (SELECT 1 FROM viec_su_kien e WHERE e.viec_id = v.id AND e.to_chuc_id = v.to_chuc_id AND e.loai = 'doi_du_an' AND ${dieuKien})`;
+  const { results } = await env.CSDL.prepare(
+    `SELECT v.du_an_id, d.ngung_luc, ${coLanXep(KHONG_PHAI_SUA_DU_LIEU)} AS tu_xep, ${coLanXep('1')} AS da_xep
+     FROM viec v JOIN (SELECT id, ${KHOA_HOI_THOAI} AS khoa FROM tin_nhan WHERE to_chuc_id = ?1) t ON t.id = v.tin_nhan_id
+     LEFT JOIN du_an d ON d.id = v.du_an_id AND d.to_chuc_id = v.to_chuc_id
+     WHERE v.to_chuc_id = ?1 AND v.tao_luc >= ?2 AND t.khoa = ?3`,
+  ).bind(toChucId, new Date(Date.now() - 90 * 86400000).toISOString(), khoa).all();
+  const tuXep = results.filter((v) => v.tu_xep && !v.ngung_luc);
+  const xet = tuXep.length || !results.some((v) => v.da_xep) ? tuXep : results;
+  const ds = new Set(xet.map((v) => v.du_an_id));
+  return ds.size === 1 ? [...ds][0] : null;
+}
+
 // Việc đủ rõ để làm: tên có từ 3 chữ, hoặc 2 chữ kèm hạn hoặc ghi chú. Tên một chữ hay mơ hồ ("Hơi", "Vote") không phải việc.
 export function laViecRo(v) {
   const chu = String(v?.tieu_de || '').trim().split(/\s+/).filter(Boolean).length;
@@ -273,7 +290,9 @@ export async function docViecDaSua(env, toChucId, toiDa = 10, tinHienTai = null)
        t.nguon, t.nhom, t.nguoi_gui, t.ma_hoi_thoai FROM viec_su_kien e
      JOIN viec v ON v.id = e.viec_id AND v.to_chuc_id = e.to_chuc_id LEFT JOIN tin_nhan t ON t.id = v.tin_nhan_id AND t.to_chuc_id = e.to_chuc_id
      WHERE e.to_chuc_id = ?1 AND e.luc >= ?2 AND e.loai IN ('huy', 'sua_ten', 'doi_du_an', 'doi_nhom', 'sua_han')
-       AND COALESCE(v.nguon, 'tay') <> 'tay' AND COALESCE(e.noi_dung, '') NOT LIKE 'Gỡ vì%' AND ${KHONG_PHAI_SUA_DU_LIEU} ORDER BY e.id DESC LIMIT ?3`,
+       AND COALESCE(v.nguon, 'tay') <> 'tay' AND COALESCE(e.noi_dung, '') NOT LIKE 'Gỡ vì%' AND ${KHONG_PHAI_SUA_DU_LIEU}
+       AND NOT (e.loai = 'doi_du_an' AND EXISTS (SELECT 1 FROM du_an d WHERE d.to_chuc_id = e.to_chuc_id AND d.ngung_luc IS NOT NULL AND instr(e.noi_dung, d.ten) > 0))
+     ORDER BY e.id DESC LIMIT ?3`,
   ).bind(toChucId, new Date(Date.now() - 30 * 86400000).toISOString(), tinHienTai ? 300 : toiDa).all();
   // Cả lựa chọn "giữ/thêm" và "bỏ" đều là phản hồi; im lặng không phải đồng ý.
   const { results: traLoi } = await env.CSDL.prepare(
@@ -332,7 +351,8 @@ async function chayLoTin(env, toChucId, tin, bayGio, khoa = null) {
   // Không đưa cuộc hẹn đã qua giờ: AI gắn tin sau buổi họp ("em gửi biên bản, anh ký giúp") vào đó thì không ai thấy nữa.
   const viecMo = (await docViecMo(env, toChucId, bayGio, '', true)).sort((a, b) => b.id - a.id).slice(0, 60);
 
-  const duAn = await docDuAn(env, toChucId).catch(() => []);
+  const duAn = (await docDuAn(env, toChucId).catch(() => [])).filter((d) => !d.ngung_luc);
+  const duAnCuoc = await duAnCuaCuoc(env, toChucId, khoa).catch((e) => { console.error('Đọc dự án của cuộc trò chuyện lỗi', e); return null; });
   const ghiNho = await ghiNhoChoAi(env, toChucId, tin.map((t) => `${t.nguoi_gui || ''} ${t.nhom || ''} ${t.tieu_de || ''} ${t.noi_dung || ''}`).join(' '));
 
   let ketQua;
@@ -382,7 +402,7 @@ async function chayLoTin(env, toChucId, tin, bayGio, khoa = null) {
     const nguon = v.nguon_tin;
     const keHoach = ghiChuKeHoach(v);
     const ghiChu = [v.ghi_chu, keHoach].filter(Boolean).join('\n\n') || null;
-    const duAnId = chonDuAn(duAn, v.du_an, `${v.tieu_de} ${nguon?.nhom || ''} ${nguon?.nguoi_gui || ''} ${nguon?.tieu_de || ''} ${String(nguon?.noi_dung || '').slice(0, 300)}`);
+    const { id: duAnId } = chonDuAn(duAn, v.du_an, `${v.tieu_de} ${nguon?.nhom || ''} ${nguon?.nguoi_gui || ''} ${nguon?.tieu_de || ''} ${String(nguon?.noi_dung || '').slice(0, 300)}`, duAnCuoc);
     const r = await themViec(env, toChucId, { ...v, ghi_chu: ghiChu }, {
       tinNhanId: nguon ? nguon.id : null,
       duAnId,
@@ -416,7 +436,7 @@ async function chayLoTin(env, toChucId, tin, bayGio, khoa = null) {
       if (!g?.id || g.nguon === 'telegram') continue;
       const dx = boSungHan(p, g.noi_dung || '', g.thoi_diem || bayGio, nguCanh);
       const boiCanh = g.nhom || g.tieu_de || g.nguoi_gui || '';
-      const duAnId = chonDuAn(duAn, null, `${p.tieu_de} ${g.nhom || ''} ${g.nguoi_gui || ''} ${g.tieu_de || ''} ${String(g.noi_dung || '').slice(0, 300)}`);
+      const { id: duAnId } = chonDuAn(duAn, null, `${p.tieu_de} ${g.nhom || ''} ${g.nguoi_gui || ''} ${g.tieu_de || ''} ${String(g.noi_dung || '').slice(0, 300)}`, duAnCuoc);
       const deXuat = { tieu_de: dx.tieu_de, han_ngay: dx.han_ngay || null, gio_hen: dx.gio_hen || null, buoi: dx.buoi || null, han_chot: neuHanChot(dx), ghi_chu: p.ghi_chu || null, nhom: null, uu_tien: 'thap', du_an_id: duAnId, nguon: g.nguon || null };
       if (await taoCauHoiThem(env, toChucId, { tinNhanId: g.id, deXuat, boiCanh, tinTrich: g.noi_dung })) soCauHoi++;
     } catch (e) {

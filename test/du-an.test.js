@@ -9,13 +9,13 @@ const DU_AN = [
   { id: 4, ten: 'AI Lab Hòa Lạc', tu_khoa: ['ai lab', 'hoa lac', 'nic'] },
 ];
 
-test('chọn dự án: tên AI đưa ra khớp thì dùng, không thì dò từ khóa, không khớp thì để trống', () => {
-  assert.equal(chonDuAn(DU_AN, 'ncs-k5', 'gì đó'), 2);
-  assert.equal(chonDuAn(DU_AN, 'Dự án tự bịa', 'Nhóm NCS_K5_TLU\\T gửi slide'), 2);
-  assert.equal(chonDuAn(DU_AN, null, 'Tham quan NIC Hà Nội'), 4);
-  assert.equal(chonDuAn(DU_AN, null, 'Đi siêu âm'), null);
-  assert.equal(chonDuAn(DU_AN, null, 'Bảng chia nicotin'), null); // từ khóa phải khớp nguyên từ
-  assert.equal(chonDuAn([{ id: 9, ten: 'X', tu_khoa: '["abc"]' }], null, 'có abc ở đây'), 9);
+test('chọn dự án: tên AI đưa ra khớp thì dùng, từ khóa khớp nguyên từ, không khớp thì để trống', () => {
+  assert.equal(chonDuAn(DU_AN, 'ncs-k5', 'gì đó').id, 2);
+  assert.equal(chonDuAn(DU_AN, 'Dự án tự bịa', 'Nhóm NCS_K5_TLU\\T gửi slide').id, 2);
+  assert.equal(chonDuAn(DU_AN, null, 'Tham quan NIC Hà Nội').id, 4);
+  assert.equal(chonDuAn(DU_AN, null, 'Đi siêu âm').id, null);
+  assert.equal(chonDuAn(DU_AN, null, 'Bảng chia nicotin').id, null); // từ khóa phải khớp nguyên từ
+  assert.equal(chonDuAn([{ id: 9, ten: 'X', tu_khoa: '["abc"]' }], null, 'có abc ở đây').id, 9);
 });
 
 test('sao: kiểm dự án và việc nhận 0/1', async () => {
@@ -32,7 +32,7 @@ test('kiểm dự án: tên bắt buộc, từ khóa tách theo dấu phẩy và
 
 function csdlGia() {
   const db = new DatabaseSync(':memory:');
-  db.exec(`CREATE TABLE du_an (id INTEGER PRIMARY KEY AUTOINCREMENT, to_chuc_id TEXT, ten TEXT, tu_khoa TEXT DEFAULT '[]', thu_tu INTEGER DEFAULT 0, tao_luc TEXT, mau TEXT, sao INTEGER DEFAULT 0, drive_link TEXT, drive_duong_dan TEXT, drive_kho_id TEXT, icon TEXT, anh_khoa TEXT, UNIQUE (to_chuc_id, ten));
+  db.exec(`CREATE TABLE du_an (id INTEGER PRIMARY KEY AUTOINCREMENT, to_chuc_id TEXT, ten TEXT, tu_khoa TEXT DEFAULT '[]', thu_tu INTEGER DEFAULT 0, tao_luc TEXT, mau TEXT, sao INTEGER DEFAULT 0, drive_link TEXT, drive_duong_dan TEXT, drive_kho_id TEXT, ngung_luc TEXT, icon TEXT, anh_khoa TEXT, UNIQUE (to_chuc_id, ten));
     CREATE TABLE viec (id INTEGER PRIMARY KEY, to_chuc_id TEXT, tieu_de TEXT, trang_thai TEXT, du_an_id INTEGER, tin_nhan_id INTEGER, nguon TEXT, mau TEXT, can_dong_bo INTEGER DEFAULT 0, lich_event_id TEXT, han_ngay TEXT, xong_luc TEXT, de_sau_luc TEXT);
     CREATE TABLE viec_su_kien (id INTEGER PRIMARY KEY AUTOINCREMENT, to_chuc_id TEXT, viec_id INTEGER, du_an_id INTEGER, loai TEXT, noi_dung TEXT, tin_nhan_id INTEGER, luc TEXT);
     CREATE TABLE tep (id INTEGER PRIMARY KEY, to_chuc_id TEXT, ten TEXT, nguon TEXT, nguoi_gui TEXT, tao_luc TEXT, tin_nhan_id INTEGER, thu_muc TEXT, du_an_id INTEGER, du_an_nguon TEXT);

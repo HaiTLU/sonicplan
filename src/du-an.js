@@ -14,35 +14,22 @@ export const ANH_TOI_DA = 300 * 1024;
 export const LOAI_ANH_DU_AN = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 export const khoaAnhDuAn = (tc, id) => `anh-du-an/${tc}/${id}`;
 
-// Việc thuộc dự án nào: ưu tiên tên AI đưa ra (khớp tên dự án), nếu không thì dò từ khóa trong chữ cho trước.
-// duAn: [{ id, ten, tu_khoa: string[] | json }]. Trả id hoặc null.
-export function chonDuAn(duAn, tenAi, chu) {
-  const ds = (duAn || []).map((d) => ({ ...d, kw: docTuKhoa(d.tu_khoa) }));
-  const ai = chuanHoa(tenAi);
-  if (ai) {
-    const khop = ds.find((d) => chuanHoa(d.ten) === ai);
-    if (khop) return khop.id;
-  }
+// Tên đủ riêng để nhận ra trong tin: từ 3 tiếng, hoặc có chữ viết tắt hay số ("NCS-K5"). Tên ngắn toàn chữ thường gặp ("Cá nhân") có trong nhiều câu
+// không liên quan ("giấy tờ cá nhân"), nên chỉ khớp qua từ khóa.
+const laTenRieng = (ten) => String(ten).trim().split(/\s+/).length >= 3 || /\p{Lu}{2}|\d/u.test(ten);
+
+// Việc thuộc dự án nào, xét theo thứ tự (PM quyết 26/12/2026): tin nêu nguyên tên hoặc nguyên cụm từ khóa của đúng một dự án; dự án người dùng đã xếp cho
+// cuộc trò chuyện (macDinh, xem duAnCuaCuoc ở viec.js); tên AI đưa. Dự án đã ngừng không nhận việc. duAn: [{ id, ten, tu_khoa: string[] | json, ngung_luc }].
+// Trả { id, cach }, cach: 'ten' | 'cuoc' | 'ai', hoặc null ở cả hai.
+export function chonDuAn(duAn, tenAi, chu, macDinh = null) {
+  const ds = (duAn || []).filter((d) => !d.ngung_luc);
   const van = ` ${chuanHoa(chu)} `;
-  let tot = null;
-  for (const d of ds) {
-    const diem = [d.ten, ...d.kw].map(chuanHoa).filter((k) => k.length >= 2 && van.includes(` ${k} `)).length;
-    if (diem && (!tot || diem > tot.diem)) tot = { id: d.id, diem };
-  }
-  if (tot) return tot.id;
-  // Không khớp cả tên: dò từ riêng của tên dự án ("CPG" trong "CPG - TLU"). Từ có ở tên hoặc từ khóa của từ 2 dự án trở lên ("TLU") thì bỏ.
-  const tuCua = (d) => new Set([d.ten, ...d.kw].flatMap((k) => chuanHoa(k).split(' ')).filter((t) => t.length >= 3));
-  const bo = ds.map((d) => ({ id: d.id, tu: tuCua(d) }));
-  const dem = new Map();
-  for (const b of bo) for (const t of b.tu) dem.set(t, (dem.get(t) || 0) + 1);
-  let rieng = null;
-  let nhieu = false;
-  for (const b of bo) {
-    const diem = [...b.tu].filter((t) => dem.get(t) === 1 && van.includes(` ${t} `)).length;
-    if (!diem) continue;
-    if (!rieng || diem > rieng.diem) { rieng = { id: b.id, diem }; nhieu = false; } else if (diem === rieng.diem) nhieu = true;
-  }
-  return rieng && !nhieu ? rieng.id : null;
+  const neu = ds.filter((d) => [...(laTenRieng(d.ten) ? [d.ten] : []), ...docTuKhoa(d.tu_khoa)].map(chuanHoa).some((k) => k.length >= 2 && van.includes(` ${k} `)));
+  if (neu.length === 1) return { id: neu[0].id, cach: 'ten' };
+  if (macDinh && ds.some((d) => d.id === macDinh)) return { id: macDinh, cach: 'cuoc' };
+  const ai = chuanHoa(tenAi);
+  const theoAi = ai ? ds.find((d) => chuanHoa(d.ten) === ai) : null;
+  return { id: theoAi?.id ?? null, cach: theoAi ? 'ai' : null };
 }
 
 // Gán dự án cho tệp chưa có dự án: theo từ khóa trong tên nhóm, thư mục và tên tệp; rồi theo dự án của việc
@@ -69,7 +56,7 @@ export async function phanDuAnChoTep(env, tc) {
   const cau = [];
   for (const r of results) {
     if (r.du_an_id || r.du_an_nguon === 'tay') continue;
-    let id = chonDuAn(duAn, null, `${r.nhom || ''} ${r.thu_muc || ''} ${r.ten}`) || r.du_an_viec;
+    let id = chonDuAn(duAn, null, `${r.nhom || ''} ${r.thu_muc || ''} ${r.ten}`).id || r.du_an_viec;
     if (!id) {
       const m = dem.get(khoaNhom(r));
       if (m) id = [...m.entries()].sort((a, b) => b[1] - a[1])[0][0];
@@ -92,7 +79,7 @@ export function docTuKhoa(v) {
 
 export async function docDuAn(env, tc) {
   const { results } = await env.CSDL.prepare(
-    'SELECT id, ten, tu_khoa, thu_tu, mau, sao, icon, anh_khoa, drive_link, drive_duong_dan, drive_kho_id FROM du_an WHERE to_chuc_id = ?1 ORDER BY sao DESC, thu_tu, id',
+    'SELECT id, ten, tu_khoa, thu_tu, mau, sao, icon, anh_khoa, drive_link, drive_duong_dan, drive_kho_id, ngung_luc FROM du_an WHERE to_chuc_id = ?1 ORDER BY sao DESC, thu_tu, id',
   ).bind(tc).all();
   return results.map((d) => ({ ...d, tu_khoa: docTuKhoa(d.tu_khoa) }));
 }
@@ -130,6 +117,7 @@ export function kiemDuAn(than, { batBuoc }) {
     ra.mau = m;
   }
   if ('sao' in than) ra.sao = than.sao ? 1 : 0;
+  if ('ngung' in than) ra.ngung = Boolean(than.ngung);
   if ('icon' in than) {
     if (than.icon === null || than.icon === '') ra.icon = null;
     else if (ICON_DU_AN.includes(than.icon)) ra.icon = than.icon;
@@ -227,6 +215,8 @@ export async function suaDuAn(env, tc, id, than) {
   if ('icon' in k.duAn) { gt.push(k.duAn.icon); gan.push(`icon = ?${gt.length + 2}`); }
   if ('drive_link' in k.duAn) { gt.push(k.duAn.drive_link); gan.push(`drive_link = ?${gt.length + 2}`); }
   if ('drive_duong_dan' in k.duAn) { gt.push(k.duAn.drive_duong_dan); gan.push(`drive_duong_dan = ?${gt.length + 2}`); }
+  // Ngừng: giữ việc và lịch sử, chỉ thôi nhận việc mới. Bấm lại khi đã ngừng thì giữ mốc cũ.
+  if (k.duAn.ngung) { gt.push(new Date().toISOString()); gan.push(`ngung_luc = COALESCE(ngung_luc, ?${gt.length + 2})`); } else if (k.duAn.ngung === false) gan.push('ngung_luc = NULL');
   if (!gan.length) return { loi: 'Không có gì để sửa.' };
   try {
     const kq = await env.CSDL.prepare(`UPDATE du_an SET ${gan.join(', ')} WHERE id = ?1 AND to_chuc_id = ?2`).bind(id, tc, ...gt).run();
@@ -249,7 +239,7 @@ export async function xoaDuAn(env, tc, id) {
 
 // Dòng thời gian của dự án: sự kiện của mọi việc đang thuộc dự án, cùng các tệp đi kèm tin của những việc đó.
 export async function lichSuDuAn(env, tc, id) {
-  const d = await env.CSDL.prepare('SELECT id, ten, tu_khoa, mau, icon, anh_khoa, drive_link, drive_duong_dan FROM du_an WHERE id = ?1 AND to_chuc_id = ?2').bind(id, tc).first();
+  const d = await env.CSDL.prepare('SELECT id, ten, tu_khoa, mau, icon, anh_khoa, drive_link, drive_duong_dan, ngung_luc FROM du_an WHERE id = ?1 AND to_chuc_id = ?2').bind(id, tc).first();
   if (!d) return null;
   const [sk, tep, viec] = await Promise.all([
     env.CSDL.prepare(
