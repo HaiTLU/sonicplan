@@ -7,6 +7,11 @@ import { cauXacNhan, hopTenViec } from '../src/may-tu-lam.js';
 import { dsDeXuat, hoanTacMayLam } from '../src/de-xuat-tro-ly.js';
 import { apDungTraLoi } from '../src/hoi-y-kien.js';
 import { suaViec } from '../src/api/viec.js';
+import { xuLyDeXuatTroLy } from '../src/api/de-xuat-tro-ly.js';
+import { ghiCaiDat } from '../src/hop-tin.js';
+import { maHoa } from '../src/ma-hoa.js';
+import { CAC_TAC_VU, tinViecMoi } from '../src/tac-vu.js';
+import { biMatWebhook, nhanWebhook } from '../src/telegram.js';
 import { duAnCuaCuoc, tachViecChoToChuc } from '../src/viec.js';
 import { ngayVN, congNgay } from '../src/tien-ich.js';
 
@@ -59,11 +64,17 @@ test('loại câu phải hợp với tên việc: "nhận được rồi" chỉ 
 const luc = (ngay = 0) => new Date(Date.now() - ngay * 86400000).toISOString();
 const MAI = congNgay(ngayVN(), 1);
 
+const BOT = '123456:abc';
+const KHOA = Buffer.alloc(32, 7).toString('base64');
+const BOT_MA_HOA = await maHoa({ token: BOT, ten: 'bot' }, KHOA);
+
+// Bot có sẵn từ đầu vì mã nguồn nhớ thiết lập bot 60 giây; bài không nối chat (coBot) thì không tin nào được gửi.
 function moiTruong() {
   const db = dungCsdl();
+  db.prepare("INSERT INTO cai_dat (to_chuc_id, khoa, gia_tri) VALUES ('', 'telegram_bot', ?)").run(BOT_MA_HOA);
   db.exec("INSERT INTO to_chuc (id, ten, tao_luc) VALUES ('t', 'T', 'x'), ('k', 'K', 'x')");
   db.exec("INSERT INTO du_an (id, to_chuc_id, ten, tu_khoa, tao_luc) VALUES (1, 't', 'Khảo sát bạn đọc', '[\"bandoc\"]', 'x'), (2, 't', 'Kho sách mới', '[]', 'x')");
-  const env = { CSDL: d1(db), AI: { run: async (_m, { messages }) => { env.loiNhac = messages.map((x) => x.content).join('\n'); return { response: JSON.stringify({ viec: [], phan_van: [], ghi_nho: [], lien_ket: [], ...env.tra }) }; } } };
+  const env = { CSDL: d1(db), KHOA_MA_HOA: KHOA, AI: { run: async (_m, { messages }) => { env.loiNhac = messages.map((x) => x.content).join('\n'); return { response: JSON.stringify({ viec: [], phan_van: [], ghi_nho: [], lien_ket: [], ...env.tra }) }; } } };
   let so = 0;
   const tin = ({ cuoc = 'ca-nhan:hoa', nhom = null, nguoi = 'Cô Hoa', noi = 'Nhờ em gửi danh sách', nguon = 'zalo', da_tach = 1 } = {}) => Number(db.prepare(
     'INSERT INTO tin_nhan (to_chuc_id, nguon, ma_goc, nguoi_gui, nhom, noi_dung, thoi_diem, tao_luc, ma_hoi_thoai, da_tach) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -299,4 +310,175 @@ test('AI nhận mọi việc mở của chính cuộc trò chuyện, kể cả v
   assert.match(m.env.loiNhac, new RegExp(`\\[V${cu}\\] Gửi danh sách lớp A`));
   assert.doesNotMatch(m.env.loiNhac, /Việc khác số 3\b/);
   assert.equal(m.doc(cu).trang_thai, 'xong');
+});
+
+// --- Báo mỗi giờ và nút Hoàn tác -------------------------------------------
+
+const TRUA = new Date(`${MAI}T12:00:00+07:00`).toISOString(); // giờ báo, ngoài giờ yên lặng và sau mọi việc vừa tạo trong bài
+
+// Nối bot giả. bao(): chạy tác vụ báo việc mới; bam(): bấm một nút trên tin đã gửi. Cả hai trả các lần gọi Telegram.
+async function coBot(m) {
+  await ghiCaiDat(m.env, 't', 'telegram_chat_id', '99');
+  await ghiCaiDat(m.env, 't', 'bao_viec_luc', luc(1 / 24));
+  const ghiLai = async (f) => {
+    const goi = [];
+    const that = globalThis.fetch;
+    globalThis.fetch = async (u, o) => { goi.push({ p: String(u).split('/').at(-1), ...JSON.parse(o.body) }); return Response.json({ ok: true, result: { message_id: 7 } }); };
+    try { await f(); } finally { globalThis.fetch = that; }
+    return goi;
+  };
+  return {
+    bao: (bayGio = TRUA) => ghiLai(() => CAC_TAC_VU['bao-viec-moi'](m.env, bayGio)),
+    // Các nút trong ds được bấm liền nhau trên cùng một bản của tin, như khi bấm nhanh hơn lúc tin kịp sửa.
+    bam: (tin, ds, from = 99) => ghiLai(async () => {
+      const cho = [];
+      for (const data of [ds].flat()) {
+        await nhanWebhook(new Request('https://x/nhan/telegram', { method: 'POST', headers: { 'x-telegram-bot-api-secret-token': await biMatWebhook(BOT) },
+          body: JSON.stringify({ callback_query: { id: '1', data, from: { id: from }, message: { message_id: 7, text: tin.text, reply_markup: tin.reply_markup, chat: { id: 99, type: 'private' } } } }) }), m.env, { waitUntil: (p) => cho.push(p) });
+      }
+      await Promise.all(cho);
+    }),
+  };
+}
+const cacNut = (tin) => (tin.reply_markup?.inline_keyboard || []).map((h) => h.map((n) => n.text));
+
+test('tin mỗi giờ: việc mới kèm dự án và cờ trùng, rồi việc máy tự gộp, tự đóng; mỗi việc máy làm một nút, số trên nút là số của dòng', async () => {
+  const m = moiTruong();
+  const bot = await coBot(m);
+  const dong = m.viec({ ten: 'Gửi danh sách lớp A cho cô Hoa' });
+  m.viec({ ten: 'Gửi lại bản đã ký', cuoc: 'ca-nhan:an', nguoi: 'An' });
+  m.viec({ ten: 'Soạn thông báo mượn sách đợt này', cuoc: 'ca-nhan:an', nguoi: 'An' });
+  await m.nhan({ cuoc: 'ca-nhan:d', nguoi: 'Dũng', noi: 'Bên bandoc nhờ anh lập bảng câu hỏi' }, VIEC_MOI({ tieu_de: 'Lập bảng câu hỏi', han_ngay: MAI, gio_hen: '15:00' }));
+  await m.nhan({ cuoc: 'ca-nhan:e', nguoi: 'Em', noi: 'Anh soạn thông báo mượn sách giúp em' }, VIEC_MOI({ tieu_de: 'Soạn thông báo mượn sách cho lớp' }));
+  await m.nhan({ cuoc: 'ca-nhan:binh', nguoi: 'Bình', noi: 'Em gửi lại bản đã ký giúp anh' }, VIEC_MOI());
+  await m.nhan({ noi: 'Cô nhận được danh sách rồi nhé' }, m.ao(dong));
+  const [tin, ...thua] = await bot.bao();
+  assert.equal(thua.length, 0);
+  assert.equal(tin.text, `2 việc mới từ tin nhắn:
+1. Lập bảng câu hỏi (hạn ${MAI.slice(8)}/${MAI.slice(5, 7)} 15:00): bạn tự làm. Dự án Khảo sát bạn đọc (tin nêu tên dự án)
+2. Soạn thông báo mượn sách cho lớp: bạn tự làm. Có thể trùng việc "Soạn thông báo mượn sách đợt này"
+
+Máy đã tự làm:
+3. Gộp tin của Bình vào việc "Gửi lại bản đã ký"
+4. Đóng "Gửi danh sách lớp A cho cô Hoa": Cô Hoa nhắn "Cô nhận được danh sách rồi nhé"
+
+Bấm Hoàn tác để gỡ việc khỏi dự án, tách thành việc riêng hoặc mở lại việc.`);
+  assert.deepEqual(cacNut(tin), [['Hoàn tác 1', 'Hoàn tác 3', 'Hoàn tác 4']]);
+  assert.deepEqual(tin.reply_markup.inline_keyboard[0].map((n) => n.callback_data), m.may().map((d) => `dx:${d.id}:ht`));
+  assert.deepEqual(await bot.bao(new Date(Date.parse(TRUA) + 3600000).toISOString()), [], 'giờ sau không báo lại');
+});
+
+test('tin mỗi giờ: không có việc mới mà máy vừa đóng việc thì vẫn báo; đã hoàn tác trên web thì thôi', async () => {
+  const m = moiTruong();
+  const bot = await coBot(m);
+  const v = m.viec({ ten: 'Gửi danh sách lớp A cho cô Hoa' });
+  await m.nhan({ noi: 'Cô nhận được rồi nhé' }, m.ao(v));
+  const [tin] = await bot.bao();
+  assert.match(tin.text, /^Máy đã tự làm:\n1\. Đóng "Gửi danh sách lớp A cho cô Hoa"[^\n]*\n\nBấm Hoàn tác để mở lại việc\.$/);
+
+  const n = moiTruong();
+  const bot2 = await coBot(n);
+  await n.nhan({ noi: 'Cô nhận được rồi nhé' }, n.ao(n.viec({ ten: 'Gửi danh sách lớp A cho cô Hoa' })));
+  await hoanTacMayLam(n.env, 't', n.may()[0].id);
+  assert.deepEqual(await bot2.bao(), []);
+});
+
+test('tin mỗi giờ: việc và việc máy làm ghi sau giờ báo để dành cho lượt sau, không báo hai lần', async () => {
+  const m = moiTruong();
+  const bot = await coBot(m);
+  const truoc = luc(0.01);
+  await m.nhan({ noi: 'Bên bandoc nhờ em gửi lại bản đã ký' }, VIEC_MOI());
+  assert.deepEqual(await bot.bao(truoc), []);
+  assert.deepEqual((await bot.bao()).map((t) => cacNut(t)), [[['Hoàn tác 1']]]);
+});
+
+test('tin mỗi giờ: người dùng đã đổi dự án thì không nêu dự án máy xếp, không có nút', async () => {
+  const m = moiTruong();
+  const bot = await coBot(m);
+  await m.nhan({ noi: 'Bên bandoc nhờ em gửi lại bản đã ký' }, VIEC_MOI());
+  await suaViec(m.env, 't', m.theoTen('Gửi lại bản đã ký')[0].id, { du_an_id: 2 });
+  const [tin] = await bot.bao();
+  assert.equal(tin.text, '1 việc mới từ tin nhắn:\n- Gửi lại bản đã ký: bạn tự làm');
+  assert.equal(tin.reply_markup, undefined);
+});
+
+test('tin mỗi giờ: quá 10 dòng thì chia nhiều tin, số chạy liền, không bỏ sót việc nào, không quá dài', () => {
+  const viec = Array.from({ length: 23 }, (_, i) => ({ id: i + 1, tieu_de: `Việc ${i + 1}`, du_an_id: 1 }));
+  const may = [{ id: 501, loai: 'may_xep_du_an', du_lieu: { viec_id: 2, du_an_id: 1, du_an: 'Kho sách', cach: 'cuoc' } }, { id: 502, loai: 'may_gop', tieu_de: 'Gộp tin của Lan vào việc "A"', du_lieu: {} }];
+  const tin = tinViecMoi('23 việc mới từ tin nhắn:', viec, may);
+  assert.deepEqual(tin.map((t) => t.chu.match(/^\d+\. /gm).length), [10, 10, 4]);
+  assert.match(tin[0].chu, /^23 việc mới từ tin nhắn:\n1\. Việc 1\n2\. Việc 2\. Dự án Kho sách \(theo cuộc trò chuyện\)\n/);
+  assert.match(tin[1].chu, /^23 việc mới từ tin nhắn \(tiếp\):\n11\. Việc 11\n[^]*20\. Việc 20$/);
+  assert.match(tin[2].chu, /\n23\. Việc 23\n\nMáy đã tự làm:\n24\. Gộp tin của Lan[^\n]*\n\nBấm Hoàn tác để tách thành việc riêng\.$/);
+  assert.deepEqual(tin.map((t) => t.nut.flat().map((n) => [n.text, n.callback_data])), [[['Hoàn tác 2', 'dx:501:ht']], [], [['Hoàn tác 24', 'dx:502:ht']]]);
+  const nhieuNut = tinViecMoi('x', [], Array.from({ length: 7 }, (_, i) => ({ ...may[1], id: i })));
+  assert.deepEqual(nhieuNut[0].nut.map((h) => h.length), [3, 3, 1]);
+  const dai = tinViecMoi('x', Array.from({ length: 10 }, (_, i) => ({ id: i, tieu_de: 'a'.repeat(200), ghi_chu: `[Gợi ý] Nhóm 2\n1. ${'b'.repeat(400)}` })), []);
+  assert.ok(dai.length > 1 && dai.every((t) => t.chu.length < 3900));
+  assert.deepEqual(tinViecMoi('x', [], []), []);
+});
+
+test('nút Hoàn tác trên Telegram: làm đúng việc đó, chỉ gỡ nút đã bấm, ghi kết quả kèm số; bấm nhanh hai nút không mất kết quả nào', async () => {
+  const m = moiTruong();
+  const bot = await coBot(m);
+  const dong = m.viec({ ten: 'Gửi danh sách lớp A cho cô Hoa' });
+  m.viec({ ten: 'Gửi lại bản đã ký', cuoc: 'ca-nhan:an', nguoi: 'An' });
+  await m.nhan({ cuoc: 'ca-nhan:d', nguoi: 'Dũng', noi: 'Bên bandoc nhờ anh lập bảng câu hỏi' }, VIEC_MOI({ tieu_de: 'Lập bảng câu hỏi' }));
+  await m.nhan({ cuoc: 'ca-nhan:binh', nguoi: 'Bình', noi: 'Em gửi lại bản đã ký giúp anh' }, VIEC_MOI());
+  await m.nhan({ noi: 'Cô nhận được danh sách rồi nhé' }, m.ao(dong));
+  const [tin] = await bot.bao();
+  const [n1, n2, n3] = tin.reply_markup.inline_keyboard.flat().map((n) => n.callback_data);
+
+  assert.equal((await bot.bam(tin, n3, 5)).find((g) => g.p === 'answerCallbackQuery').text, 'Chỉ người đã nối bot mới bấm được nút này.');
+  assert.equal(m.doc(dong).trang_thai, 'xong');
+
+  const goi = await bot.bam(tin, [n3, n1]);
+  assert.equal(m.doc(dong).trang_thai, 'mo');
+  assert.equal(m.theoTen('Lập bảng câu hỏi')[0].du_an_id, null);
+  assert.equal(m.theoTen('Gửi lại bản đã ký').length, 1, 'nút không bấm thì không làm gì');
+  assert.deepEqual(goi.filter((g) => g.p === 'answerCallbackQuery').map((g) => g.text), ['Đã mở lại: Gửi danh sách lớp A cho cô Hoa.', 'Đã gỡ "Lập bảng câu hỏi" khỏi dự án Khảo sát bạn đọc.']);
+  const sua = goi.filter((g) => g.p === 'editMessageText').at(-1);
+  assert.equal(sua.text, `${tin.text}\n1. Đã gỡ "Lập bảng câu hỏi" khỏi dự án Khảo sát bạn đọc.\n3. Đã mở lại: Gửi danh sách lớp A cho cô Hoa.`);
+  assert.deepEqual(sua.reply_markup.inline_keyboard.flat().map((n) => n.callback_data), [n2]);
+
+  // Bấm tiếp trên tin đã sửa: không ghi lặp dòng cũ. Việc đã đổi sau đó thì cũng gỡ nút, kèm lý do.
+  const cuoi = (await bot.bam(sua, n2)).at(-1);
+  assert.equal(cuoi.text, `${sua.text}\n2. Đã tách thành việc riêng: Gửi lại bản đã ký.`);
+  assert.deepEqual(cuoi.reply_markup.inline_keyboard, []);
+});
+
+test('nút Hoàn tác: việc đã đổi sau đó thì nói rõ và gỡ nút; lỗi tạm thời thì giữ nút để bấm lại', async () => {
+  const m = moiTruong();
+  const bot = await coBot(m);
+  await m.nhan({ noi: 'Bên bandoc nhờ em gửi lại bản đã ký' }, VIEC_MOI());
+  const [tin] = await bot.bao();
+  const [n] = tin.reply_markup.inline_keyboard.flat().map((x) => x.callback_data);
+  m.db.exec("CREATE TRIGGER hong BEFORE UPDATE OF du_an_id ON viec BEGIN SELECT RAISE(ABORT, 'hỏng'); END");
+  const loi = await bot.bam(tin, n);
+  assert.match(loi.find((g) => g.p === 'answerCallbackQuery').text, /^Chưa hoàn tác được/);
+  assert.equal(loi.some((g) => g.p === 'editMessageText'), false);
+  m.db.exec('DROP TRIGGER hong');
+  await suaViec(m.env, 't', m.theoTen('Gửi lại bản đã ký')[0].id, { du_an_id: 2 });
+  const sua = (await bot.bam(tin, n)).at(-1);
+  assert.match(sua.text, /\n1\. Việc này đã đổi sau đó nên không hoàn tác nữa\.$/);
+  assert.deepEqual(sua.reply_markup.inline_keyboard, []);
+  assert.equal(m.theoTen('Gửi lại bản đã ký')[0].du_an_id, 2);
+});
+
+test('API hoàn tác: chỉ chủ tổ chức; đề xuất thường và việc của tổ chức khác thì không', async () => {
+  const m = moiTruong();
+  await m.nhan({ noi: 'Bên bandoc nhờ em gửi lại bản đã ký' }, VIEC_MOI());
+  const id = m.may()[0].id;
+  const goi = (so, tc = 't', vaiTro = 'chu') => {
+    const url = new URL(`http://x/api/de-xuat-tro-ly/${so}/hoan-tac`);
+    return xuLyDeXuatTroLy(new Request(url, { method: 'POST', body: '{}' }), m.env, { email: 'a@b', to_chuc: { id: tc, vai_tro: vaiTro } }, url);
+  };
+  assert.deepEqual([(await goi(id, 't', 'thanh_vien')).status, (await goi(id, 'k')).status], [403, 404]);
+  const thuong = m.db.prepare("INSERT INTO de_xuat_tro_ly (to_chuc_id, loai, tieu_de, du_lieu, khoa, trang_thai, tao_luc) VALUES ('t', 'xep_du_an', 'x', '{}', 'k1', 'duyet', 'x') RETURNING id").get().id;
+  assert.equal((await goi(thuong)).status, 404);
+  assert.equal(m.theoTen('Gửi lại bản đã ký')[0].du_an_id, 1);
+  const kq = await goi(id);
+  assert.deepEqual([kq.status, await kq.json()], [200, { ok: true, chu: 'Đã gỡ "Gửi lại bản đã ký" khỏi dự án Khảo sát bạn đọc.' }]);
+  assert.equal(m.theoTen('Gửi lại bản đã ký')[0].du_an_id, null);
+  assert.equal((await goi(id)).status, 409);
 });

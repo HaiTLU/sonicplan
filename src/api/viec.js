@@ -11,7 +11,7 @@ import { docHoSo, nhayCam, timGhiNho } from '../ghi-nho.js';
 import { chuanMau } from '../mau.js';
 import { docTichHop } from '../tich-hop.js';
 import { cat, DS_BUOI, json, loi, ngayCoThat, ngayVN } from '../tien-ich.js';
-import { themViec, viecGiongKhiThemTay } from '../viec.js';
+import { CO_NGHI_TRUNG, themViec, viecGiongKhiThemTay } from '../viec.js';
 import { laChu } from './chung.js';
 import { chuanTepTuy, dsDinhKemTuDong } from '../tho-claude.js';
 import { hoiAi } from '../luong-thu.js';
@@ -29,7 +29,7 @@ async function dsViec(env, tc, url) {
   const { results } = await env.CSDL.prepare(
     `SELECT v.id, v.tieu_de, v.ghi_chu, v.han_ngay, v.gio_hen, v.buoi, v.trang_thai, v.tin_nhan_id, v.tao_luc, v.xong_luc,
        t.nguon AS tin_nguon, t.nguoi_gui AS tin_nguoi_gui, t.nhom AS tin_nhom,
-       (SELECT CASE WHEN e.loai = 'nghi_trung' THEN e.noi_dung END FROM viec_su_kien e WHERE e.viec_id = v.id AND e.to_chuc_id = v.to_chuc_id AND e.loai IN ('nghi_trung', 'giu_ca_hai') ORDER BY e.id DESC LIMIT 1) AS nghi_trung,
+       ${CO_NGHI_TRUNG} AS nghi_trung,
        v.du_an_id, v.nhom, v.nguon, v.mau, v.sao, v.giao_cho, v.giao_khoa, v.hoi_lai_ngay, v.do_nang, v.han_goc, v.so_lan_doi, v.de_sau_luc, d.ten AS du_an_ten, d.mau AS du_an_mau, d.icon AS du_an_icon, d.anh_khoa AS du_an_anh
      FROM viec v LEFT JOIN tin_nhan t ON t.id = v.tin_nhan_id LEFT JOIN du_an d ON d.id = v.du_an_id
      WHERE v.to_chuc_id = ?1 AND v.trang_thai = ?2 ORDER BY ${thuTu.replace(/\b(xong_luc|de_sau_luc|han_ngay|gio_hen|thu_tu|sao|id)\b/g, 'v.$1')} LIMIT 300`,

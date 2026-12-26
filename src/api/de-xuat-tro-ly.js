@@ -1,6 +1,6 @@
 // API giao diện: Trợ lý đề xuất (trang #tro-ly). Xem src/de-xuat-tro-ly.js.
 // Mỗi nhóm nhận (yeuCau, env, phien, url) và trả Response, hoặc null nếu địa chỉ không thuộc nhóm này.
-import { boDeXuat, dsDeXuat, duyetDeXuat, motDeXuat } from '../de-xuat-tro-ly.js';
+import { boDeXuat, dsDeXuat, duyetDeXuat, hoanTacMayLam, motDeXuat } from '../de-xuat-tro-ly.js';
 import { dangLam } from '../tro-ly-dang-lam.js';
 import { json, loi } from '../tien-ich.js';
 import { laChu } from './chung.js';
@@ -29,6 +29,10 @@ export async function xuLyDeXuatTroLy(yeuCau, env, phien, url) {
       ? await duyetDeXuat(env, tc, Number(khop[1]), { qua: 'web', sua: than?.sua || null })
       : await boDeXuat(env, tc, Number(khop[1]), { qua: 'web' });
     return kq.ok ? json(kq) : loi(kq.ma || 400, kq.loi);
+  }
+  if ((khop = p.match(/^\/api\/de-xuat-tro-ly\/(\d+)\/hoan-tac$/)) && m === 'POST') {
+    const kq = await hoanTacMayLam(env, tc, Number(khop[1]));
+    return kq.ok ? json(kq) : loi(kq.ma, kq.loi);
   }
   return null;
 }

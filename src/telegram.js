@@ -16,7 +16,7 @@ import { docCaiDat, ghiCaiDat, ghiTinHieu } from './hop-tin.js';
 import { giaiMaEnv, maHoa } from './ma-hoa.js';
 import { henHoiLai, phanTichNutGiao } from './viec-giao.js';
 import { boQuaDangCho, phanTichNutCho } from './dang-cho.js';
-import { boDeXuat, duyetDeXuat, phanTichNutDeXuat } from './de-xuat-tro-ly.js';
+import { boDeXuat, duyetDeXuat, hoanTacMayLam, phanTichNutDeXuat } from './de-xuat-tro-ly.js';
 import { docTichHop } from './tich-hop.js';
 import { bam, congNgay, maNgauNhien, ngayCoThat, ngayVN, sangUTC } from './tien-ich.js';
 import { catChoAi, docViecMo } from './viec-qua-gio.js';
@@ -302,6 +302,17 @@ async function luotBamNut(env, ctx, cb) {
   const tra = (van) => ctx.waitUntil(goiTelegram(bot.token, 'answerCallbackQuery', { callback_query_id: cb.id, text: van }).catch(() => {}));
   if ((nutC || nutDx) && !chinhChuBam(cb)) { tra('Chỉ người đã nối bot mới bấm được nút này.'); return new Response('ok'); }
   if (!(nut || nutH || choId || nutG || nutC || nutDx) || !toChuc) { tra('Nút này không còn dùng được.'); return new Response('ok'); }
+  if (nutDx?.chon === 'ht') {
+    const kq = await hoanTacMayLam(env, toChuc.to_chuc_id, nutDx.id, { qua: 'telegram' });
+    const chu = (kq.chu || kq.loi).slice(0, 200);
+    tra(chu);
+    // Lỗi tạm thời thì giữ nút để bấm lại.
+    if (kq.ma !== 422) {
+      const sua = await tinSauHoanTac(env, toChuc.to_chuc_id, cb, nutDx.id, chu);
+      ctx.waitUntil(goiTelegram(bot.token, 'editMessageText', { chat_id: chat, message_id: cb.message.message_id, ...sua }).catch(() => {}));
+    }
+    return new Response('ok');
+  }
   if (nutDx) {
     const kq = nutDx.chon === 'ok'
       ? await duyetDeXuat(env, toChuc.to_chuc_id, nutDx.id, { qua: 'telegram' })
@@ -345,6 +356,18 @@ async function luotBamNut(env, ctx, cb) {
     ctx.waitUntil(goiTelegram(bot.token, 'editMessageText', { chat_id: chat, message_id: cb.message.message_id, ...sua }).catch(() => {}));
   }
   return new Response('ok');
+}
+
+// Ghi kết quả hoàn tác kèm số của dòng, gỡ đúng nút đã bấm. Bấm nhanh nhiều nút thì lượt sau tới khi tin chưa kịp sửa, nên các việc khác của tin đã hoàn tác
+// rồi cũng được ghi và gỡ nút ở đây.
+async function tinSauHoanTac(env, tc, cb, id, chu) {
+  const maNut = (n) => Number(/^dx:(\d+):ht$/.exec(n.callback_data || '')?.[1]) || null;
+  const hang = cb.message.reply_markup?.inline_keyboard || [];
+  const so = new Map(hang.flat().filter(maNut).map((n) => [maNut(n), Number(/\d+$/.exec(n.text)?.[0]) || 0]));
+  const { results } = await env.CSDL.prepare("SELECT id, ket_qua FROM de_xuat_tro_ly WHERE to_chuc_id = ?1 AND trang_thai = 'bo' AND id IN (SELECT value FROM json_each(?2))").bind(tc, JSON.stringify([...so.keys()])).all();
+  const xong = new Map([...results.map((r) => [r.id, r.ket_qua]), [id, chu]]);
+  const dong = [...xong].sort(([a], [b]) => so.get(a) - so.get(b)).map(([ma, kq]) => `${so.get(ma)}. ${kq}`);
+  return { text: [cb.message.text, ...dong].join('\n').slice(-4000), reply_markup: { inline_keyboard: hang.map((h) => h.filter((n) => !xong.has(maNut(n)))).filter((h) => h.length) } };
 }
 
 // Ghi kết quả vào tin và gỡ nút của việc vừa bấm để khỏi bấm lần hai. Tin nêu nhiều việc (nút mở đầu bằng số thứ tự) thì giữ nút của các việc còn lại.

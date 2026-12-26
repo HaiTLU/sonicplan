@@ -251,7 +251,7 @@ export function nutDeXuat(dx, goc) {
 }
 
 export function phanTichNutDeXuat(du) {
-  const m = String(du || '').match(/^dx:(\d+):(ok|bo)$/);
+  const m = String(du || '').match(/^dx:(\d+):(ok|bo|ht)$/);
   return m ? { id: Number(m[1]), chon: m[2] } : null;
 }
 

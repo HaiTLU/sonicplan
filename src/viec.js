@@ -117,6 +117,9 @@ export function timTrung(tieuDe, cacViec, cungNguon = null) {
   return tot;
 }
 
+// Cờ "có thể trùng" của việc v (câu SQL), rỗng khi người dùng đã chọn giữ cả hai.
+export const CO_NGHI_TRUNG = `(SELECT CASE WHEN e.loai = 'nghi_trung' THEN e.noi_dung END FROM viec_su_kien e WHERE e.viec_id = v.id AND e.to_chuc_id = v.to_chuc_id AND e.loai IN ('nghi_trung', 'giu_ca_hai') ORDER BY e.id DESC LIMIT 1)`;
+
 // Vùng nghi trùng: giống từ 0,55 nhưng chưa tới ngưỡng trùng thì vẫn tạo việc, gắn sự kiện "nghi_trung" kèm việc cũ để người dùng xem và gộp.
 // 0,55 là phỏng đoán, cần thử trên dữ liệu thật trước khi chỉnh.
 export const NGUONG_NGHI_TRUNG = 0.55;
