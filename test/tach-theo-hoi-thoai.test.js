@@ -212,10 +212,10 @@ test('ngày hôm nay chỉ ghi ở tiêu đề thư, hay ở tin trước mà ti
 // "Biên bản họp ngày 25/12", "Mẫu báo cáo (cập nhật 28/12)": ngày ở tiêu đề thư hay là ngày họp, ngày ký. AI đọc tiêu đề mà không coi là hạn thì mã cũng không.
 test('ngày ở tiêu đề thư chỉ để tin ngày AI đưa, không tự thành hạn', async () => {
   const [nay, xa, truoc] = [ngayVN(), congNgay(ngayVN(), 3), congNgay(ngayVN(), -3)], ddmm = (n) => `${Number(n.slice(8))}/${Number(n.slice(5, 7))}/${n.slice(0, 4)}`;
-  const chay = async (ten, tieuDe, { cu = false, han = null, gio = '17:00', phanVan = false } = {}) => {
+  const chay = async (ten, tieuDe, { cu = false, han = null, gio = '17:00', phanVan = false, trich = '' } = {}) => {
     const { db, env } = moiTruong();
     if (cu) db.prepare("INSERT INTO viec (to_chuc_id, tieu_de, han_ngay, trang_thai, nguon, tao_luc, cap_nhat_luc) VALUES ('tc1', ?, ?, 'mo', 'gmail', ?, 'x')").run(ten, xa, new Date().toISOString());
-    them(db, { nguon: 'gmail', ma: null, nguoi: 'vp@vi-du.vn', ten: tieuDe, noi: 'Kính gửi anh, phòng gửi anh như đính kèm, anh xem giúp phòng ạ.' });
+    them(db, { nguon: 'gmail', ma: null, nguoi: 'vp@vi-du.vn', ten: tieuDe, noi: `Kính gửi anh, phòng gửi anh như đính kèm, anh xem giúp phòng ạ.${trich}` });
     const v = { tieu_de: ten, han_ngay: han, gio_hen: han && gio, tin_so: 1 };
     env.AI.run = async () => ({ response: JSON.stringify(phanVan ? { viec: [], phan_van: [v] } : { viec: [v] }) });
     await tachViecChoToChuc(env, 'tc1');
@@ -227,6 +227,9 @@ test('ngày ở tiêu đề thư chỉ để tin ngày AI đưa, không tự th�
   assert.deepEqual(await chay('Góp ý biên bản họp tổ', `Biên bản họp tổ ngày ${ddmm(truoc)}`, { phanVan: true }), [null, null], 'việc AI phân vân cũng vậy');
   assert.deepEqual(await chay('Nộp báo cáo kinh phí', `Nộp báo cáo kinh phí trước 17h ngày ${ddmm(nay)}`, { phanVan: true, han: nay }), [nay, '17:00'], 'AI lấy ngày từ tiêu đề thì ô hỏi giữ ngày đó');
   assert.deepEqual(await chay('Nộp báo cáo kinh phí', 'V/v nộp báo cáo kinh phí trong buổi chiều', { phanVan: true, han: nay, gio: null }), [nay, null], 'tiêu đề chỉ nói tới buổi');
+  // Thư trả lời kèm đoạn trích thư cũ: ngày giờ trong đoạn trích là của thư cũ, việc mới và việc còn phân vân đều không lấy.
+  const trich = `\n\nOn Thu, Dec 24, 2026 at 2:05 PM Lan <lan@vi-du.vn> wrote:\n> Phòng họp lúc 9h ngày ${ddmm(xa)} nhé anh`;
+  for (const phanVan of [false, true]) assert.deepEqual(await chay('Xem bản góp ý của phòng', 'Re: Góp ý', { phanVan, trich }), [null, null], `trích thư cũ, phân vân: ${phanVan}`);
 });
 
 test('tin nhắc tới một việc mà không nêu ngày giờ: giữ ngày giờ đang có, không lấy của tin trước', async () => {
