@@ -1,6 +1,7 @@
 // Đọc ngày và giờ viết bằng tiếng Việt trong tiêu đề hoặc nội dung tin: "13/10", "ngày 13 tháng 10", "mai", "thứ 3 tuần sau",
 // "18h15", "6 giờ chiều"... Chạy bằng code, không phụ thuộc AI, để việc có ngày giờ không bao giờ rơi vào "Chưa có hạn".
 
+import { docGio } from './gio-viet.js';
 import { chuanHoa, congNgay, ngayCoThat, ngayVN } from './tien-ich.js';
 
 const THU = { hai: 1, ba: 2, tư: 3, tu: 3, năm: 4, nam: 4, sáu: 5, sau: 5, bảy: 6, bay: 6, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 7: 6 };
@@ -37,7 +38,7 @@ function thuGanNgay(t, dau, cuoi) {
 function ngayTuyetDoi(t, homNay) {
   const [namNay] = homNay.split('-').map(Number);
   // Dấu / luôn là ngày tháng; dấu - và . dễ nhầm ("2-3 bên", "1.5 giờ") nên cần có năm hoặc chữ ngày, hạn, trước... đứng trước.
-  let m = t.match(/(?:^|[^\d])(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\/\s*(\d{2,4}))?(?![\d:])/)
+  let m = t.match(/(?:^|[^\d])(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\/\s*(\d{2,4}))?(?![\d:]|h)/)
     || t.match(/(?:ngay|han|truoc|den|vao|toi|het)\s+(\d{1,2})\s*[.\-]\s*(\d{1,2})(?:\s*[.\-]\s*(\d{2,4}))?(?![\d:])/)
     || t.match(/(?:^|[^\d])(\d{1,2})[.\-](\d{1,2})[.\-](\d{4})(?!\d)/);
   // "13-10" (ngày lớn hơn tháng) chỉ có thể là ngày; "2-3" tăng dần thường là khoảng số lượng nên bỏ qua.
@@ -85,35 +86,22 @@ function ngayTuongDoi(t, homNay) {
   return null;
 }
 
-// Giờ hẹn "HH:MM": 18:15, 18h15, 18h, 6 giờ chiều, 6h30 tối, 14 giờ.
-// Giờ 1-6 viết trống không ("a 5h30 nhé", "4h họp") là buổi chiều: hẹn 5 giờ sáng thì người ta ghi rõ "sáng".
-// Ngày, thứ và dấu câu thành một chữ chặn trước khi đọc, để số của ngày không thành giờ ("Sáng thứ 3 họp khoa" không phải 3h) và giờ không dính sang ý
-// bên cạnh ("8h thứ 2, chiều đi cơ sở mới" không phải 20h). Sau chữ h không được là chữ khác ("2 học viên"), trừ buổi và vài chữ hay viết liền ("9hmai").
-const CHAN_GIO = /\d{1,2}\/\d{1,2}(?:\/\d{2,4})?(?![\dh])|thứ\s+[2-7]|[,;\n]/giu;
-export function gioTuChu(chu) {
-  const t = chuanHoa(String(chu).normalize('NFC').replace(CHAN_GIO, ' x ')).replace(/ gio /g, ' h ').replace(/(\d)\s*gio(?![a-z])/g, '$1h');
-  let m = String(chu).match(/(?:^|[^\d])([01]?\d|2[0-3])\s*:\s*([0-5]\d)(?!\d)/);
-  let g;
-  let p;
-  if (m) { g = Number(m[1]); p = Number(m[2]); } else {
-    m = t.match(/(?:^|\s)([01]?\d|2[0-3])\s*h(?:(?![a-z])|(?=(?:sang|trua|chieu|toi|dem|mai|nay|nhe|nha|ruoi|thu|hop)(?![a-z])))(?:\s*([0-5]\d)(?!\d|\s*h(?![a-z])))?(?:\s*(sang|trua|chieu|toi|dem)(?![a-z]))?/);
-    if (!m) return null;
-    g = Number(m[1]); p = m[2] ? Number(m[2]) : 0;
-    if (m[3] && g < 12 && (m[3] === 'chieu' || m[3] === 'toi' || m[3] === 'dem') && g !== 0) g += 12;
-    if (m[3] === 'trua' && g < 11) g += 12;
-    if (!m[3] && g >= 1 && g <= 6 && !/sáng/i.test(String(chu).normalize('NFC')) && !/\bsang (som|mai|nay)\b/.test(t)) g += 12;
-  }
-  return `${String(g).padStart(2, '0')}:${String(p).padStart(2, '0')}`;
-}
+// Giờ hẹn "HH:MM" đầu tiên trong chữ, không có thì null.
+export const gioTuChu = (chu) => docGio(chu)?.gio ?? null;
 
-// Trả { han_ngay, gio_hen } đọc được từ chữ (null nếu không thấy). mocGui: thời điểm gửi tin (để hiểu "mai", "thứ 3").
-export function docNgayGio(chu, mocGui = new Date()) {
+// Ngày và mốc giờ (kết quả của docGio) đọc được từ chữ, null nếu không thấy. mocGui: thời điểm gửi tin (để hiểu "mai", "thứ 3").
+function docChu(chu, mocGui) {
   const homNay = ngayVN(mocGui);
   const sach = boLienKet(chu);
   const t = ` ${chuanHoa(sach)} `;
   const tho = ` ${sach.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd')} `;
   const han = ngayTuyetDoi(tho, homNay) ?? ngayTuyetDoi(t, homNay) ?? ngayTuongDoi(tachTu(chu), homNay);
-  return { han_ngay: han, gio_hen: gioTuChu(sach) };
+  return { han_ngay: han, moc: docGio(sach) };
+}
+
+export function docNgayGio(chu, mocGui = new Date()) {
+  const { han_ngay, moc } = docChu(chu, mocGui);
+  return { han_ngay, gio_hen: moc?.gio ?? null };
 }
 
 // Việc có giờ mà không có ngày: hôm nay, hoặc ngày mai nếu giờ đó đã qua (theo giờ Việt Nam lúc gửi) quá treGio giờ.
@@ -158,12 +146,14 @@ export function boSungHan(viec, nguonChu = '', mocGui = new Date(), nguCanh = ''
   // Chỉ đọc tiêu đề và tin gốc ngắn (chat). Thư dài và ghi chú AI nhắc nhiều ngày khác nhau nên dễ đọc nhầm.
   for (const chu of [viec.tieu_de, String(nguonChu || '').length <= 300 ? nguonChu : '']) {
     if (!chu) continue;
-    const d = docNgayGio(chu, mocGui);
-    // AI đọc "5h30" thành 05:30 trong khi chữ gốc là buổi chiều: lấy 17:30 theo chữ gốc.
-    if (ra.gio_hen && d.gio_hen && gioCong12(ra.gio_hen) === d.gio_hen) ra.gio_hen = d.gio_hen;
+    const { han_ngay: ngay, moc } = docChu(chu, mocGui);
+    // AI đọc "5h30" thành 05:30 trong khi chữ gốc là buổi chiều: lấy 17:30 theo chữ gốc. Chữ không ghi buổi mà có nhiều mốc giờ ("6h tập trung, 7h xuất
+    // phát") thì 5-6 giờ có thể là sáng thật: giữ giờ AI đọc ra.
+    const nhamBuoi = ra.gio_hen && moc && gioCong12(ra.gio_hen) === moc.gio && !moc.khac.includes(ra.gio_hen);
+    if (nhamBuoi && !(moc.doan && moc.khac.length && ra.gio_hen >= '05:00')) ra.gio_hen = moc.gio;
     if (ra.han_ngay && ra.gio_hen) continue;
-    if (!ra.han_ngay && d.han_ngay) ra.han_ngay = d.han_ngay;
-    if (!ra.gio_hen && d.gio_hen && !traiBuoi(d.gio_hen, ra.buoi)) ra.gio_hen = d.gio_hen;
+    if (!ra.han_ngay && ngay) ra.han_ngay = ngay;
+    if (!ra.gio_hen && moc && (moc.buoi === 'trua' || !traiBuoi(moc.gio, ra.buoi))) ra.gio_hen = moc.gio;
   }
   if (ra.gio_hen && !ra.han_ngay) {
     ra.han_ngay = ngayChoGio(ra.gio_hen, mocGui, TRE_GIO);

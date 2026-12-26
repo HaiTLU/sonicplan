@@ -42,7 +42,7 @@ test('các dạng giờ', () => {
 
 test('chữ bắt đầu bằng "h" đứng sau một số không phải là giờ: "thứ 3 họp" không phải 3h', () => {
   for (const chu of ['Sáng thứ 3 họp khoa nhé', 'Chiều thứ 7 hẹn gặp thầy', 'Sáng 4/1 họp khoa nhé', 'mời 3 học viên', 'gửi 2 hồ sơ', 'còn 5 hôm nữa', '2hs vắng']) assert.equal(gioTuChu(chu), null, chu);
-  for (const [chu, gio] of [['9h sáng thứ 3 họp', '09:00'], ['thứ 3 họp lúc 9h', '09:00'], ['Sáng 4/1 8h30 họp', '08:30'], ['thứ 3 giờ họp là 14h', '14:00'], ['28/12 giờ họp vẫn là 9h', '09:00'], ['8hsáng họp', '08:00'], ['7htối họp', '19:00'], ['3 h chiều', '15:00'], ['9-10h họp', '10:00']]) assert.equal(gioTuChu(chu), gio, chu);
+  for (const [chu, gio] of [['9h sáng thứ 3 họp', '09:00'], ['thứ 3 họp lúc 9h', '09:00'], ['Sáng 4/1 8h30 họp', '08:30'], ['thứ 3 giờ họp là 14h', '14:00'], ['28/12 giờ họp vẫn là 9h', '09:00'], ['8hsáng họp', '08:00'], ['7htối họp', '19:00'], ['3 h chiều', '15:00'], ['9-10h họp', '09:00']]) assert.equal(gioTuChu(chu), gio, chu);
   assert.deepEqual(boSungHan({ tieu_de: 'Họp khoa' }, 'Sáng thứ 3 họp khoa nhé', '2026-12-27T02:00:00Z'), { tieu_de: 'Họp khoa', han_ngay: '2026-12-29' });
 });
 
@@ -191,4 +191,60 @@ test('tin có hai cuộc: cuộc chỉ ghi buổi chiều không nhận giờ s�
   assert.equal(boSungHan({ tieu_de: 'Họp khoa', han_ngay: '2026-12-29', gio_hen: null, buoi: 'sang' }, tin, gui).gio_hen, '09:00');
   assert.equal(boSungHan({ tieu_de: 'Họp khoa', han_ngay: '2026-12-29', gio_hen: null, buoi: null }, tin, gui).gio_hen, '09:00');
   assert.equal(boSungHan({ tieu_de: 'Gặp cô Hoa', han_ngay: '2026-12-29', gio_hen: null, buoi: 'sang' }, 'Mai 14h gặp cô Hoa', gui).gio_hen, null);
+});
+
+// ---- Mỗi mốc giờ đi với một buổi: buổi đứng trước, đứng sau, hoặc của khoảng giờ ----
+
+test('buổi đứng trước giờ cũng tính, trừ khi nó thuộc ý khác hoặc ngày khác', () => {
+  for (const [cau, gio] of [
+    ['Tối nay 8h họp online', '20:00'], ['tối thứ 7 lúc 8h liên hoan', '20:00'], ['Tối 7h ăn cơm', '19:00'], ['toi nay 8h hop', '20:00'], ['Tối nay, 8h họp nhé', '20:00'],
+    ['Liên hoan tối thứ 7, 8h ở nhà hàng', '20:00'], ['Tối nay họp online lúc 8h', '20:00'], ['Sáng thứ 7 lúc 6h chạy bộ', '06:00'], ['Sáng 2/1, 6h dâng hương', '06:00'], ['Trưa mai 1h ăn cơm', '13:00'],
+    ['Chiều nay em gửi, 9h họp', '09:00'], ['Tối nay anh gửi trước 9h mai nhé', '09:00'], ['Tối em gửi. 9h mai họp', '09:00'], ['Em gửi tối qua, 8h họp nhé', '08:00'], ['Họp 9h chiều gặp cô Hoa', '09:00'],
+  ]) assert.equal(gioTuChu(cau), gio, cau);
+});
+
+test('buổi đứng sau dấu câu chỉ đi với giờ khi kèm ngày và hai bên không phải hai việc', () => {
+  for (const [cau, gio] of [
+    ['8h, tối thứ 7 họp lớp', '20:00'], ['7h30, tối nay họp online nhé', '19:30'], ['7h\ntối nay ăn cơm', '19:00'], ['Họp lúc 7h, tối thứ 3 ngày 29/12', '19:00'], ['8h, toi thu 7 hop lop', '20:00'],
+    ['Họp khoa 9h, tối mai ăn cơm với đoàn', '09:00'], ['Mai 9h. Chiều em gửi biên bản', '09:00'], ['Mai 9h. Tối nay em gửi biên bản', '09:00'], ['9h! Chiều nghỉ', '09:00'], ['Họp 9h (chiều đi cơ sở 2)', '09:00'], ['Họp 8h - tối gửi biên bản', '08:00'],
+  ]) assert.equal(gioTuChu(cau), gio, cau);
+});
+
+test('chữ giống tên buổi: tôi, tới, sang phòng, sáng tạo, tối đa, anh Sáng', () => {
+  for (const [cau, gio] of [
+    ['Mai 9h tôi họp', '09:00'], ['8h tới 10h họp giao ban', '08:00'], ['9h tới nhé em', '09:00'], ['3h sang phòng em', '15:00'], ['3h sang phong em', '15:00'], ['Họp nhóm Sáng tạo 3h thứ 4', '15:00'],
+    ['Gặp anh Sáng 3h', '15:00'], ['Họp tối đa 8h xong', '08:00'], ['Mai 2h họp, sáng em đi thi', '14:00'], ['8h toi nay họp nhé', '20:00'], ['2h đêm xe chạy', '02:00'], ['Nộp trước 12h đêm nay', '23:59'],
+  ]) assert.equal(gioTuChu(cau), gio, cau);
+});
+
+test('khoảng giờ: giờ đầu theo giờ cuối; 6h-17h là 6 giờ sáng, 2h-4h chiều là 14 giờ', () => {
+  for (const [cau, gio] of [
+    ['Thứ 7 đi chơi 6h-17h nhé cả nhà', '06:00'], ['Trực 6h30 đến 14h thứ 7', '06:30'], ['Cắt điện 5h-12h chủ nhật', '05:00'], ['4h-11h ngày 2/1 trực thi', '04:00'], ['Xe đón 6h, 17h về', '06:00'], ['Xe đi 6h, về 17h', '06:00'],
+    ['2h-17h thi thử', '14:00'], ['2h-4h chiều thứ 5 tập huấn', '14:00'], ['8h-10h tối nay học online', '20:00'], ['10h-2h chiều họp', '10:00'], ['từ 8 đến 10h thứ 3', '08:00'], ['8-10h sáng mai họp', '08:00'], ['3-4h chiều nay', '15:00'],
+    ['5h họp, 19h ăn tối', '17:00'], ['5h họp nhé, 10h mai nộp báo cáo', '17:00'], ['thứ 2-4h họp', '16:00'],
+  ]) assert.equal(gioTuChu(cau), gio, cau);
+});
+
+test('giờ viết kiểu khác: rưỡi, 9g30, dấu hai chấm kèm buổi; nhãn và khoảng thời gian không phải giờ hẹn', () => {
+  for (const [cau, gio] of [
+    ['8h rưỡi tối nay họp', '20:30'], ['2 giờ rưỡi chiều thứ 4 gặp', '14:30'], ['8 rưỡi tối nay họp', '20:30'], ['họp 9g30 sáng mai', '09:30'], ['3g chiều gặp', '15:00'], ['7:30 tối nay họp', '19:30'], ['2:30 chiều thứ 5 gặp', '14:30'],
+    ['Thứ 4: 14h họp khoa', '14:00'], ['28/12: 15h ký hợp đồng', '15:00'], ['14h 30.12 họp', '14:00'], ['10hh họp nhé', '10:00'], ['14 giờ 15 phút họp', '14:15'], ['Lịch tuần:\n- Thứ 2: 8h giao ban\n- Thứ 4: 14h họp khoa', '08:00'],
+    ['làm trong 2h là xong', null], ['2h nữa họp nhé', null], ['làm 8h/ngày', null], ['Phòng 5: 10 ghế', null], ['Nâng cấp mạng 5G', null], ['giá 3 rưỡi', null], ['1 - 2 hôm tới em gửi', null], ['từ 2 đến 3 học viên', null],
+  ]) assert.equal(gioTuChu(cau), gio, cau);
+});
+
+test('hai giờ viết liền dấu gạch chéo không thành ngày: "2h30/3h"', () => {
+  assert.deepEqual(docNgayGio('2h30/3h thứ 3 nhé', T2), { han_ngay: '2026-10-13', gio_hen: '14:30' });
+  assert.equal(docNgayGio('Họp 30/3 nhé', T2).han_ngay, '2027-03-30');
+});
+
+test('AI đã đọc ra 6 giờ sáng và tin có nhiều mốc giờ thì không tự đổi thành 18 giờ', () => {
+  const gio = (g, chu) => boSungHan({ tieu_de: 'Đi chơi xa', han_ngay: '2026-10-17', gio_hen: g }, chu, T2).gio_hen;
+  assert.equal(gio('06:00', '6h tập trung, 7h xuất phát'), '06:00');
+  assert.equal(gio('06:00', 'Thứ 7 đi 6h-17h'), '06:00');
+  assert.equal(gio('05:30', 'a 5h30 nhé'), '17:30', 'một mốc giờ thì vẫn theo cách nói quen: buổi chiều');
+  assert.equal(gio('03:00', '3h họp, 5h về'), '15:00', '3 giờ sáng gần như không ai hẹn');
+  assert.equal(gio('06:00', '6h chiều tập trung, 7h xuất phát'), '18:00', 'chữ ghi rõ buổi thì theo chữ');
+  assert.equal(gio('08:00', '8h tối nay học online, 8h sáng mai giao ban'), '08:00', 'giờ AI đọc ra có ghi trong tin ở mốc sau');
+  assert.equal(boSungHan({ tieu_de: 'Ăn cơm', han_ngay: '2026-10-17', buoi: 'chieu' }, '11h30 trưa ăn cơm', T2).gio_hen, '11:30');
 });
