@@ -214,7 +214,7 @@ export const CAC_TAC_VU = {
       if (!lg.bat['bao-viec-moi'] || dangYenLang(gio, lg.nguong)) continue;
       const moc = (await docCaiDat(env, tc.id, 'bao_viec_luc')) || new Date(Date.now() - 3600000).toISOString();
       const { results } = await env.CSDL.prepare(
-        `SELECT ${COT_HEN}, v.ghi_chu FROM ${TU_VIEC} WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'mo' AND v.tao_luc > ?2 ORDER BY v.id`,
+        `SELECT ${COT_HEN}, v.ghi_chu FROM ${TU_VIEC} WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'mo' AND ${KHONG_DE_SAU} AND v.tao_luc > ?2 ORDER BY v.id`,
       ).bind(tc.id, moc).all();
       const moi = results.filter((v) => !henDaQua(v, bayGio)).slice(0, 15); // tin về muộn: cuộc hẹn đã qua giờ thì không còn gì để làm
       if (!moi.length) continue;

@@ -18,7 +18,7 @@ import { khoiClaudeDem } from './giao-claude.js';
 import { khoiLich, lichHomNay } from './lich-hom-nay.js';
 import { baoToChuc, baoToChucNut } from './telegram.js';
 import { congNgay, doGiong, gioVN, ngayVN } from './tien-ich.js';
-import { demChuaCoHan, docViecMo, donViecQua, xepDeDoc } from './viec-qua-gio.js';
+import { demChuaCoHan, docViecMo, donViecQua, KHONG_DE_SAU, xepDeDoc } from './viec-qua-gio.js';
 import { chonViecTre, docDaHoi, docDeSauMoi, ghiDaHoi, ghiDaLietKe, ngayNgan, tenVaHan, tinDeSau, tinViecTre, TOI_DA_HOI_TRE } from './viec-tre.js';
 
 export async function cacToChuc(env) {
@@ -238,7 +238,7 @@ export async function goiYMoi(env, bayGio) {
     if (!lg.bat['goi-y']) continue;
     const { results } = await env.CSDL.prepare(
       `SELECT id, tieu_de, han_ngay, ghi_chu, du_an_id FROM viec
-       WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND tao_luc >= ?2 AND (ghi_chu IS NULL OR ghi_chu NOT LIKE '%[Gợi ý] Nhóm%')
+       WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND ${KHONG_DE_SAU} AND tao_luc >= ?2 AND (ghi_chu IS NULL OR ghi_chu NOT LIKE '%[Gợi ý] Nhóm%')
        ORDER BY id DESC LIMIT 40`,
     ).bind(tc.id, new Date(Date.parse(bayGio) - 60 * 86400000).toISOString()).all();
     // Việc quá mơ hồ (tên một chữ, không hạn, không ghi chú) không phải việc thật: bỏ qua, không gợi ý.

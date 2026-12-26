@@ -298,6 +298,9 @@ export const MAY_DONG_HEN = `(SELECT s.loai FROM viec_su_kien s WHERE s.viec_id 
 // Điều kiện SQL chung của mọi danh sách hằng ngày: việc đã cất vào Để sau thì không nêu, không đếm. So trùng, nối tin, đồng bộ Google,
 // canh việc mất và sao lưu vẫn tính việc đó.
 export const KHONG_DE_SAU = 'de_sau_luc IS NULL';
+// Như trên nhưng giữ lại việc con đang cất khi việc cha còn trong danh sách (?1 là tổ chức), cho nơi đếm việc con: thiếu nó thì "2/3 việc con" thành
+// "Xong cả 2 việc con" và người dùng đóng việc cha khi còn một việc chưa làm.
+export const KHONG_DE_SAU_TRU_CON = `(${KHONG_DE_SAU} OR viec_cha_id IN (SELECT c.id FROM viec c WHERE c.to_chuc_id = ?1 AND c.trang_thai = 'mo' AND c.de_sau_luc IS NULL))`;
 const NGAY_CAT = 7;
 
 // Điều kiện SQL: trong 7 ngày qua không ai động tới việc, tức người dùng không bấm hay sửa gì, không có tin nào nhắc tới, việc cũng không mới
