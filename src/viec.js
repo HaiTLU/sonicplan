@@ -496,6 +496,9 @@ export function laTinVun(t) {
   return (chu.match(/\p{L}/gu) || []).length <= 5;
 }
 
+// Chữ ký thư: từ một dòng chỉ có lời chào cuối ("Trân trọng,", "Best regards", "--") tới hết. "Trân trọng kính mời thầy dự..." là lời của thư.
+const CHU_KY_THU = /\n[^\S\n]*(?:--|(?:trân trọng|thân mến|thân ái|kính thư|kính chào|(?:(?:best|kind|warm) )?regards|sincerely)(?: (?:cảm ơn|kính chào|và cảm ơn))?[,.!]?)[^\S\n]*(?:\n[\s\S]*)?$/iu;
+
 // Lõi xử lý một lô tin: AI đọc cùng ghi nhớ, tạo việc, lưu ghi nhớ. Dùng cho tin trong hộp tin và cho tin nhắn trực tiếp.
 // tin: [{ id (hoặc null), nguon, nguoi_gui, nhom, tieu_de, noi_dung, thoi_diem }]. Trả { soViec, viec: [{ id, tieu_de, han_ngay, gio_hen, trung }] }.
 async function chayLoTin(env, toChucId, tin, bayGio, khoa = null) {
@@ -587,12 +590,15 @@ async function chayLoTin(env, toChucId, tin, bayGio, khoa = null) {
   // Dự án của một việc có tin gốc g (có thể không rõ). Tên việc do AI viết nên không dò tên dự án ở đó; tiêu đề của tin Zalo là tên cuộc trò chuyện nên xét cùng
   // tên nhóm. Danh sách đọc lại sau lượt gọi AI, gồm cả dự án đã ngừng (xem chonDuAn).
   const duAnCaNgung = await docDuAn(env, toChucId).catch(() => duAn);
-  const loiTin = (t) => [t.nguon === 'zalo' ? '' : t.tieu_de, chuTin[tin.indexOf(t)]];
+  // Chữ ký thư cũng không phải lời của tin: tính vào thì người dùng sửa bao nhiêu lần máy vẫn xếp theo tên đơn vị ở chữ ký.
+  const loiTin = (t) => [t.nguon === 'zalo' ? '' : t.tieu_de, t.nguon === 'gmail' ? chuTin[tin.indexOf(t)].normalize('NFC').replace(CHU_KY_THU, '') : chuTin[tin.indexOf(t)]];
+  const nho = new Map();
   const xepDuAn = (tenAi, g) => {
     const cuoc = g || tin[0]; // cả lô là một cuộc trò chuyện
     return chonDuAn(duAnCaNgung, tenAi, g ? loiTin(g) : [], duAnCuoc, {
       tinKhac: tin.filter((t) => t !== g).flatMap(loiTin),
       nhom: [cuoc.nhom, g?.nguoi_gui, cuoc.nguon === 'zalo' ? cuoc.tieu_de : ''],
+      nho,
     });
   };
   for (const v of viecDay.filter((x) => (laViecRo(x) || String(x?.tieu_de || '').trim().split(/\s+/).length >= 2 && x.han_ngay) && !laViecVanVat(x)).slice(0, 10)) {
