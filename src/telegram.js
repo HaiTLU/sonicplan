@@ -337,8 +337,8 @@ async function luotBamNut(env, ctx, cb) {
     const kq = await hoanTacMayLam(env, toChuc.to_chuc_id, nutDx.id, { qua: 'telegram' });
     const chu = (kq.chu || kq.loi).slice(0, 200);
     tra(chu);
-    // Lỗi tạm thời thì giữ nút để bấm lại.
-    if (kq.ma !== 422) {
+    // Lỗi tạm thời thì giữ nút để bấm lại. Tin quá cũ: Telegram không gửi kèm chữ và nút, sửa là mất cả tin nên để nguyên.
+    if (kq.ma !== 422 && cb.message.text) {
       const sua = await tinSauHoanTac(env, toChuc.to_chuc_id, cb, nutDx.id, chu);
       ctx.waitUntil(goiTelegram(bot.token, 'editMessageText', { chat_id: chat, message_id: cb.message.message_id, ...sua }).catch(() => {}));
     }
@@ -400,7 +400,7 @@ async function tinSauHoanTac(env, tc, cb, id, chu) {
   const so = new Map(hang.flat().filter(maNut).map((n) => [maNut(n), Number(/\d+$/.exec(n.text)?.[0]) || 0]));
   const { results } = await env.CSDL.prepare("SELECT id, ket_qua FROM de_xuat_tro_ly WHERE to_chuc_id = ?1 AND trang_thai = 'bo' AND id IN (SELECT value FROM json_each(?2))").bind(tc, JSON.stringify([...so.keys()])).all();
   const xong = new Map([...results.map((r) => [r.id, r.ket_qua]), [id, chu]]);
-  const dong = [...xong].sort(([a], [b]) => so.get(a) - so.get(b)).map(([ma, kq]) => `${so.get(ma)}. ${kq}`);
+  const dong = [...xong].sort(([a], [b]) => (so.get(a) || 0) - (so.get(b) || 0)).map(([ma, kq]) => `${so.get(ma) ? `${so.get(ma)}. ` : ''}${kq}`);
   return { text: [cb.message.text, ...dong].join('\n').slice(-4000), reply_markup: { inline_keyboard: hang.map((h) => h.filter((n) => !xong.has(maNut(n)))).filter((h) => h.length) } };
 }
 

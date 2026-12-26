@@ -15,7 +15,7 @@ import { cat, chuanHoa, doGiong, khungGio, lucVN, ngayVN } from './tien-ich.js';
 import { chonDuAn, docDuAn, ghiSuKien } from './du-an.js';
 import { moTaViec, taoThongBao } from './thong-bao.js';
 import { TOI_DA_MOI_LUOT as TOI_DA_HOI, taoCauHoi, taoCauHoiThem } from './hoi-y-kien.js';
-import { cauXacNhan, dongViecMay, ghiMayGop, ghiMayXepDuAn, hopTenViec } from './may-tu-lam.js';
+import { cauXacNhan, chiLichSu, DANG_GOP, dongViecMay, ghiMayGop, ghiMayXepDuAn, GOI_Y_DONG, hopTenViec, MAY_DA_DONG, nguoiNhanKhac } from './may-tu-lam.js';
 import { boGhiHanChot, COT_HEN, coTheLaHen, docViecMo, GHI_HAN_CHOT, ghiHanChot, henDaQua, laCuocHen, laHanChot, laHen, TU_VIEC } from './viec-qua-gio.js';
 
 // Tiêu đề giống từ 80% với một việc đang mở trong 60 ngày (hoặc vừa xong 3 ngày) thì coi là trùng.
@@ -235,10 +235,11 @@ export function timNghiTrung(tieuDe, cacViec, cungNguon = null, duAnId = null) {
 }
 
 // Việc đang mở trong 60 ngày và việc vừa xong 3 ngày (results), kèm khóa nguồn của tin đang xét, để so trùng. lanTruoc: thêm việc xong trong 35 ngày,
-// đủ cho cuộc họp hằng tháng, chỉ để nhận ra tin nói về lần sau của cuộc nào.
+// đủ cho cuộc họp hằng tháng, chỉ để nhận ra tin nói về lần sau của cuộc nào. Việc máy vừa đóng theo câu xác nhận không để so trùng: tin tới sau đó hay là
+// báo thiếu, xin gửi lại, bỏ đi là mất hẳn lời nhờ. Người dùng tự bấm xong thì tin sau là lời nhắc lại.
 async function docUngVienTrung(env, toChucId, tinNhanId) {
   const { results: lanTruoc } = await env.CSDL.prepare(
-    `SELECT ${COT_HEN}, v.trang_thai, v.du_an_id, v.sao, v.xong_luc, COALESCE(NULLIF(t.nhom, ''), NULLIF(t.tieu_de, ''), t.nguoi_gui) AS nguon_khoa
+    `SELECT ${COT_HEN}, v.trang_thai, v.du_an_id, v.sao, v.xong_luc, v.tin_nhan_id, ${MAY_DA_DONG} AS may_dong, COALESCE(NULLIF(t.nhom, ''), NULLIF(t.tieu_de, ''), t.nguoi_gui) AS nguon_khoa
      FROM ${TU_VIEC}
      WHERE v.to_chuc_id = ?1 AND ((v.trang_thai = 'mo' AND v.tao_luc >= ?2) OR (v.trang_thai = 'xong' AND v.xong_luc >= ?3))`,
   ).bind(toChucId, new Date(Date.now() - 60 * 86400000).toISOString(), new Date(Date.now() - 35 * 86400000).toISOString()).all();
@@ -246,7 +247,7 @@ async function docUngVienTrung(env, toChucId, tinNhanId) {
   const tinGoc = tinNhanId
     ? await env.CSDL.prepare(`SELECT COALESCE(NULLIF(nhom, ''), NULLIF(tieu_de, ''), nguoi_gui) AS k, thoi_diem, nguoi_gui FROM tin_nhan WHERE id = ?1 AND to_chuc_id = ?2`).bind(tinNhanId, toChucId).first()
     : { thoi_diem: new Date().toISOString() };
-  return { results: lanTruoc.filter((v) => v.trang_thai === 'mo' || v.xong_luc >= baNgay), lanTruoc, cungNguon: tinGoc?.k || null, guiLuc: Date.parse(tinGoc?.thoi_diem) ? tinGoc.thoi_diem : null, nguoi: tinGoc?.nguoi_gui || null };
+  return { results: lanTruoc.filter((v) => v.trang_thai === 'mo' || (v.xong_luc >= baNgay && !v.may_dong)), lanTruoc, cungNguon: tinGoc?.k || null, guiLuc: Date.parse(tinGoc?.thoi_diem) ? tinGoc.thoi_diem : null, nguoi: tinGoc?.nguoi_gui || null };
 }
 
 // Cho việc thêm tay: chỉ cảnh báo, không chặn. Trả danh sách tối đa 3 việc đang mở giống từ 0,55 (cùng dự án hoặc thiếu dự án).
@@ -322,6 +323,14 @@ function chiemChoCuocKhac(trung, moi, cacViec, cungNguon) {
   return hon > 0 || (hon === 0 && chuanHoa(nhat.tieu_de) !== chuanHoa(trung.tieu_de));
 }
 
+// Hai tin là của cùng một người trong cùng cuộc trò chuyện. Không so theo tiêu đề thư hay tên nhóm: hai người cùng trả lời một chuỗi thư, cùng nhắn trong một
+// nhóm là hai lời nhờ khác nhau. Cuộc nhắn riêng chỉ có người dùng và một người nữa nên cả cuộc tính là một.
+async function cungNguoiNhac(env, toChucId, tinMoi, tinGoc) {
+  if (!tinGoc || tinGoc === tinMoi) return Boolean(tinGoc);
+  const { results: [a, b] } = await env.CSDL.prepare(`SELECT ${KHOA_HOI_THOAI} AS khoa, nguoi_gui FROM tin_nhan WHERE to_chuc_id = ?1 AND id IN (?2, ?3)`).bind(toChucId, tinMoi, tinGoc).all();
+  return Boolean(b) && a.khoa === b.khoa && (a.nguoi_gui === b.nguoi_gui || !a.khoa.startsWith('nhom'));
+}
+
 const lucNgan = (v) => (v.han_ngay ? `, ${[v.gio_hen || { sang: 'sáng', chieu: 'chiều' }[v.buoi], v.han_ngay.slice(5).split('-').reverse().join('/')].filter(Boolean).join(' ')}` : '');
 
 // hanRo: ngày trong viec là do người nhờ nói ra (xem doiHanKhiTrung). gap: người nhờ cần ngay, nên hạn còn ở phía trước được kéo về ngày trong viec.
@@ -345,10 +354,10 @@ export async function themViec(env, toChucId, viec, { tinNhanId = null, boQuaTru
       nghi = { ...trung, diem: doGiong(trung.tieu_de, viec.tieu_de) }; // gắn cờ để người dùng gộp nếu thật là một cuộc
       trung = null;
     }
-    // Tin của cuộc trò chuyện khác thì báo kèm nút hoàn tác. Cùng cuộc là nhắc lại việc cũ, chỉ ghi vào lịch sử việc.
-    const baoGop = async (doi = null) => {
-      if (!tinNhanId || (cungNguon && trung.nguon_khoa === cungNguon)) return;
-      await ghiMayGop(env, toChucId, trung, viec, { nguoi, doi, tinNhanId, duAnId, duAnCach, nguon }).catch((e) => console.error('Ghi việc máy gộp lỗi', e));
+    // Người khác nhờ thì báo kèm nút hoàn tác. Cùng một người nhắc lại việc cũ thì chỉ ghi vào lịch sử việc.
+    const baoGop = async () => {
+      if (!tinNhanId || (await cungNguoiNhac(env, toChucId, tinNhanId, trung.tin_nhan_id))) return;
+      await ghiMayGop(env, toChucId, trung, viec, { nguoi, tinNhanId, duAnId, duAnCach, nguon }).catch((e) => console.error('Ghi việc máy gộp lỗi', e));
     };
     if (trung?.trang_thai === 'xong') {
       // Bỏ tin mới vì việc vừa xong: để lại dấu trong lịch sử việc cũ, người dùng còn thấy tin đã đến.
@@ -369,7 +378,7 @@ export async function themViec(env, toChucId, viec, { tinNhanId = null, boQuaTru
       } else {
         await ghiSuKien(env, toChucId, trung.id, 'tin_trung', `Tin mới nhắc lại việc này: ${viec.tieu_de}`, tinNhanId).catch(() => {});
       }
-      await baoGop(doi);
+      await baoGop();
       return { id: trung.id, trung: true, doi_han: Boolean(doi), viec_cu: trung.tieu_de, luc: doi || { han_ngay: trung.han_ngay, gio_hen: trung.gio_hen, buoi: trung.buoi } };
     }
     nghi ||= timNghiTrung(viec.tieu_de, ungVien, cungNguon, duAnId);
@@ -385,23 +394,30 @@ export async function themViec(env, toChucId, viec, { tinNhanId = null, boQuaTru
   return { id: dong.id, trung: false, ...(nghi ? { nghi_trung: { id: nghi.id, tieu_de: nghi.tieu_de, diem: nghi.diem } } : {}) };
 }
 
-// Ghi tiến độ vào ghi chú việc: người gửi, tiêu đề thư và tên các tệp đính kèm đã lưu. Không tự đóng việc.
 // Tin này có đủ để máy tự đóng việc không: chính người nhờ nhắn riêng (hoặc gửi thư), cả tin là lời xác nhận, và trong cuộc trò chuyện đó chỉ một việc mở
-// hợp với lời ấy. Đủ thì trả { id, tieu_de, cau }, không thì null và máy chỉ gợi ý. Người dùng chọn mức chặt này ngày 26/12/2026.
+// hợp với lời ấy. Việc đó cũng không được là cuộc hẹn (tới giờ máy tự đóng), không ghi người nhận khác, không đang gộp lời nhờ của người khác, và phải có từ
+// trước câu xác nhận. Đủ thì trả { id, tieu_de, cau }, không thì null và máy chỉ gợi ý. Người dùng chọn mức chặt này ngày 26/12/2026.
 async function xetDong(env, toChucId, viecId, t) {
-  const xn = t.id && ['zalo', 'gmail'].includes(t.nguon) && t.nguoi_gui && t.nguoi_gui !== 'Tôi' ? cauXacNhan(t.noi_dung) : null;
+  const xn = t.id && ['zalo', 'gmail'].includes(t.nguon) && t.nguoi_gui && t.nguoi_gui !== 'Tôi' ? cauXacNhan(t.noi_dung, { nguon: t.nguon, tieuDe: t.tieu_de, vatLa: true }) : null;
   if (!xn) return null;
   const { results } = await env.CSDL.prepare(
-    `WITH cuoc AS (SELECT id, ${KHOA_HOI_THOAI} AS khoa FROM tin_nhan WHERE to_chuc_id = ?1)
-     SELECT v.id, v.tieu_de, v.giao_cho FROM viec v JOIN cuoc ON cuoc.id = v.tin_nhan_id
+    `WITH cuoc AS (SELECT id, ${KHOA_HOI_THOAI} AS khoa, thoi_diem FROM tin_nhan WHERE to_chuc_id = ?1)
+     SELECT v.id, v.tieu_de, v.giao_cho, cuoc.thoi_diem > ?3 AS co_sau, ${DANG_GOP} AS dang_gop FROM viec v JOIN cuoc ON cuoc.id = v.tin_nhan_id
      WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'mo' AND cuoc.khoa NOT LIKE 'nhom%' AND cuoc.khoa = (SELECT khoa FROM cuoc WHERE id = ?2)`,
-  ).bind(toChucId, t.id).all();
-  const hop = results.filter((v) => !v.giao_cho && hopTenViec(xn.loai, v.tieu_de));
-  return hop.length === 1 && hop[0].id === viecId ? { ...hop[0], cau: xn.cau } : null;
+  ).bind(toChucId, t.id, t.thoi_diem).all();
+  const [v, them] = results.filter((x) => !x.giao_cho && hopTenViec(xn.loai, x.tieu_de, xn.vat));
+  if (them || v?.id !== viecId || v.co_sau || v.dang_gop || laCuocHen(v.tieu_de) || nguoiNhanKhac(v.tieu_de, t.nguoi_gui)) return null;
+  return { id: v.id, tieu_de: v.tieu_de, cau: xn.cau };
 }
 
-export async function ghiLienKet(env, toChucId, lienKet, tin, viecMoIds) {
+// Người kia có nói thêm gì sau câu xác nhận t trong lô này không (gửi sau, hoặc về sau). Chỉ xét cuộc nhắn riêng và thư nên không phải so tên người gửi.
+const conNoiThem = (t, tin) => tin.some((x, i) => x !== t && x.nguoi_gui !== 'Tôi' && (i > tin.indexOf(t) || x.thoi_diem > t.thoi_diem) && !chiLichSu(x.noi_dung));
+
+// Ghi tiến độ vào ghi chú việc: người gửi, tiêu đề thư và tên các tệp đính kèm đã lưu, rồi đóng việc nào đủ điều kiện (xetDong). vuaGop: việc vừa nhận tin
+// gộp trong lô này. Chỉ xét đóng sau khi đã ghi hết lô: người ta hay nhắn "nhận được rồi" rồi nhắn tiếp là thiếu, xin gửi lại.
+export async function ghiLienKet(env, toChucId, lienKet, tin, viecMoIds, vuaGop = new Set()) {
   let so = 0;
+  const choDong = [];
   const ngay = ngayVN().slice(5).split('-').reverse().join('/');
   for (const k of lienKet || []) {
     const t = k.tin_so && tin[k.tin_so - 1];
@@ -410,15 +426,18 @@ export async function ghiLienKet(env, toChucId, lienKet, tin, viecMoIds) {
       ? await env.CSDL.prepare('SELECT ten FROM tep WHERE to_chuc_id = ?1 AND tin_nhan_id = ?2 ORDER BY id LIMIT 10').bind(toChucId, t.id).all()
       : { results: [] };
     const nguon = ({ gmail: 'Thư', zalo: 'Zalo', hop: 'Biên bản họp' })[t.nguon] || 'Tin';
-    const dongDuoc = k.xong ? await xetDong(env, toChucId, k.viec_id, t) : null;
-    const dong = `[Tiến độ ${ngay}] ${k.tien_do}${dongDuoc ? ' (máy đã đóng việc)' : k.xong ? ' (có vẻ đã đủ, anh xem rồi đóng việc)' : ''} - ${nguon} của ${t.nguoi_gui || 'không rõ'}${t.tieu_de ? `, tiêu đề "${cat(t.tieu_de, 80)}"` : ''}${teps.length ? `; tệp: ${teps.map((x) => x.ten).join(', ')}` : ''}.`;
+    const dong = `[Tiến độ ${ngay}] ${k.tien_do}${k.xong ? GOI_Y_DONG : ''} - ${nguon} của ${t.nguoi_gui || 'không rõ'}${t.tieu_de ? `, tiêu đề "${cat(t.tieu_de, 80)}"` : ''}${teps.length ? `; tệp: ${teps.map((x) => x.ten).join(', ')}` : ''}.`;
     const hien = await env.CSDL.prepare('SELECT ghi_chu FROM viec WHERE id = ?1 AND to_chuc_id = ?2 AND trang_thai = \'mo\'').bind(k.viec_id, toChucId).first();
     if (!hien || String(hien.ghi_chu || '').includes(dong)) continue;
     await env.CSDL.prepare('UPDATE viec SET ghi_chu = ?1, cap_nhat_luc = ?2 WHERE id = ?3 AND to_chuc_id = ?4')
       .bind(cat([hien.ghi_chu, dong].filter(Boolean).join('\n'), 4000), new Date().toISOString(), k.viec_id, toChucId).run();
     await ghiSuKien(env, toChucId, k.viec_id, 'tien_do', `${nguon} của ${t.nguoi_gui || 'không rõ'}: ${k.tien_do}${teps.length ? ` (tệp: ${teps.map((x) => x.ten).join(', ')})` : ''}`, t.id || null).catch(() => {});
-    if (dongDuoc) await dongViecMay(env, toChucId, dongDuoc, t, dongDuoc.cau);
+    if (k.xong && !vuaGop.has(k.viec_id) && !lienKet.some((x) => x.viec_id === k.viec_id && !x.xong) && !conNoiThem(t, tin)) choDong.push({ id: k.viec_id, t, dong });
     so++;
+  }
+  for (const { id, t, dong } of choDong) {
+    const v = await xetDong(env, toChucId, id, t);
+    if (v) await dongViecMay(env, toChucId, v, t, v.cau, dong);
   }
   return so;
 }
@@ -484,10 +503,10 @@ async function chayLoTin(env, toChucId, tin, bayGio, khoa = null) {
     `SELECT n.ten FROM thanh_vien v JOIN nguoi_dung n ON n.id = v.nguoi_dung_id WHERE v.to_chuc_id = ?1 AND v.vai_tro = 'chu' LIMIT 1`,
   ).bind(toChucId).first();
 
-  // Việc vừa xong 3 ngày qua (việc đang mở nằm ở viecMo bên dưới), đưa cho AI để khỏi trích lại việc đã có.
+  // Việc vừa xong 3 ngày qua (việc đang mở nằm ở viecMo bên dưới), đưa cho AI để khỏi trích lại việc đã có. Trừ việc máy vừa đóng (xem docUngVienTrung).
   const { results: daCoDong } = await env.CSDL.prepare(
-    `SELECT tieu_de, han_ngay, trang_thai FROM viec
-     WHERE to_chuc_id = ?1 AND trang_thai = 'xong' AND xong_luc >= ?2 ORDER BY id DESC LIMIT 30`,
+    `SELECT v.tieu_de, v.han_ngay, v.trang_thai FROM viec v
+     WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'xong' AND v.xong_luc >= ?2 AND NOT ${MAY_DA_DONG} ORDER BY v.id DESC LIMIT 30`,
   ).bind(toChucId, new Date(Date.now() - 3 * 86400000).toISOString()).all();
   const daCo = daCoDong.map((v) => `${v.trang_thai === 'xong' ? '[đã xong] ' : ''}${v.tieu_de}${v.han_ngay ? ` (hạn ${v.han_ngay})` : ''}`);
 
@@ -630,7 +649,7 @@ async function chayLoTin(env, toChucId, tin, bayGio, khoa = null) {
   // Thư trả lời việc đang chờ: ghi tiến độ và tệp đính kèm vào việc đó, không tạo việc trùng.
   let soLienKet = 0;
   try {
-    soLienKet = await ghiLienKet(env, toChucId, ketQua.lien_ket, tin, new Set(viecMo.map((v) => v.id)));
+    soLienKet = await ghiLienKet(env, toChucId, ketQua.lien_ket, tin, new Set(viecMo.map((v) => v.id)), new Set(viecRa.filter((v) => v.trung).map((v) => v.id)));
   } catch (e) {
     console.error('Liên kết việc lỗi', e);
   }

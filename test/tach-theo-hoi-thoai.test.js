@@ -417,6 +417,11 @@ test('thư trả lời kèm thư cũ: ngày giờ trong đoạn trích không đ
   const cung = { tieu_de: 'Gửi dự toán kệ sách cho chị Lan', han_ngay: mai };
   assert.deepEqual(await chay(`Anh gửi giúp em dự toán chưa ạ.${trich}`, cung), [[hanCu, null]]);
   assert.deepEqual(await chay(`Ngày ${ngan(mai)} anh gửi giúp em nhé.${trich}`, cung), [[mai, null]]);
+  // Đoạn trích không nêu ngày nào thì không che được việc máy cắt mất dòng mới viết.
+  const hoi = '\n\nVào Th 5, 24 thg 12, 2026 vào lúc 14:05 An <an@vi-du.vn> đã viết:\n> Bao giờ chị cần ạ';
+  assert.deepEqual(await chay(`Ngày ${ngan(mai)} anh gửi giúp em nhé.${hoi}`, cung), [[mai, null]]);
+  assert.deepEqual((await chay(`Vào 9h ngày ${ngan(mai)} anh nhé.${hoi}`, { tieu_de: 'Họp tổ kho sách' }))[1], [mai, '09:00'], 'AI để trống thì đọc ở dòng mới viết');
+  assert.deepEqual(await chay(`Em trả lời bên dưới ạ.${hoi}\nNgày ${ngan(mai)} anh nhé`, cung), [[mai, null]], 'trả lời xen dưới dòng trích');
   // Thư trước của cuộc trò chuyện cũng vậy: chỉ ngày do người gửi viết trong thư đó mới tính là đã nêu.
   assert.deepEqual(await chay('Anh gửi giúp em chưa ạ.', cung, undefined, `Em nhắc anh dự toán ạ.${trich}`), [[hanCu, null]]);
   assert.deepEqual(await chay('Anh gửi giúp em chưa ạ.', cung, undefined, `Ngày ${ngan(mai)} anh gửi giúp em ạ.`), [[mai, null]]);
