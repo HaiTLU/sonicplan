@@ -16,7 +16,7 @@ const MOC_GIO = new RegExp(
   + `:([0-5]\\d)(?!\\d|\\s*${DON_VI}${HET})`
   + `|\\s*(?:hh?|giờ|gio)${HET}(?:(?::|\\s*)(?:([0-5]\\d)(?!\\d|[/.]\\d{1,2}(?!\\d|\\s*${DON_VI}${HET})|\\s*${DON_VI}${HET})|(rưỡi|ruoi)${HET}))?`
   + `|g(?:([0-5]\\d)(?!\\d)|(?=\\s*(?:${TEN_BUOI})${HET}))`
-  + `|\\s*(rưỡi|ruoi)(?=\\s+(?:${TEN_BUOI}|${NGAY})${HET})`
+  + `|\\s*(rưỡi|ruoi)(?=\\s+(?:${TEN_BUOI}|${NGAY}|họp|hop|gặp|gap|có mặt|co mat)${HET}|\\s*(?:-|đến|tới|den|toi)\\s*${SO}(?:\\s*(?:${DON_VI}|rưỡi|ruoi)${HET}|:[0-5]\\d|h\\d))|(?<=(?:trước|truoc|lúc|luc|hẹn|hen|họp|hop|gặp|gap) \\d{1,2})\\s*(rưỡi|ruoi)${HET}`
   + `|(?=\\s*-\\s*${SO}(?:\\s*${DON_VI}${HET}|:[0-5]\\d))|(?<=(?:từ|tu) \\d{1,2})(?=\\s+(?:đến|tới|den|toi)\\s+${SO}(?:\\s*${DON_VI}${HET}|:[0-5]\\d))`
   + `)(?!\\s*(?:\\d{2})?\\s*(?:nữa|nua|đồng hồ|dong ho|/\\s*(?:ngày|tuần|buổi|ngay|tuan|buoi)(?!\\s*\\d)))`, 'gu');
 // "8hsáng", "9hmai": viết liền giờ với chữ sau.
@@ -49,10 +49,11 @@ function docBuoi(t, dau, ten) {
   const ngay = sau.match(NGAY_DAU);
   if (BUOI[ten] === 'sang' && /^ (?:kiến|tạo|lập|tác|chế|kien|tao|lap|tac|che)(?!\p{L})/u.test(sau)) return null;
   if (BUOI[ten] === 'toi' && /^ (?:đa|thiểu|ưu|giản|da|thieu|uu|gian)(?!\p{L})/u.test(sau)) return null;
-  if (ten === 'toi' && /^ (?:phong|nha|cho|truong|khoa|tang|hoi truong|van phong|co quan|ben|day|cong|san)(?!\p{L})/u.test(sau)) return null; // "toi phong em": tới phòng
+  if (ten === 'toi' && /^ (?:phong|truong|khoa|tang|hoi truong|van phong|co quan)(?!\p{L})/u.test(sau)) return null; // "toi phong em": tới phòng; "8h toi nha" là 8 giờ tối nha
   if (!ngay && KHONG_DAU.includes(ten) && coDau(t)) return null;
   if (!ngay && ten === 'sáng' && /(?<!\p{L})(?:anh|em|chú|bác|ông|thầy|cậu|bạn) $/u.test(t.slice(Math.max(0, dau - 6), dau))) return null;
-  return { ten: BUOI[ten], ngay: Boolean(ngay), qua: / qua$/.test(ngay?.[0] || ''), mo: !ngay && KHONG_DAU.includes(ten), cuoi: dau + ten.length };
+  const qua = / qua$/.test(ngay?.[0] || '');
+  return { ten: BUOI[ten], ngay: Boolean(ngay), qua, mo: (!ngay || qua) && KHONG_DAU.includes(ten), cuoi: dau + ten.length }; // "8 ruoi toi qua don anh": tôi qua
 }
 
 // Buổi đứng sau mốc giờ. Qua dấu câu thì phải kèm ngày, và hai bên không phải hai việc ("Họp khoa 9h, tối mai ăn cơm").
@@ -106,7 +107,7 @@ function doMoc(t, cacMoc, i) {
     if (!b || (b.mo && b.ten === 'sang' && moc.g <= 4)) continue; // "3h sang phong em": sang là đi sang
     const g = gioTheoBuoi(b.ten, moc.g);
     if (g === null || (khoang && b === buoiKe && quaGioCuoi(g))) continue;
-    return { gio: dinhDang(g, moc.p), buoi: b.ten, doan: false, xa: Boolean(b.xa) };
+    return { gio: dinhDang(g, moc.p), buoi: b.ten, doan: false, xa: Boolean(b.xa), mo: b.mo };
   }
   let doan = !moc.haiCham && moc.g >= 1 && moc.g <= 6;
   if (doan) {
@@ -117,18 +118,19 @@ function doMoc(t, cacMoc, i) {
   return { gio: dinhDang(doan ? moc.g + 12 : moc.g, moc.p), buoi: null, doan, xa: false };
 }
 
-// Mốc giờ đầu tiên trong chữ: { gio: 'HH:MM', buoi, doan, xa, khac, sangTu }, không có thì null. khac: giờ của các mốc còn lại (tối đa 5 mốc). sangTu: tin có
-// nói tới buổi sáng thì từ giờ này trở đi có thể là giờ sáng ("sáng mai", "buổi sáng": mọi giờ; chỉ có chữ "sáng": từ 5 giờ); không nói thì 24.
+// Mốc giờ đầu tiên trong chữ: { gio: 'HH:MM', buoi, doan, xa, mo, khac, sangTu }, không có thì null. khac: giờ của các mốc còn lại (tối đa 5 mốc). mo: buổi đọc
+// từ chữ không dấu hiểu được hai cách ("8h toi": tối hay tới). sangTu: từ giờ này trở đi có thể là giờ sáng ("sáng mai", "buổi sáng": mọi giờ; chỉ có chữ
+// "sáng", hay viết "6 rưỡi": từ 5 giờ); không có gì nói tới buổi sáng thì 24.
 export function docGio(chu) {
   const t = String(chu || '').normalize('NFC').toLowerCase().replace(/[–—]/g, '-').replace(/\s+/g, (c) => (c.includes('\n') ? '\n' : ' ')).replace(VIET_LIEN, '$1 ');
   const cacMoc = [];
   for (const m of t.matchAll(MOC_GIO)) {
-    cacMoc.push({ dau: m.index, cuoi: m.index + m[0].length, g: Number(m[1]), p: m[4] || m[6] ? 30 : Number(m[2] || m[3] || m[5] || 0), haiCham: m[2] !== undefined });
+    cacMoc.push({ dau: m.index, cuoi: m.index + m[0].length, g: Number(m[1]), p: m[4] || m[6] || m[7] ? 30 : Number(m[2] || m[3] || m[5] || 0), haiCham: m[2] !== undefined, tran: Boolean(m[6] || m[7]) });
     if (cacMoc.length === 6) break;
   }
   if (!cacMoc.length) return null;
   const [dau, ...khac] = cacMoc.map((_, i) => doMoc(t, cacMoc, i));
-  const sangTu = CO_SANG.test(t) ? 1 : [...t.matchAll(/(?<!\p{L})sáng(?!\p{L})/gu)].some((m) => docBuoi(t, m.index, 'sáng')) ? 5 : 24;
+  const sangTu = CO_SANG.test(t) ? 1 : [...t.matchAll(/(?<!\p{L})sáng(?!\p{L})/gu)].some((m) => docBuoi(t, m.index, 'sáng')) || cacMoc[0].tran ? 5 : 24;
   return { ...dau, khac: khac.map((x) => x.gio), sangTu };
 }
 

@@ -19,6 +19,7 @@ test('văn bản: tổng quan, lịch, lịch sử ngày, kết quả Claude', (
   assert.ok(lich.findIndex((l) => l.includes('Ký NDA')) < lich.findIndex((l) => l.includes('Gửi báo giá')), 'xếp theo ngày');
   assert.ok(!vanBanLich(DA, viec).includes('Chưa hạn'));
   const ls = vanBanLichSuNgay(DA, '2026-10-13', [{ loai: 'tao', tieu_de: 'Gửi báo giá', noi_dung: 'Gửi báo giá', luc: '2026-10-13T02:30:00Z' }]);
+  assert.match(vanBanLichSuNgay(DA, '2026-10-13', [{ loai: 'tin_trung', noi_dung: 'Tin mới nhắc lại việc này: Gửi báo giá', luc: '2026-10-13T02:30:00Z' }]), /09:30 Tin nhắc lại: Tin mới nhắc lại việc này: Gửi báo giá/);
   assert.match(ls, /09:30 Thêm việc: Gửi báo giá/);
   const cl = vanBanKetQuaClaude({ id: 7, tieu_de: 'Soạn mail', dan: 'viết mail', ket_qua: 'Đã soạn xong', pr: 'https://x/pr/1', cap_nhat_luc: '2026-10-13T02:30:00Z' });
   assert.match(cl, /Đã soạn xong/);
