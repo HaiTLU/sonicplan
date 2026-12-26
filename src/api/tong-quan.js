@@ -68,9 +68,10 @@ async function tongQuan(env, tc, phien) {
     theoGio('nhat_ky_chay', 'bat_dau', "AND trang_thai = 'loi'"),
     env.CSDL.prepare(
       // Trả trọn việc: bấm tên việc là mở ngăn sửa, ngăn này gửi lại mọi ô, thiếu cột nào thì lưu sẽ xóa trống cột đó.
+      // Việc hôm nay và các ngày tới đứng trước; việc trễ có ô đếm riêng nên xếp sau, mới trễ trước.
       `SELECT * FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo'
-       ORDER BY han_ngay IS NULL, han_ngay, gio_hen IS NULL, gio_hen, id DESC LIMIT 8`,
-    ).bind(tc),
+       ORDER BY han_ngay IS NULL, han_ngay < ?2, CASE WHEN han_ngay < ?2 THEN han_ngay END DESC, han_ngay, gio_hen IS NULL, gio_hen, id DESC LIMIT 8`,
+    ).bind(tc, homNay),
     env.CSDL.prepare(
       `SELECT id, nguon, nguoi_gui, nhom, tieu_de, substr(noi_dung, 1, 160) AS trich, thoi_diem, da_xem FROM tin_nhan
        WHERE to_chuc_id = ?1 AND an = 0 ORDER BY thoi_diem DESC LIMIT 6`,

@@ -18,6 +18,7 @@ import { boQuaDangCho, phanTichNutCho } from './dang-cho.js';
 import { boDeXuat, duyetDeXuat, phanTichNutDeXuat } from './de-xuat-tro-ly.js';
 import { docTichHop } from './tich-hop.js';
 import { bam, congNgay, maNgauNhien, ngayVN, sangUTC } from './tien-ich.js';
+import { thuTuDoc } from './viec-qua-gio.js';
 import { xuLyVanBanTrucTiep } from './viec.js';
 
 // Thiết lập chung của hệ thống nằm ở cai_dat với to_chuc_id rỗng.
@@ -226,10 +227,10 @@ async function lenhChat(env, tc, cauHoi, tuyChon = {}) {
   return tra || 'Em chưa trả lời được câu này.';
 }
 
-async function lenhViec(env, tc) {
+export async function lenhViec(env, tc) {
   const { results } = await env.CSDL.prepare(
-    `SELECT tieu_de, han_ngay, gio_hen FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' ORDER BY han_ngay IS NULL, han_ngay, gio_hen, id LIMIT 12`,
-  ).bind(tc).all();
+    `SELECT tieu_de, han_ngay, gio_hen FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' ORDER BY ${thuTuDoc('?2')} LIMIT 12`,
+  ).bind(tc, ngayVN()).all();
   if (!results.length) return 'Không có việc nào đang mở.';
   return `Việc đang mở:\n${results.map(dongViecTelegram).join('\n')}`;
 }

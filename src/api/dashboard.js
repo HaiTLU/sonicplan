@@ -26,9 +26,9 @@ async function core(env, tc, filter, mode = 'all') {
   const [viec, projects, counts, queue, runs, signals, recovered, aiConfig] = await Promise.all([
     all(env, `SELECT v.*, d.ten AS du_an_ten FROM viec v LEFT JOIN du_an d ON d.id=v.du_an_id AND d.to_chuc_id=v.to_chuc_id
       WHERE v.to_chuc_id=? AND v.trang_thai='mo' ${filter.sql} ${taskMode}
-      ORDER BY CASE WHEN v.han_ngay < '${today}' THEN 0 ELSE 1 END,
+      ORDER BY CASE WHEN v.han_ngay = '${today}' THEN 0 WHEN v.han_ngay < '${today}' THEN 1 ELSE 2 END,
       CASE v.uu_tien WHEN 'cao' THEN 0 WHEN 'thap' THEN 2 ELSE 1 END,
-      v.han_ngay IS NULL, v.han_ngay, v.gio_hen IS NULL, v.gio_hen, v.id DESC LIMIT 100`, args),
+      CASE WHEN v.han_ngay < '${today}' THEN v.han_ngay END DESC, v.han_ngay IS NULL, v.han_ngay, v.gio_hen IS NULL, v.gio_hen, v.id DESC LIMIT 100`, args),
     all(env, 'SELECT id,ten,mau FROM du_an WHERE to_chuc_id=? ORDER BY ten', [tc]),
     all(env, `SELECT SUM(trang_thai='mo') AS viec_mo,
       SUM(trang_thai='mo' AND han_ngay < '${today}') AS viec_qua_han,
