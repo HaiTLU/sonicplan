@@ -122,9 +122,9 @@ const TEN_VIEC = `${SAN_PHAM}|số liệu|báo cáo|kết luận|kết quả|phi
 // nên chỉ chừa khi chữ chốt đứng trước giờ và đi liền với chữ họp, gặp.
 const CHOT_HEN = new RegExp(`(?<!${CHU})(?:chốt(?=(?: (?:lại|luôn))?(?: (?:lịch|giờ))? (?:họp|gặp|hẹn|phỏng vấn|cuộc|buổi)(?!${CHU}))|(?<=(?<!${CHU})(?:họp|gặp|hẹn) )chốt(?=(?: (?:là|lúc|vào))?\\s*$))`, 'gu');
 const boChot = (chu) => chu.replace(CHOT_HEN, ' ');
-const CAN_AI = (chu) => `cần(?! (?:$|(?:${chu})(?!${CHU})))`; // "anh cần em qua" là cần người; "anh cần công văn họp" là cần một thứ
+const CAN_AI = (chu, cuoi = '$|') => `cần(?! (?:${cuoi}(?:${chu})(?!${CHU})))`; // "anh cần em qua" là cần người; "anh cần công văn họp" là cần một thứ
 const CHAN_TRUOC = new RegExp(`${VIEC_KHAC}|${tu(`${TEN_VIEC}|${CAN_AI(XUNG)}`).source}`, 'u');
-const CHAN_GIUA = new RegExp(`${VIEC_KHAC}(?:\\s+${CHU_GIO})*\\s*$|${tu(`gửi|nộp|trả|đóng|xong|(?<!giờ )nghỉ|phải có(?! mặt)|${CAN_AI(`có mặt|họp|gặp|đi|đến|qua|lên|${XUNG}`)}`).source}|${GIO}`, 'u');
+const CHAN_GIUA = new RegExp(`${VIEC_KHAC}(?:\\s+${CHU_GIO})*\\s*$|${tu(`gửi|nộp|trả|đóng|xong|(?<!giờ )nghỉ|phải(?! (?:có mặt|họp|gặp|dự|đến|tới|là|đúng))|${CAN_AI(`có mặt|họp|gặp|đi|đến|qua|lên|${XUNG}`, '')}`).source}|${GIO}`, 'u');
 const CHAN_SAU = new RegExp(`${VIEC_KHAC}|${tu(`${TEN_VIEC}|không|ko|bận|nghỉ|về|để|phải có(?! mặt)|${CAN_AI(XUNG)}`).source}|${GIO}`, 'u');
 const HAN_TRUOC = new RegExp(`${tu(`${MOC_HAN}|(?:cham|muon|tre) nhat|han(?: chot)?|khong quá|dl|kip`).source}|(?<!${CHU})(?:đến|tới|hết|sau|qua|quá|kịp|trong|nội|hơn|den|het)(?: (?:tận|hết|vòng))?:?\\s+(?:(?:trước|là|giờ nghỉ|(?!lúc|vào)${CHU_GIO}):?\\s+)*$`, 'u');
 const HAN_SAU = new RegExp(`^(?:\\s+${CHU_GIO})*\\s+(?:là\\s+)?(?:hết|hạn|(?<=là )chốt|đóng|kh(?:óa|oá) (?:form|link|sổ|cổng|đăng ký|danh sách)|nghỉ|deadline|(?:muộn|chậm|trễ) (?:nhất|lắm)|(?<=là )cùng|đổ lại|trở (?:đi|lại|về)|(?:phải|cần) (?:xong|nộp|gửi))(?!${CHU})`, 'u');
@@ -148,8 +148,8 @@ const GIO_KE_TIEP = new RegExp(`^(?:\\s+${CHU_GIO})*\\s+(?:và|hoặc|hay)\\s+(?
 // hay giờ đi với chữ chốt ("Ai đi họp thì nhắn cô, 15h chốt nhé"). "Họp giao ban 15h chốt nhé" thì vẫn là giờ họp.
 const Y_MOI = new RegExp(`(?:\\s[-–]|:|\\()\\s*(?:${CHU_GIO}\\s+)*$`, 'u');
 const VIEC_LIEN_SAU = new RegExp(`^(?:\\s+${CHU_GIO})*(?:\\s+(?:(?:${XUNG}|cô|thầy|các)(?: \\S+){0,2}))?\\s+(?:${VIEC_KHAC}|xong|phải(?! có mặt)|${CAN_AI(XUNG)})(?!${CHU})`, 'u');
-const CHOT_SAU = new RegExp(`^(?:\\s+${CHU_GIO})*\\s+chốt(?!${CHU})(\\s+\\p{L})?`, 'u');
-const HOI_AI = tu('ai|nào|danh sách|khách mời|số người');
+const CHOT_SAU = new RegExp(`^(?:\\s+${CHU_GIO})*\\s+chốt(?!${CHU})(\\s+(?!(?:luôn|vậy|thế)(?!${CHU}))\\p{L})?`, 'u');
+const HOI_AI = tu('ai|nào|danh sách|khách mời|số người|thành phần|vé|suất');
 const laHanQuanhHen = (truoc, sau) => {
   const chot = CHOT_SAU.exec(sau);
   return (Y_MOI.test(truoc) && VIEC_LIEN_SAU.test(sau)) || Boolean(chot && (chot[1] || CHI_GIO.test(truoc) || HOI_AI.test(truoc)));
@@ -157,11 +157,29 @@ const laHanQuanhHen = (truoc, sau) => {
 // "Họp khoa 9h đổi thành 14h": chữ đổi đứng ngay trước giờ mới thì xét từ chữ đổi, bỏ qua giờ cũ nằm giữa nó và chữ họp.
 const DOI_SAT = tu(`(?:dời|đổi|chuyển|lùi|hoãn)(?: (?:lịch|giờ|lại|sang|xuống|lên|qua|về|thành))+(?=(?:[^\\p{L}\\p{N}]|${CHU_GIO})*$)`);
 
-// Nghĩa của một lần nhắc giờ trong mệnh đề thứ i: 'hen' là giờ diễn ra, 'han' là hạn của cuộc hẹn, '' là không rõ.
-function nghiaGio(cau, i, m) {
+// "Chuyển từ 14h sang 15h30", "dời lịch họp khoa 9h sang 15h": bỏ giờ cũ đi thì chữ họp, chữ đổi mới đứng gần giờ mới.
+const GIO_CU = new RegExp(`\\s+từ\\s+${GIO}(?:\\s+${CHU_GIO})*(?=\\s+(?:sang|thành)(?!${CHU}))|(?<=(?<!${CHU})(?:dời|đổi|chuyển|lùi|hoãn)(?: \\S+){0,4})\\s+(?:từ\\s+)?${GIO}(?:\\s+${CHU_GIO})*(?=\\s+(?:sang|xuống|lên|qua|về|thành|đến|tới)(?!${CHU}))`, 'gu');
+// "Phỏng vấn mai: 9h bạn An, 10h bạn Bình, 15h bạn Chi": ca sau chỉ có giờ và tên thì cùng nghĩa với ca trước.
+const CHI_TEN = new RegExp(`^(?:\\s+${CHU_GIO})*\\s+(?:bạn|anh|chị|em|thầy|cô|ông|bà|khối|khoa|lớp|nhóm|tổ|ca|phòng|đoàn|ban|bên|ứng viên)(?: (?!(?:đi|về|ra|rời|bay|phải|có)(?!${CHU}))\\S+){1,4}\\s*$`, 'u');
+// Tin gõ không dấu: các danh sách trên chỉ có chữ có dấu, nên xét gọn cả mệnh đề. Có chữ hẹn mà không có chữ chỉ hạn hay việc phải làm thì là giờ hẹn.
+const HEN_KD = tu('hop|gap|hen|an (?:sang|trua|toi|com|tiec)|tap|kham|phong van|giao ban|hoi (?:thao|nghi)|dai hoi|toa dam|du|co mat|lich|tiep|don|le|thi|sinh hoat|(?:qua|len|den) (?:cho|phong|gap)');
+const TRUOC_KD = '(?<!(?:co mat|(?:nhu|giong) (?:lan|hom|bua|tuan)) )(?:truoc|trc)'; // "nhu lan truoc 15h" là như lần trước; "gap chi Lan truoc 15h" là hạn
+const VIEC_KD = tu(`nop|gui|ky (?:giup|to|cong|hop dong|quyet|van ban|nhay|duyet)|duyet|xong|han|${TRUOC_KD}|deadline|tra|nhan|in|lay|bao cao|tai lieu|danh sach|slide|file|ho so|bien ban|cham|muon|tre|dong cua|khoa so|kip|can|phai(?! (?:co mat|hop|gap|du|den))|di roi|(?:co|bi|dang) ban|ban (?:roi|hop|day|viec)|nghi|(?:den|toi|het)(?= \\d)|bat buoc|chuan bi|dang ky|so (?:luong|lieu)`);
+const CHOT_KD = tu('chot'); // "15h chot nhe" là hạn, "chot 15h gap khach nhe" là giờ gặp
+// Chữ chỉ hạn đứng ngay trước giờ thì giờ đó là hạn, dù chỗ khác trong tin nó đi với chữ hẹn: "gap co Hoa truoc 15h nhe, 15h co hop".
+const HAN_KD = new RegExp(`(?<!${CHU})(?:${TRUOC_KD}|dl|deadline|han(?: chot)?|(?:cham|muon|tre) nhat|(?:ko|k|khong) qua)(?: (?:la|luc|vao|sang|trua|chieu|toi|nay|mai))*\\s+$`, 'u');
+const KHOANG_KD = /(?<=\d\s*(?:h|g|gio)\d{0,2})\s*(?:den|toi)\s+\d{1,2}\s*(?:h|g|gio)\d{0,2}/g; // "hop tu 9h den 11h"
+const nghiaKhongDau = (cau, i, m) => {
+  if (HAN_KD.test(cau[i].slice(0, m.index).slice(-200))) return 'han';
+  const c = [cau[i], cau[i - 1], cau[i + 1]].find((x) => x && [VIEC_KD, HEN_KD, CHOT_KD].some((re) => re.test(x)));
+  return c && HEN_KD.test(c) && !VIEC_KD.test(c.replace(KHOANG_KD, ' ')) ? 'hen' : '';
+};
+
+// Nghĩa của một lần nhắc giờ trong mệnh đề thứ i: 'hen' là giờ diễn ra, 'han' là hạn của cuộc hẹn, '' là không rõ. lui: số mệnh đề đã lùi về trước để tìm nghĩa.
+function nghiaGio(cau, i, m, lui = 0) {
   let truoc = cau[i].slice(0, m.index).slice(-200), sau = cau[i].slice(m.index + m[0].length).slice(0, 200).replace(GIO_CUOI, '');
   const benTrai = cau.slice(Math.max(0, i - 3), i), benPhai = cau.slice(i + 1, i + 4);
-  truoc = truoc.replace(GIO_TRUOC_DO, '');
+  truoc = truoc.replace(GIO_TRUOC_DO, '').replace(GIO_CU, '');
   if (laHanQuanhHen(truoc, sau)) return '';
   if (CHI_GIO.test(truoc)) sau = sau.replace(GIO_KE_TIEP, '');
   if (CHI_GIO.test(truoc) && O_DAU.test(sau)) return 'hen'; // "14h ở phòng 302 nhé"
@@ -171,20 +189,26 @@ function nghiaGio(cau, i, m) {
     truoc = `${(trai || '').slice(-200).replace(GIO_DUOI, ' ')} ${truoc}`;
     sau = `${sau} ${(phai || '').slice(0, 200)}`;
   }
-  const tr = boChot(truoc);
+  const tr = HOI_AI.test(truoc) ? truoc : boChot(truoc); // "số người dự họp chốt 15h nhé" là hạn báo số người
   const trai = DOI_SAT.exec(tr) || CHU_HEN.exec(tr), phai = CHU_HEN.exec(sau);
   const xa = phai && boGio(sau.slice(0, phai.index)); // chữ chen giữa giờ và chữ hẹn
-  const ganTrai = trai && !CHAN_TRUOC.test(tr.slice(0, trai.index)) && !CHAN_GIUA.test(tr.slice(trai.index + trai[0].length));
+  const noi = trai && !CHAN_TRUOC.test(tr.slice(0, trai.index)) ? tr.slice(trai.index + trai[0].length) : null; // chữ giữa chữ hẹn và giờ
+  const ganTrai = noi !== null && !CHAN_GIUA.test(noi);
   const ganPhai = phai && !CHAN_SAU.test(sau.slice(0, phai.index));
   if (HAN_TRUOC.test(truoc) || HAN_SAU.test(sau)) {
     const viec = DONG_TU_VIEC.test(truoc);
     // Dặn đến sớm; "nộp hồ sơ trước 14h họp", chữ họp đứng liền sau giờ. Còn "gửi trước 17h qua email", "trước 9h lên nhóm này" là nơi nhận.
     if (/(?:có mặt|tập trung) trước\s*$/u.test(truoc) || (viec && ganPhai && !sau.slice(0, phai.index).trim() && !NOI_NHAN.test(phai[0]))) return 'hen';
-    return (ganTrai && !/^(?:đến|tới)$/u.test(trai[0])) || (ganPhai && !viec) ? 'han' : '';
+    // "Gặp cô Hoa xong trước 15h" là hạn của cuộc gặp, nên "15h cô có họp" ở sau không thành giờ gặp.
+    const henXong = noi !== null && !CHAN_GIUA.test(noi.replace(/ xong (?=\S+ *$)/u, ' '));
+    return (henXong && !/^(?:đến|tới)$/u.test(trai[0])) || (ganPhai && !viec) ? 'han' : '';
   }
   const gan = ganTrai ? trai[0] : ganPhai && (!xa || (xa.split(' ').length < 5 && MO_DAU.test(boGio(truoc)))) ? phai[0] : '';
-  const nhoGap = NHO_GAP.test(sau) || [...benTrai, ...benPhai].some((c) => NHO_GAP.test(c) && !CO_GIO.test(c));
-  return gan && (HEN_GAP.test(gan) || !nhoGap) ? 'hen' : '';
+  const nhoGapBen = [...benTrai, ...benPhai].some((c) => NHO_GAP.test(c) && !CO_GIO.test(c)), nhoGap = nhoGapBen || NHO_GAP.test(sau);
+  if (!gan && i && lui < 30 && CHI_GIO.test(truoc) && CHI_TEN.test(sau) && !CHAN_SAU.test(sau)) { const ke = [...cau[i - 1].matchAll(MOI_GIO)].at(-1); return ke ? nghiaGio(cau, i - 1, ke, lui + 1) : ''; }
+  // "Em qua gặp thầy sớm nhé, 10h thầy phải lên lớp", "10h thầy phải gặp đoàn": người kia bận lúc 10h, không phải giờ gặp.
+  const diMat = nhoGapBen && !ganTrai && (NOI_NHAN.test(gan) || /^(?:gặp|hẹn)$/u.test(gan)) && /(?:^| )phải$/u.test(xa || '');
+  return gan && ((HEN_GAP.test(gan) && !diMat) || !nhoGap) ? 'hen' : '';
 }
 // Thư chữ thuần tự ngắt dòng ở khoảng 72 đến 78 ký tự, giữa câu; tin Zalo xuống dòng là hết ý. Không biết là kiểu nào nên đọc cả hai cách,
 // chỉ cần một cách đọc ra hạn chót hay không rõ là nêu việc. Trả 'han', 'hen', '?' khi tin có nhắc giờ đó mà không rõ nghĩa, '' khi không nhắc.
@@ -195,7 +219,7 @@ function nghiaTin(tinGoc, mau, cungGio) {
     const cau = t.toLowerCase().split(HET_CAU).filter((c) => c.trim());
     const nhac = cau.flatMap((c, i) => [...c.matchAll(mau)].filter((m) => cungGio(m[1])).map((m) => [i, m]));
     if (nhac.length > 50) return '?'; // tin lặp bất thường: không đoán
-    const nghia = nhac.map(([i, m]) => nghiaGio(cau, i, m));
+    const nghia = nhac.map(([i, m]) => (/[à-ỹđ]/.test(t.toLowerCase()) ? nghiaGio(cau, i, m) : nghiaKhongDau(cau, i, m)));
     return ['han', 'hen'].find((x) => nghia.includes(x)) || (nghia.length ? '?' : '');
   });
   return ['han', '?'].find((x) => ds.includes(x)) || ds[0];
@@ -220,7 +244,7 @@ export async function boGhiHanChot(env, tc, id) {
   const { ghi_chu } = await env.CSDL.prepare('SELECT ghi_chu FROM viec WHERE id = ?1 AND to_chuc_id = ?2').bind(id, tc).first() || {};
   const moi = String(ghi_chu || '').split('\n').flatMap((dong) => {
     const cau = CAU_MAY_GHI.find((c) => dong.includes(c));
-    return cau ? [dong.replace(cau, ' ').replace(/ {2,}/g, ' ').trim()].filter(Boolean) : [dong];
+    return cau ? [dong.split(cau).map((x, i) => (i ? x.replace(/^ /, '') : x)).join('').trimEnd()].filter((x) => x.trim()) : [dong];
   }).join('\n');
   if (moi !== (ghi_chu || '')) await env.CSDL.prepare('UPDATE viec SET ghi_chu = ?3 WHERE id = ?1 AND to_chuc_id = ?2').bind(id, tc, moi || null).run();
 }
@@ -332,11 +356,12 @@ export const lucDaQua = ({ han_ngay, gio_hen, buoi }, bayGio) => henDaQua({ han_
 // Ghi loại riêng, không phải mo_lai: mo_lai là người dùng còn việc phải làm nên cuộc hẹn không tự đóng nữa, còn ở đây giờ mới có khi vừa bắt đầu và hết
 // giờ đó thì vẫn phải đóng.
 export const moLaiHen = async (env, tc, id, moi, bayGio) => !lucDaQua(moi, bayGio) && moHen(env, tc, id, bayGio);
-async function moHen(env, tc, id, bayGio) {
-  const mayDong = `id = ?1 AND to_chuc_id = ?2 AND trang_thai = 'xong' AND ${MAY_DONG_HEN}`;
+// Lúc máy đóng, xong_luc là giờ hẹn thật. keoToi: chỉ mở khi ngày này muộn hơn ngày đã họp, kéo nhầm về hôm trước rồi Hoàn tác thì không.
+async function moHen(env, tc, id, bayGio, keoToi = null) {
+  const mayDong = `id = ?1 AND to_chuc_id = ?2 AND trang_thai = 'xong' AND (?4 IS NULL OR date(xong_luc, '+7 hours') < ?4) AND ${MAY_DONG_HEN}`;
   const [, kq] = await env.CSDL.batch([
-    env.CSDL.prepare(`INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, luc) SELECT to_chuc_id, id, 'mo_lai_hen', 'Có ngày giờ mới: ' || tieu_de, ?3 FROM viec WHERE ${mayDong}`).bind(id, tc, bayGio),
-    env.CSDL.prepare(`UPDATE viec SET trang_thai = 'mo', xong_luc = NULL, can_dong_bo = 1, cap_nhat_luc = ?3 WHERE ${mayDong}`).bind(id, tc, bayGio),
+    env.CSDL.prepare(`INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, luc) SELECT to_chuc_id, id, 'mo_lai_hen', 'Có ngày giờ mới: ' || tieu_de, ?3 FROM viec WHERE ${mayDong}`).bind(id, tc, bayGio, keoToi),
+    env.CSDL.prepare(`UPDATE viec SET trang_thai = 'mo', xong_luc = NULL, can_dong_bo = 1, cap_nhat_luc = ?3 WHERE ${mayDong}`).bind(id, tc, bayGio, keoToi),
   ]);
   return kq.meta.changes > 0;
 }
@@ -345,9 +370,12 @@ async function moHen(env, tc, id, bayGio) {
 export async function xetLaiHen(env, tc, id, moi, bayGio, hanCu = null) {
   // Tự kéo sang hôm nay là còn việc phải làm, kể cả khi giờ hẹn cũ đã qua: chọn "Hôm nay" chỉ đổi ngày, giờ vẫn còn đó.
   const conLam = hanCu && hanCu < moi.han_ngay && moi.han_ngay >= ngayVN(bayGio);
-  if (conLam || !lucDaQua(moi, bayGio)) return moHen(env, tc, id, bayGio);
-  // Về lại lúc đã qua mà lần mở gần nhất là của máy (bấm Hoàn tác, sửa về ngày đã họp): máy đóng như trước. Người dùng tự mở lại thì để mở.
+  if (!lucDaQua(moi, bayGio)) return moHen(env, tc, id, bayGio);
+  if (conLam) return moHen(env, tc, id, bayGio, moi.han_ngay);
+  // Về lại lúc đã qua mà lần mở gần nhất là của máy (bấm Hoàn tác, sửa về ngày đã họp): máy đóng như trước. Người dùng tự mở lại thì để mở, và ngày muộn hơn
+  // lúc máy đóng là ngày người dùng đã kéo tới vì còn việc.
   const v = await env.CSDL.prepare(`SELECT ${COT_HEN} FROM ${TU_VIEC} WHERE v.id = ?1 AND v.to_chuc_id = ?2 AND v.trang_thai = 'mo'
+    AND v.han_ngay <= (SELECT date(MAX(s.luc), '+7 hours') FROM viec_su_kien s WHERE s.viec_id = v.id AND s.to_chuc_id = v.to_chuc_id AND s.loai = 'dong_hen')
     AND (SELECT s.loai FROM viec_su_kien s WHERE s.viec_id = v.id AND s.to_chuc_id = v.to_chuc_id AND s.loai IN ('xong', 'dong_hen', 'mo_lai', 'mo_lai_hen') ORDER BY s.id DESC LIMIT 1) = 'mo_lai_hen'`).bind(id, tc).first();
   // Bỏ qua mo_lai_luc: lần kéo về sau trước đó vừa được chính người dùng rút lại.
   if (v && henDaQua({ ...v, mo_lai_luc: null }, bayGio)) await env.CSDL.batch(cauDong(env, tc, v, bayGio));

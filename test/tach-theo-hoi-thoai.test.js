@@ -152,16 +152,107 @@ test('AI đưa đúng ngày gửi: buổi nói trống, giờ của việc phả
     ['Chiều anh nộp báo cáo kinh phí giúp em nhé', { buoi: 'chieu' }, 'nay chieu'], ['chieu a nop bao cao kinh phi giup e nhe', { buoi: 'chieu' }, 'nay chieu'], ['Báo cáo kinh phí tối anh gửi em nhé', {}, 'nay'],
     ['toi a gui e bao cao kinh phi nhe', {}, 'nay'], ['Đầu giờ chiều anh nộp báo cáo kinh phí nhé', { buoi: 'chieu' }, 'nay chieu'], ['Trước giờ nghỉ trưa anh nộp báo cáo kinh phí nhé', { gio_hen: '11:30' }, 'nay 11:30'],
     ['Anh nộp báo cáo kinh phí trước 17h nhé', { gio_hen: '17:00' }, 'nay 17:00'], ['Báo cáo kinh phí 16h em qua lấy anh nhé', { gio_hen: '16:00' }, 'nay 16:00'], ['Lát anh nộp báo cáo kinh phí giúp em nhé', {}, 'nay'],
+    // "Chuyển về phòng em", "đẩy lên hệ thống", "không lùi được" không phải lời dời hạn sang giờ khác.
+    ['Báo cáo kinh phí anh chuyển về phòng em trước 17h nhé', { gio_hen: '17:00' }, 'nay 17:00'], ['Anh đẩy báo cáo kinh phí lên hệ thống trước 17h giúp em nhé', { gio_hen: '17:00' }, 'nay 17:00'], ['bao cao kinh phi a chuyen lai cho e truoc 17h nhe', { gio_hen: '17:00' }, 'nay 17:00'],
+    ['Báo cáo kinh phí không lùi được nữa đâu, anh gửi em trước 17h nhé', { gio_hen: '17:00' }, 'nay 17:00'], ['Báo cáo kinh phí anh gửi em trước 5 rưỡi nhé', { gio_hen: '17:30' }, 'nay 17:30'], ['Báo cáo kinh phí anh gửi em trước 5pm nhé', { gio_hen: '17:00' }, 'nay 17:00'],
+    ['Trước khi về anh gửi em báo cáo kinh phí nhé', {}, 'nay'], ['Tí anh gửi em báo cáo kinh phí nhé', {}, 'nay'], ['Vài phút nữa em qua lấy báo cáo kinh phí ạ', {}, 'nay'], ['Báo cáo kinh phí em đang cần luôn ạ', {}, 'nay'], ['bao cao kinh phi toi a gui e nhe', {}, 'nay'],
+    ['Hạn nộp báo cáo kinh phí đổi sang 17h anh nhé', { gio_hen: '17:00' }, 'giữ 17:00'], ['Mai em qua lấy báo cáo kinh phí trước giờ họp nhé', {}, 'giữ'], ['Báo cáo kinh phí lần trước anh gửi thiếu phụ lục ạ', {}, 'giữ'], ['Anh gửi giúp em báo cáo kinh phí tí nhé', {}, 'giữ'],
     ['Báo cáo kinh phí giờ phải nộp rồi anh ạ', {}, 'nay'], ['Anh nộp luôn báo cáo kinh phí giúp em nhé', {}, 'nay'], ['Anh nộp báo cáo kinh phí liền giúp em nha', {}, 'nay'], ['Hỏa tốc: các đơn vị nộp báo cáo kinh phí', {}, 'nay'],
     ['Báo cáo kinh phí anh gửi chưa ạ', {}, 'giữ'], ['Báo cáo kinh phí chiều hướng tăng, anh nộp giúp em nhé', {}, 'giữ'], ['Anh tối ưu lại bảng trong báo cáo kinh phí nhé', {}, 'giữ'], ['toi gui anh mau bao cao kinh phi', {}, 'giữ'],
     ['Báo cáo kinh phí không cần gấp đâu ạ', {}, 'giữ'], ['Báo cáo kinh phí không có gì gấp anh nhé', {}, 'giữ'], ['Báo cáo kinh phí quý 3 anh nộp giúp em, em ăn trưa xong gọi anh', {}, 'giữ'],
+    ['Cho em xin luôn báo cáo kinh phí với ạ', {}, 'nay'], ['Báo cáo kinh phí em đang cần ạ', {}, 'nay'], ['Anh gửi giúp em báo cáo kinh phí tí anh nhé', {}, 'giữ'], ['Báo cáo kinh phí lùi lại sau giờ họp anh nhé', {}, 'giữ'],
+    // Chữ đổi, chuyển ở việc khác không phải lời dời hạn này.
+    ['Báo cáo kinh phí anh nộp trước 17h nhé, có gì em trao đổi lại lúc 16h', { gio_hen: '17:00' }, 'nay 17:00'], ['Báo cáo kinh phí 16h em qua lấy nhé, em vừa đổi lịch nghỉ', { gio_hen: '16:00' }, 'nay 16:00'],
+    ['Từ 14h đến 16h em ở văn phòng, anh mang báo cáo kinh phí xuống giúp em nhé', { gio_hen: '14:00' }, 'nay 14:00'], ['Báo cáo kinh phí anh chuyển cho em đến 16h là muộn nhất nhé', { gio_hen: '16:00' }, 'nay 16:00'],
+    ['Họp BGH đẩy lên 14h nên anh gửi em báo cáo kinh phí trước 13h nhé', { gio_hen: '13:00' }, 'nay 13:00'], ['Em xin lùi không được anh ạ, báo cáo kinh phí anh gửi em trước 17h nhé', { gio_hen: '17:00' }, 'nay 17:00'],
+    ['Lịch họp tổ dời sang 9h thứ 5 ạ. Báo cáo kinh phí anh ký giúp em trước 16h nhé', { gio_hen: '16:00' }, 'nay 16:00'], ['hop BGH day len 14h nen a gui e bao cao kinh phi truoc 13h nhe', { gio_hen: '13:00' }, 'nay 13:00'],
+    ['Báo cáo kinh phí đã lùi hai lần rồi, anh gửi em trước 17h nhé', { gio_hen: '17:00' }, 'nay 17:00'], ['Sếp dời lịch bay nên anh gửi báo cáo kinh phí cho em luôn nhé', {}, 'nay'],
+    ['Sếp dời lịch nên báo cáo kinh phí anh gửi lại 11h nhé', { gio_hen: '11:00' }, 'nay 11:00'], ['Báo cáo kinh phí 5pm em qua lấy anh nhé', { gio_hen: '17:00' }, 'nay 17:00'],
+    ['Hạn nộp báo cáo kinh phí từ 16h sang 17h anh nhé', { gio_hen: '17:00' }, 'giữ 17:00'], ['Lùi hạn nộp báo cáo kinh phí 2 tiếng giúp em nhé', {}, 'giữ'],
   ]) assert.equal(await viec(c, o), mong, c);
   for (const [c, o, mong, gui] of [
     ['Chiều họp tổ kho sách luôn nhé anh, 14h ạ', { gio_hen: '14:00' }, 'nay 14:00'], ['Chiều họp tổ kho sách nhé anh, giờ em báo sau', { buoi: 'chieu' }, 'nay chieu'], ['Tối 8h họp tổ kho sách', { gio_hen: '20:00' }, 'nay 20:00'],
+    ['14h họp tổ kho sách nhé anh, nội dung trao đổi về danh mục mới', { gio_hen: '14:00' }, 'nay 14:00'], ['15 phút nữa họp tổ kho sách nhé anh, trao đổi về danh mục mới', { gio_hen: '08:15' }, 'nay 08:15'], ['14h họp tổ kho sách nhé anh, phòng chuyển sang A402 ạ', { gio_hen: '14:00' }, 'nay 14:00'],
+    ['Họp tổ kho sách 4 rưỡi nhé anh', { gio_hen: '16:30' }, 'nay 16:30'], ['Họp tổ kho sách 2pm nhé anh', { gio_hen: '14:00' }, 'nay 14:00'], ['14h họp tổ kho sách ạ, em sang 13h30 đón anh nhé', { gio_hen: '14:00' }, 'nay 14:00'],
+    ['Đổi lịch họp tổ kho sách nhé anh, 14h ạ', { gio_hen: '14:00' }, 'giữ 14:00'], ['Họp tổ kho sách 14h nhé anh, em nhắn nhầm giờ ạ', { gio_hen: '14:00' }, 'giữ 14:00'], ['Họp tổ kho sách đổi 14h nhé anh', { gio_hen: '14:00' }, 'giữ 14:00'],
     ['3h chiều họp tổ kho sách nhé cả nhà', { gio_hen: '15:00' }, 'nay 15:00'], ['Họp tổ kho sách chuyển sang 14h nhé', { gio_hen: '14:00' }, 'giữ 14:00'], ['Họp tổ kho sách chuyển sang 14h nhé, tí nữa em gửi link', { gio_hen: '14:00' }, 'giữ 14:00'],
     ['Họp tổ kho sách như đã bàn nhé anh', { gio_hen: '14:00' }, 'giữ 14:00'], ['Họp tổ kho sách 9h30 nhé anh', { gio_hen: '09:30' }, 'giữ 09:30', '10:30'], ['Anh gửi luôn link họp tổ kho sách nhé', {}, 'giữ 09:00'],
     ['Nhắc anh 9h họp tổ kho sách nhé', { gio_hen: '09:00' }, 'giữ 09:00'], ['Họp tổ kho sách dời sang chiều nhé anh', { buoi: 'chieu' }, 'giữ chieu'], ['Họp tổ kho sách 9h30 nhé anh', { gio_hen: '09:30' }, 'giữ 09:30', '15:00'],
+    ['14h họp tổ kho sách ạ, em sang 13h đón anh nhé', { gio_hen: '14:00' }, 'nay 14:00'], ['Đổi lịch họp tổ kho sách nhé anh, 14h ạ, tí nữa em gửi link', { gio_hen: '14:00' }, 'giữ 14:00'],
+    ['Họp tổ kho sách có dời sang chiều không anh', {}, 'giữ 09:00'], ['Em dời sang chiều nhé anh', {}, 'giữ 09:00'], // không nêu cuộc nào mà AI cũng không đọc ra buổi chiều: chưa chắc là dời cuộc này
   ]) assert.equal(await hop(c, o, gui), mong, c);
+});
+
+test('ngày hôm nay chỉ ghi ở tiêu đề thư, hay ở tin trước mà tin này chỉ đáp "ok": việc nhận hôm nay', async () => {
+  const [nay, xa] = [ngayVN(), congNgay(ngayVN(), 3)], ddmm = `${Number(nay.slice(8))}/${Number(nay.slice(5, 7))}/${nay.slice(0, 4)}`;
+  const chay = async (ten, tin, o, { cu = true, truoc = null } = {}) => {
+    const { db, env } = moiTruong();
+    if (cu) db.prepare("INSERT INTO viec (to_chuc_id, tieu_de, han_ngay, gio_hen, trang_thai, nguon, tao_luc, cap_nhat_luc) VALUES ('tc1', ?, ?, ?, 'mo', 'zalo', ?, 'x')").run(ten, xa, /^Họp/.test(ten) ? '09:00' : null, new Date().toISOString());
+    if (truoc) them(db, { nguoi: 'Lan', ten: 'Lan', ma: 'ca-nhan:1', noi: truoc[0], daTach: 1, luc: `${truoc[1]}T07:30:00+07:00` });
+    them(db, { nguoi: 'Lan', ten: 'Lan', ma: 'ca-nhan:1', luc: `${nay}T08:00:00+07:00`, ...tin });
+    env.AI.run = async () => ({ response: JSON.stringify({ viec: [{ tieu_de: ten, han_ngay: nay, tin_so: 1, ...o }] }) });
+    await tachViecChoToChuc(env, 'tc1');
+    return db.prepare('SELECT han_ngay, gio_hen, buoi FROM viec').all().map((v) => [v.han_ngay === nay ? 'nay' : v.han_ngay === xa ? 'giữ' : v.han_ngay, v.gio_hen || v.buoi].filter(Boolean).join(' '));
+  };
+  const thu = (ten, noi) => ({ nguon: 'gmail', ma: null, nguoi: 'vp@vi-du.vn', ten, noi });
+  assert.deepEqual(await chay('Họp tổ kho sách', thu('[Đổi lịch] Họp tổ kho sách 15h chiều nay', 'Kính gửi quý thầy cô, do vướng phòng nên xin đổi lịch như trên. Trân trọng.'), { gio_hen: '15:00' }), ['nay 15:00']);
+  assert.deepEqual(await chay('Nộp báo cáo kinh phí', thu(`V/v nộp báo cáo kinh phí trước 17h ngày ${ddmm}`, 'Đề nghị các đơn vị nộp báo cáo theo thời hạn nêu trên.'), { gio_hen: '17:00' }), ['nay 17:00']);
+  assert.deepEqual(await chay('Nộp báo cáo kinh phí', thu(`Hạn cuối nộp báo cáo kinh phí: ${ddmm}`, 'Đề nghị các đơn vị nộp báo cáo theo tiêu đề thư.'), {}, { cu: false }), ['nay'], 'việc mới cũng không bị xóa hạn');
+  assert.deepEqual(await chay('Nộp báo cáo kinh phí', thu('V/v nộp báo cáo kinh phí trong buổi chiều', 'Đề nghị các đơn vị thực hiện.'), {}, { cu: false }), ['nay'], 'tiêu đề nói tới buổi, không ghi ngày');
+  for (const t of [`Fwd: V/v nộp báo cáo kinh phí, hạn ${ddmm}`, `Chuyển tiếp: Nộp báo cáo kinh phí ${ddmm}`, `Re: Nộp báo cáo kinh phí, hạn ${ddmm}`]) {
+    assert.deepEqual([await chay('Nộp báo cáo kinh phí', thu(t, 'Kính chuyển anh ạ.'), {}), await chay('Nộp báo cáo kinh phí', thu(t, 'Kính chuyển anh ạ.'), {}, { cu: false })], [['nay'], ['nay']], t);
+  }
+  assert.deepEqual(await chay('Nộp báo cáo kinh phí', thu('Re: Nộp báo cáo kinh phí trong chiều nay', 'Em gửi anh mẫu báo cáo ạ.'), {}), ['giữ'], 'tiêu đề thư trả lời là chữ của thư cũ');
+  assert.deepEqual(await chay('Nộp báo cáo kinh phí', { ten: 'Nhóm chiều nay', noi: 'Báo cáo kinh phí anh gửi chưa ạ' }, {}), ['giữ'], 'tiêu đề tin Zalo là tên người hay nhóm');
+  const hoi = 'Báo cáo kinh phí chiều anh gửi em được không ạ', ok = { noi: 'Vâng ạ, em cảm ơn anh nhiều' };
+  assert.deepEqual(await chay('Nộp báo cáo kinh phí', ok, { buoi: 'chieu' }, { truoc: [hoi, nay] }), ['nay chieu']);
+  assert.deepEqual(await chay('Nộp báo cáo kinh phí', ok, {}, { truoc: [hoi, congNgay(nay, -1)] }), ['giữ'], '"chiều" của tin hôm qua là chiều hôm qua');
+});
+
+// "Biên bản họp ngày 25/12", "Mẫu báo cáo (cập nhật 28/12)": ngày ở tiêu đề thư hay là ngày họp, ngày ký. AI đọc tiêu đề mà không coi là hạn thì mã cũng không.
+test('ngày ở tiêu đề thư chỉ để tin ngày AI đưa, không tự thành hạn', async () => {
+  const [nay, xa, truoc] = [ngayVN(), congNgay(ngayVN(), 3), congNgay(ngayVN(), -3)], ddmm = (n) => `${Number(n.slice(8))}/${Number(n.slice(5, 7))}/${n.slice(0, 4)}`;
+  const chay = async (ten, tieuDe, { cu = false, han = null, gio = '17:00', phanVan = false } = {}) => {
+    const { db, env } = moiTruong();
+    if (cu) db.prepare("INSERT INTO viec (to_chuc_id, tieu_de, han_ngay, trang_thai, nguon, tao_luc, cap_nhat_luc) VALUES ('tc1', ?, ?, 'mo', 'gmail', ?, 'x')").run(ten, xa, new Date().toISOString());
+    them(db, { nguon: 'gmail', ma: null, nguoi: 'vp@vi-du.vn', ten: tieuDe, noi: 'Kính gửi anh, phòng gửi anh như đính kèm, anh xem giúp phòng ạ.' });
+    const v = { tieu_de: ten, han_ngay: han, gio_hen: han && gio, tin_so: 1 };
+    env.AI.run = async () => ({ response: JSON.stringify(phanVan ? { viec: [], phan_van: [v] } : { viec: [v] }) });
+    await tachViecChoToChuc(env, 'tc1');
+    const { han_ngay, gio_hen } = phanVan ? JSON.parse(db.prepare('SELECT de_xuat FROM cau_hoi_ai').get().de_xuat) : db.prepare('SELECT han_ngay, gio_hen FROM viec').get();
+    return [han_ngay, gio_hen];
+  };
+  assert.deepEqual(await chay('Góp ý biên bản họp tổ', `Biên bản họp tổ ngày ${ddmm(truoc)}`), [null, null]);
+  assert.deepEqual(await chay('Nộp báo cáo kinh phí', `Mẫu báo cáo kinh phí (cập nhật ${ddmm(nay)})`, { cu: true }), [xa, null]);
+  assert.deepEqual(await chay('Góp ý biên bản họp tổ', `Biên bản họp tổ ngày ${ddmm(truoc)}`, { phanVan: true }), [null, null], 'việc AI phân vân cũng vậy');
+  assert.deepEqual(await chay('Nộp báo cáo kinh phí', `Nộp báo cáo kinh phí trước 17h ngày ${ddmm(nay)}`, { phanVan: true, han: nay }), [nay, '17:00'], 'AI lấy ngày từ tiêu đề thì ô hỏi giữ ngày đó');
+  assert.deepEqual(await chay('Nộp báo cáo kinh phí', 'V/v nộp báo cáo kinh phí trong buổi chiều', { phanVan: true, han: nay, gio: null }), [nay, null], 'tiêu đề chỉ nói tới buổi');
+});
+
+test('tin nhắc tới một việc mà không nêu ngày giờ: giữ ngày giờ đang có, không lấy của tin trước', async () => {
+  const [nay, mai] = [ngayVN(), congNgay(ngayVN(), 1)];
+  const chay = async (truoc, noi, v, { cu = '14:00', luc = nay } = {}) => {
+    const { db, env } = moiTruong();
+    if (cu) db.prepare("INSERT INTO viec (to_chuc_id, tieu_de, han_ngay, gio_hen, trang_thai, nguon, tao_luc, cap_nhat_luc) VALUES ('tc1', 'Họp tổ mua sắm', ?, ?, 'mo', 'zalo', ?, 'x')").run(mai, cu, new Date().toISOString());
+    for (const t of truoc) them(db, { nguoi: 'Lan', ten: 'Lan', ma: 'ca-nhan:1', noi: t, daTach: 1, luc: `${luc}T07:30:00+07:00` });
+    them(db, { nguoi: 'Lan', ten: 'Lan', ma: 'ca-nhan:1', noi, luc: `${nay}T08:00:00+07:00` });
+    env.AI.run = async () => ({ response: JSON.stringify({ viec: [{ tin_so: 1, ...v }] }) });
+    await tachViecChoToChuc(env, 'tc1');
+    return db.prepare('SELECT han_ngay, gio_hen FROM viec').all().map((x) => `${x.han_ngay === mai ? 'mai' : x.han_ngay === nay ? 'nay' : x.han_ngay} ${x.gio_hen}`);
+  };
+  const lich = 'Lịch mai của anh: 9h họp tổ kho sách, 14h họp tổ mua sắm ạ', nho = 'Anh nhớ mang tài liệu họp tổ mua sắm giúp em nhé', hop = { tieu_de: 'Họp tổ mua sắm' };
+  assert.deepEqual(await chay([lich], nho, { ...hop, han_ngay: null }), ['mai 14:00'], 'tin trước nêu cả giờ của cuộc khác');
+  assert.deepEqual(await chay([lich], nho, { ...hop, han_ngay: mai }), ['mai 14:00'], 'AI ghi ngày, bỏ trống giờ');
+  assert.deepEqual(await chay(['9h mai họp tổ mua sắm nhé anh', 'Họp tổ mua sắm dời sang 14h ạ'], nho, { ...hop, han_ngay: null }), ['mai 14:00'], 'tin trước còn giờ cũ');
+  assert.deepEqual(await chay(['8h sáng nay em gửi anh báo cáo kinh phí rồi ạ'], 'Anh góp ý báo cáo kinh phí giúp em nhé', { tieu_de: 'Góp ý báo cáo kinh phí', han_ngay: null }, { cu: null }), ['null null'], 'việc mới: giờ gửi báo cáo không phải hạn góp ý');
+  // Ngày AI đưa mà tin này không nói tới: chỉ tin khi tin trước cùng ngày, nhắc tới đúng việc đó, có nói tới thời gian.
+  const gop = { tieu_de: 'Góp ý báo cáo kinh phí', han_ngay: nay };
+  assert.deepEqual(await chay(['Chiều anh góp ý báo cáo kinh phí giúp em được không ạ'], 'Vâng ạ, em cảm ơn anh nhiều', gop, { cu: null }), ['nay null']);
+  assert.deepEqual(await chay(['Báo cáo kinh phí anh góp ý giúp em được không ạ'], 'Vâng ạ, em cảm ơn anh nhiều', gop, { cu: null }), ['null null'], 'tin trước không nói tới thời gian');
+  assert.deepEqual(await chay(['Chiều em qua phòng khám ạ'], 'Vâng ạ, em cảm ơn anh nhiều', gop, { cu: null }), ['null null'], 'tin trước nói việc khác');
+  assert.deepEqual(await chay(['Chiều em nộp báo cáo thực tập ạ'], 'Vâng ạ, em cảm ơn anh nhiều', gop, { cu: null }), ['null null'], 'việc khác có chung hai chữ "báo cáo"');
+  assert.deepEqual(await chay(['Chiều anh góp ý báo cáo kinh phí giúp em được không ạ'], 'Vâng ạ, em cảm ơn anh nhiều', { tieu_de: `Góp ý báo cáo kinh phí trước ngày ${mai.split('-').reverse().join('/')}`, han_ngay: null }, { cu: null }), ['mai null'], 'tên việc ghi ngày thì vẫn lấy ngày đó');
+  assert.deepEqual(await chay(['Chiều anh góp ý báo cáo kinh phí giúp em được không ạ'], 'Vâng ạ, em cảm ơn anh nhiều', gop, { cu: null, luc: congNgay(nay, -1) }), ['null null'], '"chiều" của hôm qua');
 });
 
 test('tin nhờ làm gấp kéo hạn còn xa về hôm nay, không đẩy hạn đã trễ', async () => {
@@ -175,7 +266,7 @@ test('tin nhờ làm gấp kéo hạn còn xa về hôm nay, không đẩy hạn
     return db.prepare('SELECT han_ngay FROM viec').all().map((v) => v.han_ngay);
   };
   const [xa, tre] = [congNgay(nay, 5), congNgay(nay, -3)];
-  for (const c of ['Anh ký gấp tờ trình mua kệ sách giúp em ạ', 'anh ky gap to trinh giup em', 'Anh ký ngay tờ trình mua kệ sách giúp em nhé']) assert.deepEqual([await chay(xa, c), await chay(tre, c)], [[nay], [tre]], c);
+  for (const c of ['Anh ký gấp tờ trình mua kệ sách giúp em ạ', 'anh ky gap to trinh giup em', 'Anh ký ngay tờ trình mua kệ sách giúp em nhé', 'Tờ trình mua kệ sách em đang cần luôn ạ', 'Trước khi về anh ký tờ trình mua kệ sách giúp em nhé']) assert.deepEqual([await chay(xa, c), await chay(tre, c)], [[nay], [tre]], c);
   for (const c of ['Tờ trình mua kệ sách không gấp đâu ạ, anh ký giúp em', 'Giá kệ sách tăng gấp đôi, anh ký tờ trình giúp em']) assert.deepEqual(await chay(xa, c), [xa], c);
 });
 
@@ -280,6 +371,7 @@ test('tin sau nói rõ giờ hẹn thì dòng ghi hạn chót được gỡ; tin
   // Người dùng gõ tiếp vào cuối dòng máy ghi: chỉ gỡ câu của máy. Câu ghi từ bản trước cũng gỡ.
   assert.deepEqual((await chay('Ngày mai 15h gặp cô Hoa ở phòng Đào tạo nhé', '15:00', `Tầng 9\n${GHI_HAN_CHOT} Nhớ mang hồ sơ`))[0], 'Tầng 9\nNhớ mang hồ sơ');
   assert.deepEqual((await chay('Ngày mai 15h gặp cô Hoa ở phòng Đào tạo nhé', '15:00', `Nhớ mang hồ sơ ${GHI_HAN_CHOT}`))[0], 'Nhớ mang hồ sơ', 'chữ gõ trước câu máy ghi, cùng dòng');
+  assert.deepEqual((await chay('Ngày mai 15h gặp cô Hoa ở phòng Đào tạo nhé', '15:00', `  - tầng  9   phòng 2 ${GHI_HAN_CHOT} ${GHI_HAN_CHOT}`))[0], '  - tầng  9   phòng 2', 'khoảng trắng người dùng gõ thì giữ');
   assert.deepEqual((await chay('Ngày mai 15h gặp cô Hoa ở phòng Đào tạo nhé', '15:00', '[Hạn chót] Tin nhắn nêu hạn phải xong, không phải giờ hẹn.\nNhớ mang hồ sơ'))[0], 'Nhớ mang hồ sơ');
   // Dòng người dùng tự ghi, dù mở đầu giống câu máy, thì giữ nguyên.
   assert.deepEqual((await chay('Ngày mai 15h gặp cô Hoa ở phòng Đào tạo nhé', '15:00', '[Hạn chót] Tin nhắn của cô Hoa bảo nộp trước 17h'))[0], '[Hạn chót] Tin nhắn của cô Hoa bảo nộp trước 17h');
@@ -342,6 +434,19 @@ test('tin dời cuộc họp mà không nói giờ mới: giờ cũ hết đúng
   // AI đọc nhầm buổi: tin nêu đích danh cuộc này thì theo tin; tin chỉ nói dời trống thì không đủ chắc để bỏ giờ cũ.
   assert.deepEqual([await doi('Họp giao ban khoa dời sang chiều mai nhé', { buoi: 'sang' }), await doi('Họp giao ban khoa dời sang tối mai nhé', { buoi: 'sang' })], [[[[null, 'chieu']], 1], [[[null, null]], 1]]);
   assert.deepEqual(await doi('Dời sang chiều mai nhé anh', { buoi: 'sang' }), [[['09:00', null]], 0]);
+  assert.deepEqual(await doi('Mai họp giao ban khoa anh nhé, em xin lùi sang tối gửi bản thảo ạ', {}), [[['09:00', null]], 0], 'sau buổi còn việc khác: lùi giờ gửi bản thảo');
+});
+
+test('người nhắn dời lịch riêng của họ vì cuộc họp của mình: cuộc họp giữ nguyên giờ', async () => {
+  const mai = congNgay(ngayVN(), 1);
+  for (const noi of ['Mai anh họp giao ban khoa rồi nên mình dời sang chiều mai nhé anh', 'Nhắc anh mai họp giao ban khoa ạ. Lịch của em xin chuyển sang chiều mai nhé anh', 'Dạ mai anh họp giao ban khoa thì em xin dời sang chiều mai ạ', 'Mai anh họp giao ban khoa ạ, còn lịch của em xin dời sang tối mai nhé']) {
+    const { db, env } = moiTruong();
+    db.prepare("INSERT INTO viec (to_chuc_id, tieu_de, trang_thai, han_ngay, gio_hen, tao_luc, cap_nhat_luc) VALUES ('tc1', 'Họp giao ban khoa', 'mo', ?, '09:00', ?, 'x')").run(mai, new Date().toISOString());
+    env.AI.run = async () => ({ response: JSON.stringify({ viec: [{ tieu_de: 'Họp giao ban khoa', han_ngay: mai, tin_so: 1 }, { tieu_de: 'Gặp Bình trao đổi đề cương', han_ngay: mai, buoi: /tối/.test(noi) ? null : 'chieu', tin_so: 1 }] }) });
+    them(db, { nguoi: 'Bình', ten: 'Bình', ma: 'ca-nhan:1', noi });
+    await tachViecChoToChuc(env, 'tc1');
+    assert.deepEqual(db.prepare('SELECT gio_hen, buoi FROM viec ORDER BY id').all().map((v) => v.gio_hen || v.buoi), ['09:00', /tối/.test(noi) ? null : 'chieu'], noi);
+  }
 });
 
 test('tin chỉ đổi giờ mà AI để trống ngày: ngày máy tự điền không thay ngày của cuộc họp', async () => {
@@ -377,6 +482,10 @@ test('một tin nêu hai buổi cùng tên khác giờ thì là hai cuộc; hai 
   const baCa = ['Mai họp khoa Kinh tế 3 ca: 9h, 10h, 11h thầy nhé', { gio_hen: '09:00' }, { gio_hen: '10:00' }, { gio_hen: '11:00' }];
   assert.deepEqual(await chay(baCa, ['Nhắc thầy mai 10h họp khoa Kinh tế ạ', { gio_hen: '10:00' }]), ['09:00', '10:00', '11:00']);
   assert.deepEqual(await chay(baCa, ['Ca họp khoa Kinh tế 11h mai chuyển sang 15h thầy nhé', { gio_hen: '15:00' }]), ['09:00', '10:00', '15:00']);
+  // Một tin đổi giờ hai ca: mỗi ca nhận giờ mới của mình, kể cả khi giờ mới của ca này là giờ cũ của ca kia.
+  assert.deepEqual(await chay(baCa, ['Họp khoa Kinh tế mai: ca 11h chuyển sang 15h, ca 9h chuyển sang 11h thầy nhé', { gio_hen: '15:00' }, { gio_hen: '11:00' }]), ['11:00', '10:00', '15:00']);
+  // "Chuyển lên tầng 5 họp tiếp lúc 14h" không phải đổi 9h thành 14h.
+  assert.deepEqual(await chay(['Mai 9h họp khoa Kinh tế ở tầng 3, chuyển lên tầng 5 họp tiếp lúc 14h thầy nhé', cu, moi]), ['09:00', '14:00']);
   // AI chỉ trả giờ cũ thì không được mất cuộc họp; cuộc khác cùng giờ cũ trong tin cũng còn.
   assert.deepEqual(await chay([doi, cu]), ['09:00']);
   assert.deepEqual(await chay(['Mai 9h họp khoa Kinh tế, họp tổ kho sách 9h đổi thành 14h nhé', cu, { tieu_de: 'Họp tổ kho sách', gio_hen: '14:00' }]), ['09:00', '14:00']);

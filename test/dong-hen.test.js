@@ -203,6 +203,26 @@ test('dời cuộc họp cũ sang hôm nay khi giờ cũ đã qua là còn việ
   assert.deepEqual(xem(daHop).slice(0, 2), ['xong', '2026-12-15']);
 });
 
+test('đã kéo cuộc họp cũ sang hôm nay thì sửa tiếp ngày giờ vẫn mở; kéo nhầm về hôm trước rồi Hoàn tác thì vẫn đóng; đang họp mà sửa giờ thì chưa đóng', async (t) => {
+  dongHo(t, '2026-12-15', '14:00');
+  for (const tiep of [[{ han_ngay: '2026-12-16' }, { han_ngay: '2026-12-15', de_sau: false }], [{ gio_hen: '08:30' }], [{ gio_hen: null, buoi: 'sang' }]]) {
+    const m = await mayDong();
+    await sua(m, 1, { han_ngay: '2026-12-15' });
+    for (const o of tiep) await sua(m, 1, o);
+    assert.deepEqual(xem(m).slice(0, 2), ['mo', '2026-12-15'], JSON.stringify(tiep));
+  }
+  dongHo(t, '2026-12-14', '17:30');
+  const nham = await mayDong({ gio_hen: '06:30' });
+  await sua(nham, 1, { han_ngay: '2026-12-13' });
+  await sua(nham, 1, { han_ngay: '2026-12-14', de_sau: false });
+  assert.deepEqual(xem(nham).slice(0, 2), ['xong', '2026-12-14']);
+  const dangHop = await mayDong();
+  await sua(dangHop, 1, { han_ngay: '2026-12-16', gio_hen: '14:00' });
+  dongHo(t, '2026-12-16', '14:40');
+  await sua(dangHop, 1, { gio_hen: '14:05' });
+  assert.deepEqual(xem(dangHop).slice(0, 3), ['mo', '2026-12-16', '14:05']);
+});
+
 test('bấm Gộp mà ngày giờ mới cũng đã qua: cuộc họp nhận ngày giờ mới nhưng vẫn là đã qua', async (t) => {
   dongHo(t, '2026-12-14', '20:00');
   const m = await mayDong();
