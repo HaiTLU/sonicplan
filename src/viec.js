@@ -9,8 +9,8 @@ import { ghiCaiDat, ghiTinHieu } from './hop-tin.js';
 import { docLuong } from './luong.js';
 import { KHONG_PHAI_SUA_DU_LIEU } from './nhat-ky-hanh-dong.js';
 import { baoSuKien, dangViecMoi, docTichHop } from './tich-hop.js';
-import { boSungHan, ngayChoGio } from './ngay-viet.js';
-import { cat, chuanHoa, doGiong, lucVN, ngayVN } from './tien-ich.js';
+import { boSungHan, docNgayGio, ngayChoGio } from './ngay-viet.js';
+import { cat, chuanHoa, doGiong, khungGio, lucVN, ngayVN } from './tien-ich.js';
 import { chonDuAn, docDuAn, ghiSuKien } from './du-an.js';
 import { moTaViec, taoThongBao } from './thong-bao.js';
 import { TOI_DA_MOI_LUOT as TOI_DA_HOI, taoCauHoi, taoCauHoiThem } from './hoi-y-kien.js';
@@ -107,6 +107,22 @@ export function khacDuAn(a, b) {
   return Boolean(a && b && Number(a) !== Number(b));
 }
 
+// Trùng hệt: cùng tên, cùng ngày (hoặc cùng chưa có ngày), giờ và buổi không chọi nhau. AI hay xếp nhầm dự án nên khi đó khác dự án vẫn là một việc.
+// Việc có sao, đã giao, việc con, sự kiện từ Lịch thì không tự gộp.
+const khop = (a, b) => !a || !b || a === b;
+export function trungHet(cu, moi) {
+  return cu.trang_thai === 'mo' && chuanHoa(cu.tieu_de) === chuanHoa(moi.tieu_de) && (cu.han_ngay || null) === (moi.han_ngay || null)
+    && khop(cu.gio_hen, moi.gio_hen) && khop(cu.buoi, moi.buoi) && !cu.sao && !cu.giao_cho && !cu.viec_cha_id && !['lich', 'lich_tlu'].includes(cu.nguon);
+}
+
+// Việc vừa xong mà tin hẹn một lúc muộn hơn cả hạn cũ lẫn lúc bấm xong thì là lần khác (họp tuần này xong, tin báo họp tuần sau), không phải tin nhắc lại.
+function laLanKhac(cu, moi, hanRo) {
+  const gio = khungGio(moi)?.bat_dau || ''; // giờ hẹn, hoặc giờ đầu buổi
+  if (cu.trang_thai !== 'xong' || !moi.han_ngay || !(hanRo || gio)) return false;
+  const luc = `${moi.han_ngay} ${gio}`;
+  return luc > `${cu.han_ngay || ''} ${khungGio(cu)?.bat_dau || '99'}` && luc > lucVN(cu.xong_luc).replace(/^\D+/, '');
+}
+
 // Việc đang mở giống nhất nằm trong vùng nghi trùng. Trả { ...viec, diem } hoặc null.
 export function timNghiTrung(tieuDe, cacViec, cungNguon = null, duAnId = null) {
   let tot = null;
@@ -124,7 +140,7 @@ export function timNghiTrung(tieuDe, cacViec, cungNguon = null, duAnId = null) {
 // Việc đang mở trong 60 ngày và việc vừa xong 3 ngày, kèm khóa nguồn của tin đang xét, để so trùng.
 async function docUngVienTrung(env, toChucId, tinNhanId) {
   const { results } = await env.CSDL.prepare(
-    `SELECT v.id, v.tieu_de, v.han_ngay, v.gio_hen, v.buoi, v.trang_thai, v.du_an_id, COALESCE(NULLIF(t.nhom, ''), NULLIF(t.tieu_de, ''), t.nguoi_gui) AS nguon_khoa
+    `SELECT v.id, v.tieu_de, v.han_ngay, v.gio_hen, v.buoi, v.trang_thai, v.du_an_id, v.sao, v.giao_cho, v.viec_cha_id, v.nguon, v.xong_luc, COALESCE(NULLIF(t.nhom, ''), NULLIF(t.tieu_de, ''), t.nguoi_gui) AS nguon_khoa
      FROM viec v LEFT JOIN tin_nhan t ON t.id = v.tin_nhan_id
      WHERE v.to_chuc_id = ?1 AND ((v.trang_thai = 'mo' AND v.tao_luc >= ?2) OR (v.trang_thai = 'xong' AND v.xong_luc >= ?3))`,
   ).bind(toChucId, new Date(Date.now() - 60 * 86400000).toISOString(), new Date(Date.now() - 3 * 86400000).toISOString()).all();
@@ -147,8 +163,10 @@ export async function viecGiongKhiThemTay(env, toChucId, tieuDe, duAnId = null) 
 
 // Việc trùng mà tin mới có hạn, giờ hoặc buổi khác: trả { han_ngay, gio_hen, buoi? } mới, không đổi gì thì null.
 // Chỉ nhận ngày không lùi về quá khứ để AI đọc nhầm ngày cũ trong tin không kéo việc về trước.
-export function doiHanKhiTrung(cu, moi, homNay = ngayVN()) {
-  const han = moi.han_ngay && moi.han_ngay >= homNay ? moi.han_ngay : cu.han_ngay || null;
+// hanRo = false: tin không nói ngày nào, ngày là do AI tự đặt. Khi đó việc đang có hạn thì giữ hạn, trừ khi hạn đã qua và tin hẹn một giờ hay buổi mới.
+export function doiHanKhiTrung(cu, moi, homNay = ngayVN(), hanRo = true) {
+  const nhanNgay = hanRo || !cu.han_ngay || ((moi.gio_hen || moi.buoi) && cu.han_ngay < homNay);
+  const han = nhanNgay && moi.han_ngay && moi.han_ngay >= homNay ? moi.han_ngay : cu.han_ngay || null;
   const gio = moi.gio_hen || cu.gio_hen || null;
   // Có giờ cụ thể thì bỏ buổi (giờ thắng buổi).
   const buoi = gio ? null : moi.buoi || cu.buoi || null;
@@ -156,15 +174,16 @@ export function doiHanKhiTrung(cu, moi, homNay = ngayVN()) {
   return { han_ngay: han || (gio ? ngayChoGio(gio) : null), gio_hen: gio, ...(buoi ? { buoi } : {}) };
 }
 
-export async function themViec(env, toChucId, viec, { tinNhanId = null, boQuaTrung = false, duAnId = null, nguon = null } = {}) {
+export async function themViec(env, toChucId, viec, { tinNhanId = null, boQuaTrung = false, duAnId = null, nguon = null, hanRo = true } = {}) {
   // Có giờ mà chưa có ngày thì không để rơi vào "Chưa có hạn": hôm nay, hoặc mai nếu giờ đã qua.
   if (viec.gio_hen && !viec.han_ngay) viec = { ...viec, han_ngay: ngayChoGio(viec.gio_hen) };
   let nghi = null;
   if (!boQuaTrung) {
     // So với việc đang mở trong 60 ngày và việc vừa xong 3 ngày, để tin nhắc lại việc cũ hoặc việc vừa làm không tạo việc mới.
     const { results, cungNguon } = await docUngVienTrung(env, toChucId, tinNhanId);
-    // Khác dự án thì không coi là trùng (cả hai bên đều có dự án).
-    const ungVien = results.filter((v) => !khacDuAn(duAnId, v.du_an_id));
+    // Khác dự án thì không coi là trùng (cả hai bên đều có dự án), trừ khi trùng hệt. Giống ngang nhau thì lấy việc cùng ngày trước, rồi việc đang mở.
+    const uuTien = (v) => (v.han_ngay && v.han_ngay === viec.han_ngay ? 2 : 0) + (v.trang_thai === 'mo' ? 1 : 0);
+    const ungVien = results.filter((v) => (!khacDuAn(duAnId, v.du_an_id) || trungHet(v, viec)) && !laLanKhac(v, viec, hanRo)).sort((a, b) => uuTien(b) - uuTien(a));
     const trung = timTrung(viec.tieu_de, ungVien, cungNguon);
     if (trung?.trang_thai === 'xong') {
       // Bỏ tin mới vì việc vừa xong: để lại dấu trong lịch sử việc cũ, người dùng còn thấy tin đã đến.
@@ -173,12 +192,14 @@ export async function themViec(env, toChucId, viec, { tinNhanId = null, boQuaTru
     }
     if (trung) {
       // Tin sau đổi hạn hoặc giờ ("dời sang thứ 6", "chuyển 15h") thì cập nhật việc cũ, không để hạn mới bị bỏ.
-      const doi = doiHanKhiTrung(trung, viec);
+      const doi = doiHanKhiTrung(trung, viec, ngayVN(), hanRo);
       if (doi) {
         await env.CSDL.prepare('UPDATE viec SET so_lan_doi = CASE WHEN han_ngay IS ?1 THEN so_lan_doi ELSE 0 END, han_ngay = ?1, gio_hen = ?2, buoi = ?6, can_dong_bo = 1, cap_nhat_luc = ?3 WHERE id = ?4 AND to_chuc_id = ?5')
           .bind(doi.han_ngay, doi.gio_hen, new Date().toISOString(), trung.id, toChucId, doi.buoi ?? null).run();
         await env.CSDL.prepare('DELETE FROM nhac_da_gui WHERE viec_id = ?1').bind(trung.id).run();
         await ghiSuKien(env, toChucId, trung.id, 'doi_han', `Tin mới đổi hạn: ${doi.han_ngay}${doi.gio_hen ? ` ${doi.gio_hen}` : doi.buoi ? ` (${doi.buoi === 'sang' ? 'sáng' : doi.buoi === 'chieu' ? 'chiều' : 'cả ngày'})` : ''}`, tinNhanId).catch(() => {});
+      } else {
+        await ghiSuKien(env, toChucId, trung.id, 'tin_trung', `Tin mới nhắc lại việc này: ${viec.tieu_de}`, tinNhanId).catch(() => {});
       }
       return { id: trung.id, trung: true, doi_han: Boolean(doi) };
     }
@@ -323,6 +344,8 @@ async function chayLoTin(env, toChucId, tin, bayGio, khoa = null) {
   let soCauHoi = 0;
   const viecRa = [];
   // Lớp kiểm tra bằng code: ngày giờ viết trong tiêu đề, ghi chú hoặc tin gốc luôn được đọc, kể cả khi AI bỏ sót.
+  // Hạn của việc đã có chỉ được đổi khi trong lô tin này có người nói ra ngày. Tin hỏi lại ("anh gửi chưa ạ") thì giữ hạn cũ.
+  const chuLo = tin.map((t) => t.noi_dung || '').join('\n');
   const viecDay = ketQua.viec.map((x) => {
     const g = timTinNguon(x, tin);
     return { ...boSungHan(x, g?.noi_dung || '', g?.thoi_diem || bayGio, nguCanh), nguon_tin: g };
@@ -332,7 +355,12 @@ async function chayLoTin(env, toChucId, tin, bayGio, khoa = null) {
     const keHoach = ghiChuKeHoach(v);
     const ghiChu = [v.ghi_chu, keHoach].filter(Boolean).join('\n\n') || null;
     const duAnId = chonDuAn(duAn, v.du_an, `${v.tieu_de} ${nguon?.nhom || ''} ${nguon?.nguoi_gui || ''} ${nguon?.tieu_de || ''} ${String(nguon?.noi_dung || '').slice(0, 300)}`);
-    const r = await themViec(env, toChucId, { ...v, ghi_chu: ghiChu }, { tinNhanId: nguon ? nguon.id : null, duAnId, nguon: (nguon || nguonChung(tin))?.nguon || null });
+    const r = await themViec(env, toChucId, { ...v, ghi_chu: ghiChu }, {
+      tinNhanId: nguon ? nguon.id : null,
+      duAnId,
+      nguon: (nguon || nguonChung(tin))?.nguon || null,
+      hanRo: Boolean(docNgayGio(`${v.tieu_de}\n${chuLo}`, nguon?.thoi_diem || bayGio).han_ngay),
+    });
     if (!r.trung) soViec++;
     // AI chưa chắc một chi tiết: ghi ô hỏi để gửi Telegram. Lỗi ở đây không được làm hỏng việc đã tạo.
     if (!r.trung && v.chua_chac && soCauHoi < TOI_DA_HOI) {

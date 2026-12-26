@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { d1, dungCsdl } from './csdl-thu.js';
 import { loiNhacTachViec } from '../src/ai.js';
-import { ngayVN } from '../src/tien-ich.js';
+import { congNgay, ngayVN } from '../src/tien-ich.js';
 import { tachViecChoToChuc } from '../src/viec.js';
 
 function moiTruong() {
@@ -72,6 +72,23 @@ test('AI điền ngày gửi cho việc mà cả cuộc trò chuyện không nê
   };
   assert.equal(await chay('em gửi anh bản thảo'), null);
   assert.equal(await chay('hnay em phải nộp rồi ạ'), ngayVN());
+});
+
+test('tin hỏi lại việc đang trễ không đẩy hạn sang ngày AI tự đặt; tin trong cùng lô có nói ngày thì đổi', async () => {
+  const chay = async (...cacTin) => {
+    const { db, env } = moiTruong();
+    const [tre, mai] = [congNgay(ngayVN(), -3), congNgay(ngayVN(), 1)];
+    db.prepare("INSERT INTO viec (id, to_chuc_id, tieu_de, han_ngay, trang_thai, nguon, tao_luc, cap_nhat_luc) VALUES (1, 'tc1', 'Gửi báo giá cho chị Lan', ?, 'mo', 'zalo', ?, 'x')").run(tre, new Date().toISOString());
+    env.AI.run = async () => ({ response: JSON.stringify({ viec: [{ tieu_de: 'Gửi báo giá cho chị Lan', han_ngay: mai, tin_so: cacTin.length, nhom: 3 }] }) });
+    for (const noi of cacTin) them(db, { nguoi: 'Lan', ten: 'Lan', ma: 'ca-nhan:1', noi });
+    await tachViecChoToChuc(env, 'tc1');
+    const ds = db.prepare('SELECT han_ngay FROM viec').all();
+    assert.equal(ds.length, 1);
+    return ds[0].han_ngay === tre ? 'giữ' : ds[0].han_ngay === mai ? 'đổi' : ds[0].han_ngay;
+  };
+  assert.equal(await chay('anh gửi báo giá cho em chưa ạ'), 'giữ');
+  assert.equal(await chay('mai anh gửi báo giá cho em nhé'), 'đổi');
+  assert.equal(await chay('để mai nhé anh', 'anh gửi báo giá cho em'), 'đổi');
 });
 
 test('đoạn chat hẹn lên gặp chưa có giờ: tin vẫn tới AI, việc "chờ liên hệ" được lưu, không có giờ', async () => {

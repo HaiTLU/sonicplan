@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { d1, dungCsdl } from './csdl-thu.js';
 import { docViecDaSua, khacDuAn, themViec, timNghiTrung, timTrung, viecGiongKhiThemTay } from '../src/viec.js';
-import { doGiong } from '../src/tien-ich.js';
+import { congNgay, doGiong, ngayVN } from '../src/tien-ich.js';
 
 function moiTruong() {
   const db = dungCsdl();
@@ -25,18 +25,30 @@ test('hiện trạng: cùng ý nhưng diễn đạt khác thì không bị coi l
   assert.equal(timTrung('Chuyển bản ký cho đối tác', [{ id: 1, tieu_de: 'Gửi hợp đồng cho đối tác' }]), null);
 });
 
-test('khác dự án: cùng tiêu đề nhưng hai dự án khác nhau thì tạo việc riêng', async () => {
-  const { db, env } = moiTruong();
-  db.exec("INSERT INTO du_an (to_chuc_id, ten, tao_luc) VALUES ('tc1', 'A', 'x'), ('tc1', 'B', 'x')");
-  const [a, b] = db.prepare('SELECT id FROM du_an ORDER BY id').all().map((r) => r.id);
-  const id = themSan(db, 'Rà soát hợp đồng nhà cung cấp');
-  db.prepare('UPDATE viec SET du_an_id = ? WHERE id = ?').run(a, id);
-  const r = await themViec(env, 'tc1', { tieu_de: 'Rà soát hợp đồng nhà cung cấp' }, { duAnId: b });
-  assert.equal(r.trung, false);
-  assert.equal(dem(db), 2);
-  // Cùng dự án, hoặc một bên chưa có dự án, thì vẫn trùng như cũ.
-  assert.equal((await themViec(env, 'tc1', { tieu_de: 'Rà soát hợp đồng nhà cung cấp' }, { duAnId: a })).trung, true);
-  assert.equal((await themViec(env, 'tc1', { tieu_de: 'Rà soát hợp đồng nhà cung cấp' })).trung, true);
+// AI hay xếp nhầm dự án, nên cùng một việc nhắc hai lần từng thành hai việc ở hai dự án (sửa 26/12/2026).
+test('khác dự án: trùng hệt tên và ngày thì là một việc; khác ngày, khác giờ hoặc chỉ gần giống tên thì là việc riêng', async () => {
+  const thu = async (cu, moi) => {
+    const { db, env } = moiTruong();
+    db.exec("INSERT INTO du_an (id, to_chuc_id, ten, tao_luc) VALUES (1, 'tc1', 'A', 'x'), (2, 'tc1', 'B', 'x')");
+    const id = themSan(db, 'Rà soát hợp đồng nhà cung cấp');
+    const cot = { du_an_id: 1, han_ngay: '2099-01-05', gio_hen: '09:00', ...cu };
+    db.prepare(`UPDATE viec SET ${Object.keys(cot).map((c) => `${c} = ?`).join(', ')} WHERE id = ?`).run(...Object.values(cot), id);
+    const r = await themViec(env, 'tc1', { tieu_de: 'Rà soát hợp đồng nhà cung cấp', han_ngay: '2099-01-05', gio_hen: '09:00', ...moi }, { duAnId: 2 });
+    return r.trung;
+  };
+  assert.equal(await thu({}, {}), true);
+  assert.equal(await thu({}, { gio_hen: null }), true, 'một bên không ghi giờ');
+  assert.equal(await thu({ han_ngay: null, gio_hen: null }, { han_ngay: null, gio_hen: null }), true, 'cùng chưa có ngày');
+  assert.equal(await thu({}, { han_ngay: '2099-01-06' }), false);
+  assert.equal(await thu({}, { gio_hen: '14:00' }), false);
+  assert.equal(await thu({ gio_hen: null, buoi: 'sang' }, { gio_hen: null, buoi: 'chieu' }), false);
+  assert.equal(await thu({}, { tieu_de: 'Rà soát các hợp đồng nhà cung cấp' }), false);
+  // Việc người dùng đã để ý riêng hoặc máy khác quản thì không tự gộp khi khác dự án.
+  assert.equal(await thu({ sao: 1 }, {}), false);
+  assert.equal(await thu({ giao_cho: 'Lan' }, {}), false);
+  assert.equal(await thu({ nguon: 'lich' }, {}), false);
+  assert.equal(await thu({ du_an_id: 2 }, { gio_hen: '14:00' }), true, 'cùng dự án thì so như cũ');
+  assert.equal(await thu({ du_an_id: null }, { gio_hen: '14:00' }), true, 'một bên chưa có dự án thì so như cũ');
 });
 
 test('khacDuAn: chỉ khác khi cả hai bên đều có dự án', () => {
@@ -46,15 +58,63 @@ test('khacDuAn: chỉ khác khi cả hai bên đều có dự án', () => {
   assert.equal(khacDuAn(1, undefined), false);
 });
 
-test('trùng việc vừa xong trong 3 ngày: không tạo mới, để lại dấu trong lịch sử việc cũ', async () => {
+test('trùng việc vừa xong trong 3 ngày: tin nhắc lại thì không tạo mới, để lại dấu trong lịch sử việc cũ', async () => {
   const { db, env } = moiTruong();
   const id = themSan(db, 'Nộp báo cáo kinh phí quý 3', { trangThai: 'xong', xongLuc: ngayTruoc(1) });
-  const r = await themViec(env, 'tc1', { tieu_de: 'Nộp báo cáo kinh phí quý 3', han_ngay: '2099-01-01' });
-  assert.deepEqual(r, { id, trung: true, trung_xong: true });
+  assert.deepEqual(await themViec(env, 'tc1', { tieu_de: 'Nộp báo cáo kinh phí quý 3' }), { id, trung: true, trung_xong: true });
+  // AI tự điền ngày mà tin không nói ngày nào (hanRo: false) thì vẫn là tin nhắc lại.
+  assert.deepEqual(await themViec(env, 'tc1', { tieu_de: 'Nộp báo cáo kinh phí quý 3', han_ngay: '2099-01-01' }, { hanRo: false }), { id, trung: true, trung_xong: true });
   assert.equal(dem(db), 1);
-  const sk = db.prepare("SELECT viec_id, noi_dung FROM viec_su_kien WHERE loai = 'tin_trung_xong'").all();
-  assert.equal(sk.length, 1);
-  assert.equal(sk[0].viec_id, id);
+  const sk = db.prepare("SELECT viec_id FROM viec_su_kien WHERE loai = 'tin_trung_xong'").all();
+  assert.deepEqual(sk.map((r) => r.viec_id), [id, id]);
+});
+
+test('việc vừa xong mà tin nêu lần sau (ngày muộn hơn, hoặc giờ muộn hơn trong ngày) thì tạo việc mới', async () => {
+  const thu = async (cu, moi, tuyChon = {}) => {
+    const { db, env } = moiTruong();
+    const id = themSan(db, 'Họp giao ban khối', { trangThai: 'xong', xongLuc: cu.xong });
+    db.prepare('UPDATE viec SET han_ngay = ?, gio_hen = ? WHERE id = ?').run(cu.han, cu.gio || null, id);
+    return (await themViec(env, 'tc1', { tieu_de: 'Họp giao ban khối', ...moi }, tuyChon)).trung;
+  };
+  const homNay = ngayVN();
+  const homQua = congNgay(homNay, -1);
+  const xongHomQua = `${homQua}T03:00:00.000Z`; // 10:00 giờ Việt Nam
+  assert.equal(await thu({ han: homQua, gio: '09:00', xong: xongHomQua }, { han_ngay: congNgay(homNay, 6) }), false, 'họp tuần sau');
+  assert.equal(await thu({ han: homQua, gio: '09:00', xong: xongHomQua }, { han_ngay: homNay, gio_hen: '09:00' }, { hanRo: false }), false, '"9h họp nhé" gửi hôm nay, họp hôm qua đã xong');
+  assert.equal(await thu({ han: homQua, gio: '09:00', xong: xongHomQua }, { han_ngay: homQua, gio_hen: '14:00' }), false, 'họp tiếp buổi chiều');
+  assert.equal(await thu({ han: homQua, gio: '09:00', xong: xongHomQua }, { han_ngay: homQua, buoi: 'chieu' }, { hanRo: false }), false, '"chiều họp tiếp nhé"');
+  assert.equal(await thu({ han: homQua, gio: '09:00', xong: xongHomQua }, { han_ngay: homQua, gio_hen: '09:00' }), true);
+  assert.equal(await thu({ han: congNgay(homNay, 5), xong: xongHomQua }, { han_ngay: congNgay(homNay, 5) }), true, 'làm xong sớm, tin nhắc đúng hạn cũ');
+  assert.equal(await thu({ han: congNgay(homNay, -9), xong: xongHomQua }, { han_ngay: congNgay(homNay, -4) }), true, 'ngày trong tin trước lúc làm xong');
+});
+
+test('tin nhắc lại không nói ngày thì giữ hạn cũ và để lại dấu; tin nói ngày mới thì đổi hạn', async () => {
+  const thu = async (cu, moi, tuyChon) => {
+    const { db, env } = moiTruong();
+    const id = themSan(db, 'Gửi báo giá cho chị Lan');
+    db.prepare('UPDATE viec SET han_ngay = ?, gio_hen = ? WHERE id = ?').run(cu.han, cu.gio || null, id);
+    const r = await themViec(env, 'tc1', { tieu_de: 'Gửi báo giá cho chị Lan', ...moi }, tuyChon);
+    assert.equal(r.id, id);
+    const v = db.prepare('SELECT han_ngay, gio_hen FROM viec WHERE id = ?').get(id);
+    return [v.han_ngay, v.gio_hen, db.prepare('SELECT loai FROM viec_su_kien WHERE viec_id = ? ORDER BY id').all(id).map((s) => s.loai).join()];
+  };
+  const homNay = ngayVN();
+  const [tre, mai, toi] = [congNgay(homNay, -3), congNgay(homNay, 1), congNgay(homNay, 5)];
+  assert.deepEqual(await thu({ han: tre }, { han_ngay: mai }, { hanRo: false }), [tre, null, 'tin_trung']);
+  assert.deepEqual(await thu({ han: tre }, { han_ngay: mai }, { hanRo: true }), [mai, null, 'doi_han']);
+  assert.deepEqual(await thu({ han: tre }, {}, { hanRo: false }), [tre, null, 'tin_trung']);
+  assert.deepEqual(await thu({ han: toi, gio: '09:00' }, { han_ngay: homNay, gio_hen: '15:00' }, { hanRo: false }), [toi, '15:00', 'doi_han'], '"chuyển 15h nhé": đổi giờ, giữ ngày');
+  assert.deepEqual(await thu({ han: tre, gio: '09:00' }, { han_ngay: mai, gio_hen: '15:00' }, { hanRo: false }), [mai, '15:00', 'doi_han'], 'hạn cũ đã qua mà tin hẹn giờ mới');
+  assert.deepEqual(await thu({ han: tre }, { han_ngay: homNay, buoi: 'chieu' }, { hanRo: false }), [homNay, null, 'doi_han'], '"chiều anh gửi nhé"');
+  assert.deepEqual(await thu({ han: null }, { han_ngay: mai }, { hanRo: false }), [mai, null, 'doi_han'], 'việc chưa có hạn thì nhận ngày AI đưa');
+});
+
+test('hai lần họp cùng tên đang mở: tin nêu ngày nào thì sửa đúng việc của ngày đó', async () => {
+  const { db, env } = moiTruong();
+  const homNay = ngayVN();
+  const [a, b] = [1, 8].map((n) => { const id = themSan(db, 'Họp giao ban khối'); db.prepare("UPDATE viec SET han_ngay = ?, gio_hen = '09:00' WHERE id = ?").run(congNgay(homNay, n), id); return id; });
+  assert.equal((await themViec(env, 'tc1', { tieu_de: 'Họp giao ban khối', han_ngay: congNgay(homNay, 8), gio_hen: '10:00' })).id, b);
+  assert.deepEqual(db.prepare('SELECT id, han_ngay, gio_hen FROM viec ORDER BY id').all().map((r) => [r.id, r.han_ngay, r.gio_hen]), [[a, congNgay(homNay, 1), '09:00'], [b, congNgay(homNay, 8), '10:00']]);
 });
 
 test('hiện trạng: việc đã xong quá 3 ngày thì tạo việc mới', async () => {
