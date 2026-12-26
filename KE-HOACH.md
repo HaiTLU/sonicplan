@@ -40,7 +40,8 @@ Mỗi đêm lúc 23:00 máy đổi hạn của mọi việc chưa xong sang ngà
   - [x] Bản tin 8h hỏi tối đa 5 việc trễ, mỗi việc một ngày đề nghị và ba nút.
   - [x] Trang Việc có cột Để sau và nút Đưa về; kiểm nền sáng, nền tối, cỡ điện thoại.
   - [x] Phản biện (ba người đọc), sửa các lỗi bị trả về; một người đọc riêng phần vá: duyệt.
-  - [ ] Một người đọc bản gộp với phần 2, biên nhận, gộp, kiểm trên bản chạy thật.
+  - [x] Một người đọc bản gộp với phần 2: duyệt.
+  - [ ] Biên nhận, gộp, kiểm trên bản chạy thật.
 - [ ] **Phần 4, nhánh `claude/sap-lich-4-du-an`, migration 0062.** Ngừng dự án; xếp dự án theo cuộc trò chuyện; ba bước máy tự làm.
 
 ## Cách làm mỗi phần
