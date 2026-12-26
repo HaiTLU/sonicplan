@@ -12,7 +12,7 @@ import { chuanMau } from '../mau.js';
 import { docTichHop } from '../tich-hop.js';
 import { cat, DS_BUOI, json, loi, ngayCoThat, ngayVN } from '../tien-ich.js';
 import { CO_NGHI_TRUNG, doiHanKhiTrung, themViec, viecGiongKhiThemTay } from '../viec.js';
-import { MAY_DONG_HEN, moLaiHen } from '../viec-qua-gio.js';
+import { MAY_DONG_HEN, xetLaiHen } from '../viec-qua-gio.js';
 import { laChu } from './chung.js';
 import { chuanTepTuy, dsDinhKemTuDong } from '../tho-claude.js';
 import { hoiAi } from '../luong-thu.js';
@@ -132,7 +132,7 @@ export async function sapXepViec(env, tc, than) {
 const CO_NHAT_KY = ['trang_thai', 'du_an_id', 'nhom', 'tieu_de', 'han_ngay', 'de_sau_luc', 'giao_khoa'];
 
 // than.de_sau: true là cất vào Để sau, false là đưa về danh sách hằng ngày.
-export async function suaViec(env, tc, id, than) {
+export async function suaViec(env, tc, id, than, { gop = false } = {}) {
   const k = kiemViec(than, { batBuocTieuDe: false });
   if (k.loi) return loi(400, k.loi);
   // Lý do là chữ người dùng gõ và sẽ thành dữ liệu học chung: lọc bí mật ngay lúc ghi.
@@ -207,7 +207,7 @@ export async function suaViec(env, tc, id, than) {
   for (const [loaiHd, a, b] of doi) await ghiHanhDong(env, tc, { nguon: 'web', loai: loaiHd, viecId: id, truoc: a, sau: b, lyDo: lyDo || null, luc: bayGio });
   // Đổi hạn hoặc giờ thì cho phép nhắc lại theo mốc mới.
   if ('han_ngay' in k.viec || 'gio_hen' in k.viec) await env.CSDL.prepare('DELETE FROM nhac_da_gui WHERE viec_id = ?1').bind(id).run();
-  if (!tt && ['han_ngay', 'gio_hen', 'buoi'].some(daDoi)) await moLaiHen(env, tc, id, { ...truoc, ...k.viec }, bayGio);
+  if (!tt && ['han_ngay', 'gio_hen', 'buoi'].some(daDoi)) await xetLaiHen(env, tc, id, { ...truoc, ...k.viec }, bayGio, gop ? null : truoc.han_ngay);
   return json({ ok: true });
 }
 
@@ -283,9 +283,9 @@ export async function xuLyViec(yeuCau, env, phien, url) {
     if (!cu || cu.trang_thai === 'huy') return loi(409, 'Việc kia không còn nên không gộp được.');
     const doi = cu.trang_thai === 'mo' || cu.may_dong ? doiHanKhiTrung(cu, v) : null;
     const kq = [...(doi ? [[cu.id, { han_ngay: doi.han_ngay, gio_hen: doi.gio_hen, buoi: doi.buoi || null }]] : []), [id, { trang_thai: 'huy', ly_do: `Trùng việc #${cu.id}` }]];
-    for (const [so, than] of kq) { const r = await suaViec(env, tc, so, than); if (!r.ok) return r; }
+    for (const [so, than] of kq) { const r = await suaViec(env, tc, so, than, { gop: true }); if (!r.ok) return r; }
     await ghiSuKien(env, tc, cu.id, 'tin_trung', `Gộp việc #${id} vào việc này: ${v.tieu_de}`);
-    return json({ ok: true, viec_id: cu.id, tieu_de: cu.tieu_de, truoc: doi && { han_ngay: cu.han_ngay, gio_hen: cu.gio_hen, buoi: cu.buoi, ...(cu.trang_thai === 'xong' && { trang_thai: 'xong' }) } });
+    return json({ ok: true, viec_id: cu.id, tieu_de: cu.tieu_de, truoc: doi && { han_ngay: cu.han_ngay, gio_hen: cu.gio_hen, buoi: cu.buoi } });
   }
   // Gợi ý cách làm một việc theo yêu cầu (bấm nút trong ngăn việc): không ghi gì vào việc, chỉ trả gợi ý kèm nguồn đã dùng.
   if ((khop = p.match(/^\/api\/viec\/(\d+)\/goi-y$/)) && m === 'POST') {

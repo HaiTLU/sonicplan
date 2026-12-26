@@ -7,7 +7,7 @@ import { duyetDeXuat } from '../src/de-xuat-tro-ly.js';
 import { apDungTraLoi } from '../src/hoi-y-kien.js';
 import { CONG_CU } from '../src/mcp.js';
 import { themViec } from '../src/viec.js';
-import { catDeSau, dongHenDaQua } from '../src/viec-qua-gio.js';
+import { catDeSau, docViecMo, dongHenDaQua } from '../src/viec-qua-gio.js';
 
 // v: cột của bảng viec; goc: chữ của tin gốc; su_kien, hanh_dong: [loại, lúc, lý do hoặc nguồn].
 function moiTruong(...ds) {
@@ -169,6 +169,48 @@ test('bấm Gộp khi máy đã đóng cuộc hẹn cũ: ngày giờ mới chuy�
   await sua(m, moi.id, { trang_thai: 'mo' });
   await sua(m, cu.id, du.truoc);
   assert.deepEqual([xem(m, cu.id), xem(m, moi.id)], [['xong', '2026-12-14', '09:00', null], ['mo', '2026-12-21', '10:00', null]]);
+  assert.equal(m.doc('xong_luc', cu.id), vn('2026-12-14', '09:00'));
+  assert.equal(lichSu(m, cu.id).at(-1), 'dong_hen', 'vẫn là máy đóng, nên sự kiện trên Lịch Google được giữ và gộp lại lần nữa vẫn được');
+  assert.equal((await goiApi(m, `/api/viec/${moi.id}/gop`, 'POST')).ma, 200);
+  assert.deepEqual([xem(m, cu.id), xem(m, moi.id)[0]], [['mo', '2026-12-21', '10:00', null], 'huy']);
+});
+
+test('dời cuộc họp cũ sang hôm nay khi giờ cũ đã qua là còn việc phải làm nên mở lại; Hoàn tác, hay sửa về ngày đã họp, thì máy đóng như trước', async (t) => {
+  dongHo(t, '2026-12-15', '10:30');
+  for (const ngay of ['2026-12-15', '2026-12-16']) { // Đổi hạn > Hôm nay hoặc Ngày mai: chỉ gửi ngày, giờ cũ 9h còn nguyên
+    const m = await mayDong();
+    await sua(m, 1, { han_ngay: ngay });
+    assert.deepEqual(xem(m), ['mo', ngay, '09:00', null]);
+    assert.equal((await docViecMo(m.env, 't', vn('2026-12-15', '10:31'))).length, 1, 'vẫn hiện trong danh sách');
+    assert.equal(await dongHenDaQua(m.env, 't', vn('2026-12-15', '23:00')), 0);
+    await sua(m, 1, { han_ngay: '2026-12-14', de_sau: false });
+    assert.deepEqual([...xem(m), m.doc('xong_luc', 1)], ['xong', '2026-12-14', '09:00', null, vn('2026-12-14', '09:00')], ngay);
+    assert.deepEqual(lichSu(m), ['dong_hen', 'sua_han', 'mo_lai_hen', 'sua_han', 'dong_hen']);
+  }
+  // Lùi ngày không làm việc tự đóng khi người dùng đã tự mở lại, kể cả mở lại từ Đã hủy, hoặc việc nay là một việc phải làm.
+  for (const giua of [{ trang_thai: 'mo' }, { trang_thai: 'huy' }, { tieu_de: 'Nộp báo cáo quý' }]) {
+    const m = await mayDong();
+    if (giua.trang_thai !== 'mo') await sua(m, 1, { han_ngay: '2026-12-16' });
+    await sua(m, 1, giua);
+    await sua(m, 1, giua.trang_thai === 'huy' ? { trang_thai: 'mo' } : { han_ngay: '2026-12-16' });
+    await sua(m, 1, { han_ngay: '2026-12-14' });
+    assert.deepEqual(xem(m).slice(0, 2), ['mo', '2026-12-14'], JSON.stringify(giua));
+  }
+  // Sửa cho đúng ngày đã họp, muộn hơn ngày cũ nhưng cũng đã qua, thì vẫn đóng.
+  dongHo(t, '2026-12-17', '10:30');
+  const daHop = await mayDong();
+  await sua(daHop, 1, { han_ngay: '2026-12-15' });
+  assert.deepEqual(xem(daHop).slice(0, 2), ['xong', '2026-12-15']);
+});
+
+test('bấm Gộp mà ngày giờ mới cũng đã qua: cuộc họp nhận ngày giờ mới nhưng vẫn là đã qua', async (t) => {
+  dongHo(t, '2026-12-14', '20:00');
+  const m = await mayDong();
+  const moi = await themViec(m.env, 't', { tieu_de: 'Họp giao ban khoa', han_ngay: '2026-12-15', gio_hen: '09:00' });
+  m.db.prepare("INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, luc) VALUES ('t', ?, 'nghi_trung', 'Có thể trùng việc #1', 'x')").run(moi.id);
+  dongHo(t, '2026-12-15', '10:30');
+  assert.equal((await goiApi(m, `/api/viec/${moi.id}/gop`, 'POST')).ma, 200);
+  assert.deepEqual([xem(m), xem(m, moi.id)[0]], [['xong', '2026-12-15', '09:00', null], 'huy']);
 });
 
 test('trả lời ô hỏi giờ, hạn sau khi máy đã đóng theo giờ đoán: mở lại ở lúc thật; lúc thật đã qua hoặc người dùng đã bấm xong thì không', async () => {

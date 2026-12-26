@@ -19,7 +19,7 @@ import { boQuaDangCho, phanTichNutCho } from './dang-cho.js';
 import { boDeXuat, duyetDeXuat, hoanTacMayLam, phanTichNutDeXuat } from './de-xuat-tro-ly.js';
 import { docTichHop } from './tich-hop.js';
 import { bam, cat, congNgay, maNgauNhien, ngayCoThat, ngayVN, sangUTC } from './tien-ich.js';
-import { catChoAi, docViecMo } from './viec-qua-gio.js';
+import { catChoAi, docViecMo, lucDaQua } from './viec-qua-gio.js';
 import { ngayItViec, ngayNgan } from './viec-tre.js';
 import { xuLyVanBanTrucTiep } from './viec.js';
 
@@ -123,7 +123,7 @@ const KET_QUA_NUT = {
 
 // Áp một lựa chọn nút lên việc của tổ chức. Trả câu ghi lại dưới tin nhắn, hoặc null nếu không tìm thấy việc.
 export async function apDungNutViec(env, tc, { viec_id: id, hanh_dong: hanhDong, ngay = null }, bayGio = new Date().toISOString()) {
-  const v = await env.CSDL.prepare('SELECT id, tieu_de, han_ngay, trang_thai FROM viec WHERE id = ?1 AND to_chuc_id = ?2').bind(id, tc).first();
+  const v = await env.CSDL.prepare('SELECT id, tieu_de, han_ngay, gio_hen, buoi, trang_thai FROM viec WHERE id = ?1 AND to_chuc_id = ?2').bind(id, tc).first();
   if (!v) return null;
   // Việc đã gộp vào một việc còn mở thì mọi nút chỉ sang việc đang giữ: mở lại là có hai việc trùng, còn bấm Xong, Bỏ ở đây thì việc kia vẫn mở.
   const giu = v.trang_thai === 'huy' && await env.CSDL.prepare(
@@ -145,7 +145,7 @@ export async function apDungNutViec(env, tc, { viec_id: id, hanh_dong: hanhDong,
   const goc = v.han_ngay && v.han_ngay > homNay ? v.han_ngay : homNay;
   const daDong = Boolean(v.trang_thai) && v.trang_thai !== 'mo';
   // Tin cũ: từ lúc gửi tin người dùng đã tự đặt một hạn khác, còn ở phía trước. Hạn đó mới hơn ngày trên nút nên giữ, chỉ đưa việc ra khỏi Để sau.
-  if (hanhDong === 'han' && !daDong && v.han_ngay >= homNay && v.han_ngay !== ngay) {
+  if (hanhDong === 'han' && !daDong && v.han_ngay >= homNay && !lucDaQua(v, bayGio) && v.han_ngay !== ngay) {
     await env.CSDL.prepare('UPDATE viec SET de_sau_luc = NULL, cap_nhat_luc = ?3 WHERE id = ?1 AND to_chuc_id = ?2').bind(id, tc, bayGio).run();
     await ghiHanhDong(env, tc, { nguon: 'telegram', loai: 'nut_giu_han', viecId: id, truoc: v.han_ngay, sau: v.han_ngay, luc: bayGio });
     return KET_QUA_NUT.nut_giu_han(v.han_ngay);
