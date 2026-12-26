@@ -591,6 +591,17 @@ test('trang Trợ lý: việc máy làm và cuộc hẹn tự đóng nằm riên
   assert.deepEqual((await dsDeXuat(m.env, 't')).hen_dong, [], 'đã mở lại thì không nêu nữa');
 });
 
+test('trang Trợ lý: nhiều dòng xếp dự án không đẩy mất dòng máy gộp, máy đóng; dòng mới vẫn đứng trên', async () => {
+  const m = moiTruong();
+  const them = m.db.prepare("INSERT INTO de_xuat_tro_ly (to_chuc_id, loai, tieu_de, du_lieu, khoa, trang_thai, tao_luc) VALUES ('t', ?, ?, '{\"viec_id\":1}', ?, 'duyet', ?)");
+  them.run('may_dong', 'Đóng', 'may:dong:1:a', luc(3));
+  for (let i = 1; i <= 120; i++) them.run('may_xep_du_an', `Xếp ${i}`, `may:xep_du_an:1:${i}`, luc(2));
+  them.run('may_gop', 'Gộp', 'may:gop:1:a', luc(1));
+  const ds = (await dsDeXuat(m.env, 't')).may_lam.map((d) => d.tieu_de);
+  assert.deepEqual([ds[0], ds[1], ds.at(-1)], ['Gộp', 'Xếp 120', 'Đóng']);
+  assert.ok(ds.length < 122, 'vẫn có giới hạn');
+});
+
 test('AI nhận mọi việc mở của chính cuộc trò chuyện, kể cả việc cũ ngoài 60 việc mới nhất', async () => {
   const m = moiTruong();
   const cu = m.viec({ ten: 'Gửi danh sách lớp A cho cô Hoa' });
@@ -847,6 +858,20 @@ test('nút Hoàn tác: việc đã đổi sau đó thì nói rõ và gỡ nút; 
   assert.match(sua.text, /\n1\. Việc này đã đổi sau đó nên không hoàn tác nữa\.$/);
   assert.deepEqual(sua.reply_markup.inline_keyboard, []);
   assert.equal(m.theoTen('Gửi lại bản đã ký')[0].du_an_id, 2);
+});
+
+// Tin gửi đã lâu: Telegram báo có người bấm nút mà không gửi kèm chữ và nút của tin, nên bot không biết phải giữ lại gì.
+test('nút Hoàn tác trên tin quá cũ: việc vẫn được hoàn tác, tin để nguyên; nút không còn trên tin thì ghi kết quả không kèm số', async () => {
+  const m = moiTruong();
+  const bot = await coBot(m);
+  await m.nhan({ noi: 'Bên bandoc nhờ em gửi lại bản đã ký' }, VIEC_MOI());
+  const [tin] = await bot.bao();
+  const [n] = tin.reply_markup.inline_keyboard.flat().map((x) => x.callback_data);
+  assert.deepEqual((await bot.bam({}, n)).map((g) => [g.p, g.text]), [['answerCallbackQuery', 'Đã gỡ "Gửi lại bản đã ký" khỏi dự án Khảo sát bạn đọc.']]);
+  assert.equal(m.theoTen('Gửi lại bản đã ký')[0].du_an_id, null);
+  const khac = { text: 'Tin khác', reply_markup: { inline_keyboard: [[{ text: 'Hoàn tác 2', callback_data: 'dx:999:ht' }]] } };
+  const sua = (await bot.bam(khac, n)).at(-1);
+  assert.deepEqual([sua.p, sua.text, sua.reply_markup], ['editMessageText', 'Tin khác\nViệc này đã được hoàn tác.', khac.reply_markup]);
 });
 
 test('API hoàn tác: chỉ chủ tổ chức; đề xuất thường và việc của tổ chức khác thì không', async () => {

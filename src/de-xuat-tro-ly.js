@@ -534,8 +534,9 @@ export async function dsDeXuat(env, tc, bayGio = new Date().toISOString()) {
   const [cho, lichSu, mayLam, henDong] = await env.CSDL.batch([
     env.CSDL.prepare(`SELECT * FROM de_xuat_tro_ly WHERE to_chuc_id = ?1 AND trang_thai = 'cho' AND tao_luc >= ?2 ORDER BY id DESC LIMIT 30`).bind(tc, luiGio(bayGio, GIO_HET_HAN)),
     env.CSDL.prepare(`SELECT * FROM de_xuat_tro_ly WHERE to_chuc_id = ?1 AND trang_thai <> 'cho' AND NOT ${LA_MAY} AND COALESCE(xu_ly_luc, tao_luc) >= ?2 ORDER BY COALESCE(xu_ly_luc, tao_luc) DESC LIMIT 50`).bind(tc, tuNgay),
-    env.CSDL.prepare(`SELECT id, loai, tieu_de, CASE WHEN trang_thai = 'dang_chay' AND xu_ly_luc < ?3 THEN 'duyet' ELSE trang_thai END AS trang_thai, ket_qua, tao_luc, du_lieu
-      FROM de_xuat_tro_ly WHERE to_chuc_id = ?1 AND ${LA_MAY} AND tao_luc >= ?2 ORDER BY id DESC LIMIT 50`).bind(tc, tuNgay, luiGio(bayGio, GIO_KET)),
+    // Dòng xếp dự án nhiều gấp bội: dòng gộp, dòng đóng lấy trước, còn chỗ mới tới xếp dự án.
+    env.CSDL.prepare(`SELECT * FROM (SELECT id, loai, tieu_de, CASE WHEN trang_thai = 'dang_chay' AND xu_ly_luc < ?3 THEN 'duyet' ELSE trang_thai END AS trang_thai, ket_qua, tao_luc, du_lieu
+      FROM de_xuat_tro_ly WHERE to_chuc_id = ?1 AND ${LA_MAY} AND tao_luc >= ?2 ORDER BY loai = 'may_xep_du_an', id DESC LIMIT 100) ORDER BY id DESC`).bind(tc, tuNgay, luiGio(bayGio, GIO_KET)),
     env.CSDL.prepare(`SELECT id, tieu_de, xong_luc FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'xong' AND ${MAY_DONG_HEN}
       AND id IN (SELECT viec_id FROM viec_su_kien WHERE to_chuc_id = ?1 AND loai = 'dong_hen' AND luc >= ?2) ORDER BY xong_luc DESC LIMIT 50`).bind(tc, tuNgay),
   ]);
