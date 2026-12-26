@@ -183,16 +183,24 @@ const coTenThu = (t, ngay) => TEN_CUA_THU[homDo(ngay)](t);
 // Nhiều đoạn chữ (tên việc, các tin) thì đọc riêng từng đoạn: tên việc AI viết luôn có dấu còn tin có khi không dấu, ghép lại thì chữ không dấu không nhận ra.
 const cacDoan = (...chu) => chu.flat().filter(Boolean).map(String);
 
+// Một tin hay có nhiều ý: "Sếp dời lịch bay nên anh gửi hợp đồng luôn nhé". Lời dời chỉ nói về ý có nó.
+export const TACH_Y = /[,.;!?\n]|\s-\s|(?<!\p{L})(?:nhé|nha|ạ|còn|nhưng|rồi|nên|nhe|nhung|roi|nen|thì(?=\s+(?:em|mình|tôi|con|cháu|tớ|bọn em|bên em)\s))(?!\p{L})/iu;
 // Tin nhờ làm ngay, hay với việc phải làm là có vẻ cần trong ngày mà không nêu ngày khác: chỉ được kéo hạn về hôm nay, không đẩy hạn đã trễ đi.
 const coGap = (chu) => cacDoan(chu).map(tachTu).some(coGapTu);
 export const canNgay = (chu, laHen = false, mocGui = new Date()) => coGap(chu)
-  || (!laHen && cacDoan(chu).some((c) => { const t = tachTu(c); return coLien(t) || (coGan(t) && !coDoiViec(t) && !docNgayGio(c, mocGui).han_ngay); }));
+  || (!laHen && cacDoan(chu).some((c) => coLien(tachTu(c)) || (c.split(TACH_Y).map(tachTu).some((t) => coGan(t) && !coDoiViec(t)) && !docNgayGio(c, mocGui).han_ngay)));
 
 // Tin có nói dời lịch, đổi giờ không.
 export const noiDoiLich = (chu) => cacDoan(chu).map(tachTu).some(coDoi);
 
 // Tin có nhắc giờ này không. Tin có con số mà mã không đọc ra giờ nào ("2pm", "8g") thì tin AI.
 export const nhacGio = (chu, gio) => { const ds = cacGio(chu); return ds.length ? ds.includes(gio) : /[0-9]|rưỡi|giờ/i.test(chu); };
+
+// Giờ này có được nhắc như giờ của việc không: bỏ các lời dời tới một giờ rồi mới tìm. "Họp BGH đẩy lên 14h nên anh gửi em trước 13h nhé": 13h là hạn của việc, còn
+// "hạn nộp đổi sang 17h", "từ 16h sang 17h" là giờ mới của chính hạn đang có.
+const GIO_MOI = '(?:(?:lúc|khoảng|tầm|giờ|luc|khoang|tam|gio)\\s+)*\\d{1,2}\\s*(?:h|g|giờ|gio|rưỡi|ruoi|:)\\d{0,2}', CHU_SANG = '(?:sang|thành|xuống|lên|qua|về|lại|tới|đến|thanh|xuong|len|ve|lai|toi|den)';
+const DOI_TOI_GIO = new RegExp(`(?<!\\p{L})(?:(?:dời|lùi|hoãn|chuyển|đổi|đẩy|doi|lui|hoan|chuyen|day)(?:\\s+(?!(?:nên|vì|rồi|nhưng|nen|vi|roi|nhung)\\s)[^\\s,.;!?]+){0,8}?|(?:từ|tu)\\s+${GIO_MOI}(?:\\s+[^\\s,.;!?]+){0,3}?)\\s+${CHU_SANG}\\s+${GIO_MOI}`, 'giu');
+const giuGioCuaViec = (chu, gio) => (cacGio(chu).length ? cacGio(chu.replace(DOI_TOI_GIO, ' ')).includes(gio) : nhacGio(chu, gio));
 
 // Tin chỉ hỏi lại ("anh gửi chưa ạ") trong khi cả cuộc trò chuyện không có con số, chữ chỉ thời gian hay lời dời lịch nào: ngày AI đưa chắc chắn là tự đặt.
 const [laHoiLai, coHen] = ['chưa|(?:đến|tới) đâu|(?:thế nào|sao|đâu) rồi|nhắc', 'để|hẹn|sang|sau|lễ|khi|dịp|chờ|đợi'].map(mauChu);
@@ -217,17 +225,18 @@ export function laNgayTrongTin(ngay, lo, { tieuDe = '', mocGui = new Date(), bay
   if (docNgayGio(tieuDe, mocGui).han_ngay === ngay || tin.some(dungNgay) || tinTruoc.some((t) => dungNgay(t) || coSoNgay(tachTu(t.noi_dung), ngay, TRUOC_SO_NGAY))) return true;
   // Tin chỉ đáp "ok em" thì AI lấy ngày từ tin trước: xét cả tin trước gửi trong chính ngày đó ("chiều thầy gửi em được không").
   return [...tin, ...(chu.some(coLuc) ? [] : tinTruoc.filter((t) => ngayVN(t.thoi_diem) === ngay))].some((t) => {
-    const c = tachTu(t.noi_dung), doi = (laHen ? coDoi : coDoiViec)(c);
-    if (coNay(c) || coSoNgay(c, ngay) || coTenThu(c, ngay) || (coLatNua(c) && !(laHen && doi)) || buoiTrong(c, laHen)) return true;
+    const c = tachTu(t.noi_dung), doi = laHen && coDoi(c);
+    if (coNay(c) || coSoNgay(c, ngay) || coTenThu(c, ngay) || (coLatNua(c) && !doi) || buoiTrong(c, laHen)) return true;
     // Dời cuộc họp mà tin nêu cả ngày khác ("họp mai dời lên chiều nhé") mà AI vẫn chọn hôm nay thì là AI đọc ra.
     if (laHen) return doi && aiDua && Boolean(docNgayGio(t.noi_dung, t.thoi_diem).han_ngay);
-    return Boolean(gio) && !doi && nhacGio(t.noi_dung, gio); // "gửi em trước 17h nhé"
+    return Boolean(gio) && giuGioCuaViec(t.noi_dung, gio); // "gửi em trước 17h nhé"
   });
 }
 
 // Điền hạn và giờ còn thiếu của một việc từ tiêu đề và tin gốc, sửa ngày AI đoán sai. Ngày ghi rõ dạng dd/mm trong tiêu đề thắng ngày AI đoán.
-// nguCanh: các tin khác trong cùng cuộc trò chuyện (một đoạn hoặc mảng), chỉ để biết đã có ai nêu thời gian chưa.
-export function boSungHan(viec, nguonChu = '', mocGui = new Date(), nguCanh = '') {
+// nguCanh: các tin khác trong cùng cuộc trò chuyện (một đoạn hoặc mảng), chỉ để biết đã có ai nêu thời gian chưa. tieuDeThu cũng vậy: ngày ghi ở tiêu đề thư hay là
+// ngày họp, ngày ký ("Biên bản họp ngày 25/12"), nên không đọc ra làm hạn.
+export function boSungHan(viec, nguonChu = '', mocGui = new Date(), nguCanh = '', tieuDeThu = '') {
   const ra = { ...viec };
   const homNay = ngayVN(mocGui);
   // Hạn AI đưa lùi gần một năm so với ngày gửi: quên sang năm mới.
@@ -247,7 +256,7 @@ export function boSungHan(viec, nguonChu = '', mocGui = new Date(), nguCanh = ''
     // AI đọc "5h30" thành 05:30 trong khi chữ gốc là buổi chiều: lấy 17:30 theo chữ gốc. Giữ giờ AI khi chữ gốc chưa đủ chắc: không ghi buổi mà có nói tới
     // buổi sáng hoặc có nhiều mốc giờ ("6h tập trung, 7h xuất phát" thì 5-6 giờ có thể là sáng thật); buổi ở xa giờ mà thuộc một ngày khác.
     const nhamBuoi = ra.gio_hen && moc && gioCong12(ra.gio_hen) === moc.gio && !moc.khac.includes(ra.gio_hen);
-    const chuaChac = nhamBuoi && (moc.doan ? Number(ra.gio_hen.slice(0, 2)) >= Math.min(moc.sangTu, moc.khac.length ? 5 : 24) : moc.xa && ngay && ngay !== ra.han_ngay);
+    const chuaChac = nhamBuoi && (moc.mo || (moc.doan ? Number(ra.gio_hen.slice(0, 2)) >= Math.min(moc.sangTu, moc.khac.length ? 5 : 24) : moc.xa && ngay && ngay !== ra.han_ngay));
     if (nhamBuoi && !chuaChac) ra.gio_hen = moc.gio;
     if (ra.han_ngay && ra.gio_hen) continue;
     if (!ra.han_ngay && ngay) ra.han_ngay = ngay;
@@ -256,7 +265,7 @@ export function boSungHan(viec, nguonChu = '', mocGui = new Date(), nguCanh = ''
   if (ra.gio_hen && !ra.han_ngay) {
     ra.han_ngay = ngayChoGio(ra.gio_hen, mocGui, TRE_GIO);
   } else if (ra.han_ngay === homNay) {
-    const tinNay = cacDoan(viec.tieu_de, nguonChu);
+    const tinNay = cacDoan(viec.tieu_de, tieuDeThu, nguonChu);
     const caTin = cacDoan(tinNay, nguCanh);
     // Có người nêu ngày: tin ngày AI đọc ra. Với giờ đã qua thì "tí nữa em gửi địa chỉ" không phải là nêu ngày.
     if (caTin.some((c) => { const t = tachTu(c); return docNgayGio(c, mocGui).han_ngay || coNay(t) || coSoNgay(t, homNay) || (!ra.gio_hen && coLatNua(t)); })) return ra;

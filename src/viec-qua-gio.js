@@ -149,7 +149,7 @@ const GIO_KE_TIEP = new RegExp(`^(?:\\s+${CHU_GIO})*\\s+(?:và|hoặc|hay)\\s+(?
 const Y_MOI = new RegExp(`(?:\\s[-–]|:|\\()\\s*(?:${CHU_GIO}\\s+)*$`, 'u');
 const VIEC_LIEN_SAU = new RegExp(`^(?:\\s+${CHU_GIO})*(?:\\s+(?:(?:${XUNG}|cô|thầy|các)(?: \\S+){0,2}))?\\s+(?:${VIEC_KHAC}|xong|phải(?! có mặt)|${CAN_AI(XUNG)})(?!${CHU})`, 'u');
 const CHOT_SAU = new RegExp(`^(?:\\s+${CHU_GIO})*\\s+chốt(?!${CHU})(\\s+(?!(?:luôn|vậy|thế)(?!${CHU}))\\p{L})?`, 'u');
-const HOI_AI = tu('ai|nào|danh sách|khách mời|số người');
+const HOI_AI = tu('ai|nào|danh sách|khách mời|số người|thành phần|vé|suất');
 const laHanQuanhHen = (truoc, sau) => {
   const chot = CHOT_SAU.exec(sau);
   return (Y_MOI.test(truoc) && VIEC_LIEN_SAU.test(sau)) || Boolean(chot && (chot[1] || CHI_GIO.test(truoc) || HOI_AI.test(truoc)));
@@ -160,18 +160,22 @@ const DOI_SAT = tu(`(?:dời|đổi|chuyển|lùi|hoãn)(?: (?:lịch|giờ|lạ
 // "Chuyển từ 14h sang 15h30", "dời lịch họp khoa 9h sang 15h": bỏ giờ cũ đi thì chữ họp, chữ đổi mới đứng gần giờ mới.
 const GIO_CU = new RegExp(`\\s+từ\\s+${GIO}(?:\\s+${CHU_GIO})*(?=\\s+(?:sang|thành)(?!${CHU}))|(?<=(?<!${CHU})(?:dời|đổi|chuyển|lùi|hoãn)(?: \\S+){0,4})\\s+(?:từ\\s+)?${GIO}(?:\\s+${CHU_GIO})*(?=\\s+(?:sang|xuống|lên|qua|về|thành|đến|tới)(?!${CHU}))`, 'gu');
 // "Phỏng vấn mai: 9h bạn An, 10h bạn Bình, 15h bạn Chi": ca sau chỉ có giờ và tên thì cùng nghĩa với ca trước.
-const CHI_TEN = new RegExp(`^(?:\\s+${CHU_GIO})*\\s+(?:bạn|anh|chị|em|thầy|cô|ông|bà|khối|khoa|lớp|nhóm|tổ|ca|phòng|đoàn|ban|bên|ứng viên)(?: (?!(?:đi|về|ra|rời|phải|có)(?!${CHU}))\\S+){1,4}\\s*$`, 'u');
+const CHI_TEN = new RegExp(`^(?:\\s+${CHU_GIO})*\\s+(?:bạn|anh|chị|em|thầy|cô|ông|bà|khối|khoa|lớp|nhóm|tổ|ca|phòng|đoàn|ban|bên|ứng viên)(?: (?!(?:đi|về|ra|rời|bay|phải|có)(?!${CHU}))\\S+){1,4}\\s*$`, 'u');
 // Tin gõ không dấu: các danh sách trên chỉ có chữ có dấu, nên xét gọn cả mệnh đề. Có chữ hẹn mà không có chữ chỉ hạn hay việc phải làm thì là giờ hẹn.
 const HEN_KD = tu('hop|gap|hen|an (?:sang|trua|toi|com|tiec)|tap|kham|phong van|giao ban|hoi (?:thao|nghi)|dai hoi|toa dam|du|co mat|lich|tiep|don|le|thi|sinh hoat|(?:qua|len|den) (?:cho|phong|gap)');
 const VIEC_KD = tu('nop|gui|ky (?:giup|to|cong|hop dong|quyet|van ban|nhay|duyet)|duyet|xong|han|(?<!(?:co mat|lan|hom|tuan) )truoc|deadline|tra|nhan|in|lay|bao cao|tai lieu|danh sach|slide|file|ho so|bien ban|cham|muon|tre|dong cua|khoa so|kip|can|phai(?! (?:co mat|hop|gap|du|den))|di roi|(?:co|bi|dang) ban|ban (?:roi|hop|day|viec)|nghi|(?:den|toi|het)(?= \\d)|bat buoc|chuan bi|dang ky|so (?:luong|lieu)');
 const CHOT_KD = tu('chot'); // "15h chot nhe" là hạn, "chot 15h gap khach nhe" là giờ gặp
-const nghiaKhongDau = (cau, i) => {
+// Chữ chỉ hạn đứng ngay trước giờ thì giờ đó là hạn, dù chỗ khác trong tin nó đi với chữ hẹn: "gap co Hoa truoc 15h nhe, 15h co hop".
+const HAN_KD = new RegExp(`(?<!${CHU})(?:(?<!(?:co mat|lan|hom|tuan) )(?:truoc|trc)|dl|deadline|han(?: chot)?|(?:cham|muon|tre) nhat|(?:ko|k|khong) qua)(?: (?:la|luc|vao|sang|trua|chieu|toi|nay|mai))*\\s+$`, 'u');
+const KHOANG_KD = /(?<=\d\s*(?:h|g|gio)\d{0,2})\s*(?:den|toi)\s+\d{1,2}\s*(?:h|g|gio)\d{0,2}/g; // "hop tu 9h den 11h"
+const nghiaKhongDau = (cau, i, m) => {
+  if (HAN_KD.test(cau[i].slice(0, m.index).slice(-200))) return 'han';
   const c = [cau[i], cau[i - 1], cau[i + 1]].find((x) => x && [VIEC_KD, HEN_KD, CHOT_KD].some((re) => re.test(x)));
-  return c && HEN_KD.test(c) && !VIEC_KD.test(c) ? 'hen' : '';
+  return c && HEN_KD.test(c) && !VIEC_KD.test(c.replace(KHOANG_KD, ' ')) ? 'hen' : '';
 };
 
-// Nghĩa của một lần nhắc giờ trong mệnh đề thứ i: 'hen' là giờ diễn ra, 'han' là hạn của cuộc hẹn, '' là không rõ.
-function nghiaGio(cau, i, m) {
+// Nghĩa của một lần nhắc giờ trong mệnh đề thứ i: 'hen' là giờ diễn ra, 'han' là hạn của cuộc hẹn, '' là không rõ. lui: số mệnh đề đã lùi về trước để tìm nghĩa.
+function nghiaGio(cau, i, m, lui = 0) {
   let truoc = cau[i].slice(0, m.index).slice(-200), sau = cau[i].slice(m.index + m[0].length).slice(0, 200).replace(GIO_CUOI, '');
   const benTrai = cau.slice(Math.max(0, i - 3), i), benPhai = cau.slice(i + 1, i + 4);
   truoc = truoc.replace(GIO_TRUOC_DO, '').replace(GIO_CU, '');
@@ -197,9 +201,9 @@ function nghiaGio(cau, i, m) {
   }
   const gan = ganTrai ? trai[0] : ganPhai && (!xa || (xa.split(' ').length < 5 && MO_DAU.test(boGio(truoc)))) ? phai[0] : '';
   const nhoGapBen = [...benTrai, ...benPhai].some((c) => NHO_GAP.test(c) && !CO_GIO.test(c)), nhoGap = nhoGapBen || NHO_GAP.test(sau);
-  if (!gan && i && CHI_GIO.test(truoc) && CHI_TEN.test(sau)) { const ke = [...cau[i - 1].matchAll(MOI_GIO)].at(-1); return ke ? nghiaGio(cau, i - 1, ke) : ''; }
-  // "Em qua gặp thầy sớm nhé, 10h thầy phải lên lớp": người kia đi lúc 10h, không phải giờ gặp.
-  const diMat = nhoGapBen && !ganTrai && NOI_NHAN.test(gan) && /(?:^| )phải$/u.test(xa || '');
+  if (!gan && i && lui < 30 && CHI_GIO.test(truoc) && CHI_TEN.test(sau) && !CHAN_SAU.test(sau)) { const ke = [...cau[i - 1].matchAll(MOI_GIO)].at(-1); return ke ? nghiaGio(cau, i - 1, ke, lui + 1) : ''; }
+  // "Em qua gặp thầy sớm nhé, 10h thầy phải lên lớp", "10h thầy phải gặp đoàn": người kia bận lúc 10h, không phải giờ gặp.
+  const diMat = nhoGapBen && !ganTrai && (NOI_NHAN.test(gan) || /^(?:gặp|hẹn)$/u.test(gan)) && /(?:^| )phải$/u.test(xa || '');
   return gan && ((HEN_GAP.test(gan) && !diMat) || !nhoGap) ? 'hen' : '';
 }
 // Thư chữ thuần tự ngắt dòng ở khoảng 72 đến 78 ký tự, giữa câu; tin Zalo xuống dòng là hết ý. Không biết là kiểu nào nên đọc cả hai cách,
@@ -211,7 +215,7 @@ function nghiaTin(tinGoc, mau, cungGio) {
     const cau = t.toLowerCase().split(HET_CAU).filter((c) => c.trim());
     const nhac = cau.flatMap((c, i) => [...c.matchAll(mau)].filter((m) => cungGio(m[1])).map((m) => [i, m]));
     if (nhac.length > 50) return '?'; // tin lặp bất thường: không đoán
-    const nghia = nhac.map(([i, m]) => (/[à-ỹđ]/.test(t.toLowerCase()) ? nghiaGio(cau, i, m) : nghiaKhongDau(cau, i)));
+    const nghia = nhac.map(([i, m]) => (/[à-ỹđ]/.test(t.toLowerCase()) ? nghiaGio(cau, i, m) : nghiaKhongDau(cau, i, m)));
     return ['han', 'hen'].find((x) => nghia.includes(x)) || (nghia.length ? '?' : '');
   });
   return ['han', '?'].find((x) => ds.includes(x)) || ds[0];

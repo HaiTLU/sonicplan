@@ -10,7 +10,7 @@ import { docLuong } from './luong.js';
 import { KHONG_PHAI_SUA_DU_LIEU } from './nhat-ky-hanh-dong.js';
 import { baoSuKien, dangViecMoi, docTichHop } from './tich-hop.js';
 import { cacGio } from './gio-viet.js';
-import { boSungHan, canNgay, coNoiLuc, laNgayTrongTin, ngayChoGio, nhacGio, noiDoiLich } from './ngay-viet.js';
+import { boSungHan, canNgay, coNoiLuc, laNgayTrongTin, ngayChoGio, nhacGio, noiDoiLich, TACH_Y } from './ngay-viet.js';
 import { cat, chuanHoa, doGiong, khungGio, lucVN, ngayVN } from './tien-ich.js';
 import { chonDuAn, docDuAn, ghiSuKien } from './du-an.js';
 import { moTaViec, taoThongBao } from './thong-bao.js';
@@ -216,7 +216,7 @@ export async function viecGiongKhiThemTay(env, toChucId, tieuDe, duAnId = null) 
 // viecKhac: các việc khác AI đọc ra từ cùng tin. "Mai thầy họp khoa rồi nên mình dời sang chiều mai nhé": lời dời không nêu tên là của việc kia.
 const DOI_LICH = /(?<!\p{L})(dời|chuyển|lùi|đổi|hoãn)(?!\p{L})([^,.;!?\n]{0,60}?)\s(sang|qua|đến|tới|xuống|lên|vào)\s+(?:(?:cuối|đầu|buổi|giờ)\s+){0,2}(sáng|trưa|chiều|tối|đêm)(?!\p{L})/giu;
 const CHU_DEM_DOI = /^(?:\d.*|h|giờ|rưỡi|lịch|cuộc|buổi|ca|hẹn|mai|nay|mốt|hôm|ngày|thứ|hai|ba|tư|năm|sáu|bảy|chủ|nhật|cn|t[2-7]|tuần|tháng|này|sau|tới|sáng|trưa|chiều|tối|đêm|đầu|cuối|lúc|vào|anh|chị|em|a|e|c|thầy|cô|các|cả|nhà|mọi|người|mình|bạn|ơi|ạ|dạ|vâng|ok|oke|nhé|thì|là|được|bị|xin|phép|cho|sẽ|đã|đang|phải|cần|tạm|lại|của|này|đó|kia|do|vì|từ|sang|đến|nhắc|báo|thông|giúp|còn|và|có|thể|chắc|vẫn)$/u;
-const TACH_Y = /[,.;!?\n]|\s-\s|(?<!\p{L})(?:nhé|nha|ạ|còn|nhưng|rồi|nên|thì(?=\s+(?:em|mình|tôi|con|cháu|tớ|bọn em|bên em)\s))(?!\p{L})/iu;
+const HOI_DOI = /^\s*(?:(?:nay|mai|mốt|này|được|đc|thứ \S+) )*(?:không|ko|k|chưa)(?!\p{L})/iu; // "có dời sang chiều không ạ": mới hỏi, chưa dời
 function doiSangBuoi(chu, tieuDe, buoi, viecKhac = []) {
   if (chu.length > 300) return null;
   const tuCua = (x) => x.toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
@@ -226,7 +226,7 @@ function doiSangBuoi(chu, tieuDe, buoi, viecKhac = []) {
     const truoc = chu.normalize('NFC').slice(0, m.index).split(TACH_Y).pop(), sau = chu.normalize('NFC').slice(m.index + m[0].length).split(TACH_Y)[0];
     const [tuNoi, tuSau] = [`${truoc} ${giua}`, sau].map((x) => tuCua(x).filter((w) => !CHU_DEM_DOI.test(w)));
     const moi = { sáng: 'sang', chiều: 'chieu' }[ten.toLowerCase()] || null;
-    if (tuNoi.some((w) => !cuaViec.has(w))) continue;
+    if (HOI_DOI.test(sau) || tuNoi.some((w) => !cuaViec.has(w))) continue;
     if (!tuNoi.length && (tuSau.length || (!/^(?:sang|xuống)$/i.test(gioi) && !/^(?:dời|lùi|hoãn)$/i.test(dong)) || (moi ? buoi !== moi || viecKhac.some((v) => v.buoi === moi) : viecKhac.length))) continue;
     const khop = !buoi || buoi === moi || (!moi && (buoi !== 'sang' || /trưa/i.test(ten)));
     if (khop || tuNoi.length) return { buoi: moi || (khop && buoi) || null }; // AI đọc nhầm buổi mà tin nêu đích danh cuộc này thì theo tin
@@ -238,7 +238,7 @@ function doiSangBuoi(chu, tieuDe, buoi, viecKhac = []) {
 // "9h phỏng vấn ở tầng 3, chuyển lên tầng 5 phỏng vấn tiếp lúc 14h" là hai ca.
 const DOI_GIO = /(?<!\p{L})(?:dời|chuyển|lùi|đổi|hoãn|đẩy)\s+(?:(?!phòng|tầng)\p{L}+\s+){0,2}?(?:thành|sang|qua|đến|tới|xuống|lên|về)(?=\s+(?:(?:ca|lúc|khoảng|tầm|giờ|buổi|sáng|trưa|chiều|tối|ngày|thứ|hôm|mai|mốt|kia|nay|hai|ba|tư|năm|sáu|bảy|chủ|nhật|tuần|sau|này|tới)\s+){0,5}t?\d)/giu;
 function doiGioTrongTin(chu) {
-  const t = chu.normalize('NFC');
+  const t = chu.normalize('NFC').slice(0, 4000);
   let dau = 0;
   return [...t.matchAll(DOI_GIO)].map((m) => {
     const doi = { truoc: cacGio(t.slice(dau, m.index)).at(-1), sau: cacGio(t.slice(m.index))[0] };
@@ -462,8 +462,9 @@ async function chayLoTin(env, toChucId, tin, bayGio, khoa = null) {
   // Chữ của cả lô (một cuộc trò chuyện), mỗi tin 4.000 ký tự. Hạn của việc đã có chỉ được đổi khi trong lô có người nói ra ngày: tin hỏi lại ("anh gửi chưa ạ")
   // thì giữ hạn cũ.
   // Thư hay để ngày giờ ở tiêu đề ("V/v nộp báo cáo trước 17h ngày 28/12") rồi thân thư chỉ ghi "theo thời hạn nêu trên". Tiêu đề của thư trả lời là chữ
-  // cũ, tiêu đề của tin Zalo là tên người hay tên nhóm.
-  const chuCuaTin = (t) => [t.nguon === 'gmail' && !/^\s*(?:re|fwd?|trả lời|chuyển tiếp)\s*:/i.test(t.tieu_de || '') && t.tieu_de, t.noi_dung].filter(Boolean).join('\n');
+  // cũ ("trong chiều nay"), chỉ ngày ghi bằng số là còn đúng; tiêu đề của tin Zalo là tên người hay tên nhóm.
+  const tieuDeThu = (t) => (t?.nguon !== 'gmail' || !t.tieu_de ? '' : /^\s*(?:re|trả lời)\s*:/i.test(t.tieu_de) ? (t.tieu_de.match(/\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*\d{2,4})?/g) || []).join(', ') : t.tieu_de);
+  const chuCuaTin = (t) => [tieuDeThu(t), t.noi_dung].filter(Boolean).join('\n');
   const chuTin = tin.map((t) => chuCuaTin(t).slice(0, 4000));
   const nguCanh = [...truoc.map((t) => t.noi_dung || ''), ...tin.map(chuCuaTin)];
   const chuLo = chuTin.join('\n');
@@ -482,9 +483,9 @@ async function chayLoTin(env, toChucId, tin, bayGio, khoa = null) {
   let viecDay = ketQua.viec.map((x, i) => {
     const g = nguonCua[i];
     const luc = g?.thoi_diem || bayGio, noi = g ? chuCuaTin(g) : '';
-    // Tin chỉ đáp "ok em": chữ nói ngày giờ nằm ở tin trước cùng ngày nhắc tới việc này ("báo cáo chiều anh gửi em được không ạ").
-    const hoi = coNoiLuc(noi) ? null : tinNhacViec(x, truoc.filter((t) => ngayVN(t.thoi_diem) === ngayVN(luc)), 0.5);
-    const v = boSungHan(x, hoi?.noi_dung || noi, luc, nguCanh);
+    // Tin chỉ đáp "ok em" mà AI đưa đúng hôm nay: tin ngày đó khi tin trước cùng ngày nói về việc này có nói tới thời gian ("báo cáo chiều anh gửi em được không ạ").
+    const hoi = x.han_ngay === ngayVN(luc) && !coNoiLuc(noi) && tinNhacViec(x, truoc.filter((t) => ngayVN(t.thoi_diem) === ngayVN(luc) && coNoiLuc(t.noi_dung)), 0.5);
+    const v = hoi ? { ...x } : boSungHan(x, String(g?.noi_dung || ''), luc, nguCanh, tieuDeThu(g));
     const nghia = nghiaLuc(v, g), doi = doiSangBuoi(noi, v.tieu_de, v.buoi, ketQua.viec.filter((_, k) => k !== i && nguonCua[k] === g)), doiGio = doiGioTrongTin(noi);
     const goiHop = laCuocHen(v.tieu_de) && v.gio_hen && v.han_ngay === ngayVN(luc) && ngayChoGio(v.gio_hen, luc) === v.han_ngay && !noiDoiLich(chuTin) && chuTin.some((chu) => nhacGio(chu, v.gio_hen));
     return { ...v, ...(doi && !v.gio_hen ? { buoi: doi.buoi } : {}), nguon_tin: g, han_chot: nghia === 'han', hen_ro: nghia === 'hen', doi_lich: Boolean(doi), gio_nay: Boolean(goiHop), gio_cu: doiGio.find((d) => d.sau === v.gio_hen)?.truoc || null,
@@ -535,7 +536,7 @@ async function chayLoTin(env, toChucId, tin, bayGio, khoa = null) {
     try {
       const g = timTinNguon(p, tin);
       if (!g?.id || g.nguon === 'telegram') continue;
-      const dx = boSungHan(p, chuCuaTin(g), g.thoi_diem || bayGio, nguCanh);
+      const dx = boSungHan(p, String(g.noi_dung || ''), g.thoi_diem || bayGio, nguCanh, tieuDeThu(g));
       const boiCanh = g.nhom || g.tieu_de || g.nguoi_gui || '';
       const duAnId = chonDuAn(duAn, null, `${p.tieu_de} ${g.nhom || ''} ${g.nguoi_gui || ''} ${g.tieu_de || ''} ${String(g.noi_dung || '').slice(0, 300)}`);
       const deXuat = { tieu_de: dx.tieu_de, han_ngay: dx.han_ngay || null, gio_hen: dx.gio_hen || null, buoi: dx.buoi || null, han_chot: nghiaLuc(dx, g) === 'han', ghi_chu: p.ghi_chu || null, nhom: null, uu_tien: 'thap', du_an_id: duAnId, nguon: g.nguon || null };
