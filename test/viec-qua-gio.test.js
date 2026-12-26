@@ -16,6 +16,10 @@ const HEN = [
   'Đến hội trường dự lễ trao bằng', 'Đến quán Cộng gặp nhóm dự án', 'Đi xe cơ quan đến Bộ Giáo dục và Đào tạo', 'Gặp chị Thu ở phòng Đào tạo', 'Đón đoàn ở công ty vận tải Sao Mai',
   'Họp về đổi mới sáng tạo', 'Họp viết hướng dẫn ra đề', 'Họp bố trí nhân sự học kỳ 2', 'Họp BGH: dự án khu mới', 'Họp nhóm, có mặt đủ', 'Tham dự hội thảo viết bài báo quốc tế',
   'Invitation: Họp tuần @ Mon Dec 28', '[Gấp] Họp BGH',
+  // Tên mở đầu bằng chính sự kiện.
+  'Giao ban tuần', 'Làm việc với Viettel', 'Làm việc với khoa Tin về hợp đồng', 'Buổi làm việc với đoàn trường bạn', 'Hội thảo AI trong giáo dục', 'Hội nghị cán bộ viên chức', 'Tọa đàm khởi nghiệp',
+  'Phỏng vấn ứng viên trợ giảng', 'Coi thi giữa kỳ ca 2', 'Zoom với nhóm Nhật', 'Meeting với đối tác', 'Seminar bộ môn Toán', 'Workshop thiết kế dịch vụ', 'Lễ ký kết với Viettel', 'Lễ tốt nghiệp khóa 34',
+  'Tập huấn phần mềm chấm công', 'Đá bóng với khoa Tin', 'Tham gia đá bóng giải sinh viên', 'Qua phòng anh Sơn lúc 10:00', 'Lên tầng 5 lúc 14h', 'Họp ký kết với Viettel',
 ];
 const VIEC = `Đi rút tiền|Đi photo hồ sơ|Đi trả sách|Đi công chứng giấy tờ|Lên kịch bản|Lên dự toán|Lên khung chương trình|Lên bảng lương|Qua phòng TCKT nộp hồ sơ
 Lên phòng HC ký giấy|Đến ngân hàng nộp tiền|Gặp chị Hà xin chữ ký|Họp xong gửi biên bản cho phòng|Hẹn chị Lan chốt ngày họp|Trao đổi về báo giá với NCC|Tiếp cận khách hàng mới
@@ -32,7 +36,10 @@ Gặp phòng TCKT quyết toán kinh phí|Gặp thầy Bình kí tờ trình|G�
 Gặp sự cố máy chiếu phòng 302|Gặp lỗi khi xuất điểm|Đi gặp phòng Đào tạo đối chiếu danh sách|Đón đoàn: bố trí xe 16 chỗ|Tiếp khách: dọn phòng họp|Tham dự thầu gói thiết bị
 Tham dự hội thảo: viết bài tham luận|Họp BGH: làm slide|Họp BGH, viết biên bản|Họp giao ban và viết báo cáo tuần|Dự lớp bồi dưỡng: viết bài thu hoạch|HỌP GIAO BAN: LÀM SLIDE
 Invitation to review: Manuscript 118|Invitation to submit full paper|Invitation letter cho khách mời|[Chuẩn bị] Họp BGH|[Soạn slide] Họp giao ban|[Hạn 17h] Gặp chị Hà|[Nộp bài] Tham dự hội thảo
-Đi ăn cưới: chuyển tiền mừng|Nộp báo cáo trước buổi họp|Họp trước 10h để chốt|Gặp cô Mai muộn nhất thứ Sáu|Họp lớp chưa có ngày|Tham dự hội thảo, hạn đăng ký 20/12|Gửi thư mời họp|Chuẩn bị họp giao ban|`.split(/[|\n]/).filter(Boolean);
+Đi ăn cưới: chuyển tiền mừng|Nộp báo cáo trước buổi họp|Họp trước 10h để chốt|Gặp cô Mai muộn nhất thứ Sáu|Họp lớp chưa có ngày|Tham dự hội thảo, hạn đăng ký 20/12|Gửi thư mời họp|Chuẩn bị họp giao ban
+Họp BGH: trình đề án|Hội thảo: bản nháp đầy đủ|Hội thảo quốc tế: rà soát trích dẫn|Hội thảo khoa học - bài tham luận|Hội nghị khách hàng: danh sách khách|Giao ban: số liệu tuyển sinh|Làm việc với kế toán quyết toán khóa 34
+Làm việc với Lan: gửi hợp đồng|Phỏng vấn: soạn câu hỏi|Phỏng vấn ứng viên, chốt danh sách|Tập huấn: làm slide|Coi thi: nộp danh sách cán bộ|Lễ tốt nghiệp: đặt hoa|Lễ tân khách sạn|Meeting minutes tuần 3|Workshop: thuê hội trường
+Buổi họp tới gửi tài liệu|Buổi sáng dọn kho|Lên phòng HC ký giấy lúc 10h|Qua ngân hàng rút tiền lúc 9h|Seminar bộ môn, viết tóm tắt`.split(/[|\n]/).filter(Boolean);
 
 test('tên cuộc hẹn được nhận ra', () => {
   assert.deepEqual(HEN.filter((t) => !laCuocHen(t)), []);
@@ -47,12 +54,24 @@ test('tên việc phải làm không bao giờ bị nhận là cuộc hẹn', ()
 
 test('tin gốc ghi "trước" ngay trước giờ hẹn thì giờ đó là hạn chót', () => {
   assert.equal(gioLaHanChot('Anh gửi giúp em trước 17h ngày 25/12 nhé', '17:00'), true);
-  assert.equal(gioLaHanChot('Mọi người có mặt trước 8 giờ 30', '08:30'), true);
+  assert.equal(gioLaHanChot('Anh gặp cô Mai trước 8 giờ 30', '08:30'), true);
   assert.equal(gioLaHanChot('Xong trước 5h chiều nhé', '17:00'), true);
   assert.equal(gioLaHanChot('Họp lúc 9h, gửi tài liệu trước 7h', '09:00'), false);
   assert.equal(gioLaHanChot('Trước đây họp 9h', '09:00'), false);
   assert.equal(gioLaHanChot(null, '09:00'), false);
   assert.equal(gioLaHanChot('trước 9h', null), false);
+});
+
+test('giờ diễn ra: tin còn nhắc giờ đó mà không kèm chữ "trước", hoặc chỉ dặn có mặt trước giờ', () => {
+  for (const [t, gio] of [
+    ['Kính mời thầy dự họp giao ban lúc 8h ngày 14/12 tại A501, đề nghị có mặt trước 8h.', '08:00'],
+    ['Họp nhóm 14h chiều mai, gửi tài liệu trước 14h nhé', '14:00'],
+    ['7h30 họp phụ huynh, anh đến trước 7h15 nhé', '07:30'],
+    ['Mọi người có mặt trước 15h tại hội trường', '15:00'],
+    ['Đoàn tập trung trước 6h ở cổng trường', '06:00'],
+  ]) assert.equal(gioLaHanChot(t, gio), false, t);
+  assert.equal(gioLaHanChot('Anh gặp chị Hà trước 17h, sau 18h chị ấy về', '17:00'), true, 'giờ khác không tính');
+  assert.equal(gioLaHanChot('nộp trước 14/12, gặp cô trước 14h', '14:00'), true, 'ngày tháng không phải giờ');
 });
 
 test('hạn chót viết cách khác cũng nhận: trc, chậm nhất, muộn nhất, hạn, deadline, không quá', () => {
@@ -87,7 +106,8 @@ test('không coi là đã qua: việc phải làm, việc không ghi giờ, vi�
   assert.equal(henDaQua(viec({ gio_hen: null }), '2026-12-20T01:00:00.000Z'), false, 'không ghi giờ thì để ở Quá hạn cho người dùng bấm');
   assert.equal(henDaQua(viec({ han_ngay: null }), CHIEU), false);
   assert.equal(henDaQua(viec({ han_ngay: '2026-02-30' }), CHIEU), false);
-  assert.equal(henDaQua(viec({ tin_goc: 'Mọi người có mặt trước 9h' }), CHIEU), false);
+  assert.equal(henDaQua(viec({ tin_goc: 'Anh họp xong với nhóm trước 9h nhé' }), CHIEU), false);
+  assert.equal(henDaQua(viec({ tin_goc: 'Mời thầy họp lúc 9h, có mặt trước 9h' }), CHIEU), true);
   // Việc chỉ ghi buổi mà tin gốc ghi "trước sáng nay" thì buổi đó là hạn chót.
   assert.equal(henDaQua(viec({ tieu_de: 'Gặp bác Tư', gio_hen: null, buoi: 'sang', tin_goc: 'Anh gặp bác Tư trước trưa nay nhé' }), CHIEU), false);
   assert.equal(henDaQua(viec({ tieu_de: 'Gặp bác Tư', gio_hen: null, buoi: 'sang', tin_goc: 'Sáng nay anh gặp bác Tư nhé, hôm trước bác nhắc' }), CHIEU), true);

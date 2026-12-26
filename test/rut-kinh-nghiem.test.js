@@ -87,7 +87,11 @@ test('im lặng: chỉ tính việc AI tạo sau mốc bắt đầu, đủ 7 ng�
   db.prepare("INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, luc) VALUES ('tc1', 6, 'tao', 'x', '2026-11-05T00:00:00.050Z')").run();
   db.prepare("INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, luc) VALUES ('tc1', 6, 'sua_ten', 'x', '2026-11-06T00:00:00.000Z')").run();
   db.prepare("INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, luc) VALUES ('tc1', 2, 'nghi_trung', 'x', '2026-11-05T00:00:00.060Z')").run();
+  // Cuộc hẹn đã diễn ra thì người dùng không cần bấm gì: không phải việc bị bỏ mặc.
+  themViecThu(db, 7, 'zalo', '2026-11-05T00:00:00.000Z');
+  db.exec("UPDATE viec SET tieu_de = 'Họp nhóm', han_ngay = '2026-11-06', gio_hen = '09:00' WHERE id = 7");
   assert.equal(await ghiTinHieuImLang(env, 'tc1', bay), 1);
+  assert.deepEqual(db.prepare("SELECT viec_id FROM nhat_ky_hanh_dong WHERE loai = 'im_lang'").all().map((r) => r.viec_id), [2]);
   assert.equal(await ghiTinHieuImLang(env, 'tc1', bay), 0);
 });
 test('rút kinh nghiệm: ra thói quen, đề xuất vào danh sách chờ duyệt, chạy lại không trùng', async () => {

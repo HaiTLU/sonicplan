@@ -8,6 +8,7 @@ import { docLuong } from './luong.js';
 import { docTichHop } from './tich-hop.js';
 import { congNgay, json, loi, ngayVN } from './tien-ich.js';
 import { themViec } from './viec.js';
+import { docViecMo } from './viec-qua-gio.js';
 import { khoangNgay, tinhChatLuongTachViec } from './danh-gia-tach-viec.js';
 
 export const DO_NANG = ['nhe', 'vua', 'nang', 'rat_nang'];
@@ -132,13 +133,13 @@ export function tinhHieuSuat(viec, homNay, duAn = [], bayGio = new Date().toISOS
     conTheoCha.set(v.viec_cha_id, o);
   }
   const phutTai = (v) => (conTheoCha.has(v.id) ? 0 : phutCua(v));
-  const viecHomNay = mo.filter((v) => v.han_ngay && v.han_ngay <= homNay);
+  const viecHomNay = mo.filter((v) => v.han_ngay && v.han_ngay <= homNay && !v.da_dien_ra);
   const phutHomNay = viecHomNay.reduce((s, v) => s + phutTai(v), 0);
   const phutTatCa = mo.reduce((s, v) => s + phutTai(v), 0);
   const tyLe = sucLam ? phutHomNay / sucLam : null;
   const muc = mucTai(tyLe);
   const canhBao = muc === 'qua_tai'
-    ? `Việc có hạn hôm nay cần khoảng ${Math.round(phutHomNay / 60 * 10) / 10} giờ, vượt sức làm trung bình ${Math.round(sucLam / 60 * 10) / 10} giờ mỗi ngày. Nên dời hoặc giao bớt việc.`
+    ? `Việc có hạn đến hôm nay cần khoảng ${Math.round(phutHomNay / 60 * 10) / 10} giờ, vượt sức làm trung bình ${Math.round(sucLam / 60 * 10) / 10} giờ mỗi ngày. Nên dời hoặc giao bớt việc.`
     : muc === 'day' ? 'Hôm nay đã gần kín sức làm, hạn chế nhận thêm việc gấp.' : null;
 
   const chuaCham = mo.filter((v) => !v.do_nang).length;
@@ -182,9 +183,12 @@ async function docViec(env, tc) {
   return { viec: viec.results, duAn: duAn.results };
 }
 
-export async function layHieuSuat(env, tc) {
+export async function layHieuSuat(env, tc, bayGio = new Date().toISOString()) {
   const { viec, duAn } = await docViec(env, tc);
-  return tinhHieuSuat(viec, ngayVN(), duAn);
+  // Cuộc hẹn đã qua giờ thì không còn tốn giờ của hôm nay.
+  const conLam = new Set((await docViecMo(env, tc, bayGio)).map((v) => v.id));
+  for (const v of viec) if (v.trang_thai === 'mo' && !conLam.has(v.id)) v.da_dien_ra = true;
+  return tinhHieuSuat(viec, ngayVN(bayGio), duAn, bayGio);
 }
 
 // Thông tin giải thích một việc cho người xem: ghi chú, lý do AI chấm, cờ ghi chưa rõ.
