@@ -17,6 +17,12 @@ Memory của PM chuyển từ ThangLong_KB sang kho second-brain (18/10/2026). C
 - Thư nhắc sự kiện của Lịch Google (tiêu đề mở đầu "Thông báo:") bị ẩn ngay khi về, không thành việc mới. Thư mời và thư báo đổi lịch vẫn đọc.
 - Việc đã giao chỉ được nhắc vào ngày hỏi lại và một lần hôm sau.
 - Lần sửa việc có lý do mở đầu "[Sửa dữ liệu]" không vào lịch sử học và các chỉ số học của AI.
+- Tin nhắc lại một việc mà không ai nêu ngày ("anh gửi chưa ạ") không còn đẩy hạn việc đó; lịch sử việc có thêm dòng "Tin mới nhắc lại việc này". Hai việc trùng hệt tên, cùng ngày thì gộp dù AI xếp vào hai dự án, trừ việc gắn sao, đã giao, việc con và sự kiện từ Lịch.
+- Đọc ngày trong tin đúng hơn: "một" không còn thành "mốt", tên Mai không thành ngày mai, bỏ ngày nằm trong đường dẫn, gõ nhầm năm quanh Tết dương thì lấy năm sau theo thứ trong tuần. Tin không nói tới thời gian thì việc để trống hạn, không lấy ngày gửi. AI nhận giờ gửi theo giờ Việt Nam kèm thứ; trước đây là giờ UTC nên "mai" có lúc lệch một ngày.
+- Tin dời lịch sang buổi khác mà không nói giờ mới ("9h sáng nay dời sang chiều nay", "dời sang tối nay") thì việc bỏ giờ cũ.
+- Lịch Google: sửa tên hay đổi dự án của việc không còn rút cuộc họp dài xuống 30 phút; dời giờ, dời ngày thì giữ nguyên độ dài. Sự kiện vừa bị xóa trên Lịch thì không ghi đè.
+- Việc người dùng mở lại không bị đóng lần nữa: Google Tasks được mở lại theo, và bước dọn 23h bỏ qua sự kiện đã mở lại từ giờ hẹn trở đi. Bấm Dời trên Telegram khi việc đã đóng thì mở lại rồi mới đặt ngày.
+- Sửa hạn của việc mà máy đọc nhầm năm thì hạn gốc theo hạn vừa sửa.
 - MCP: `sonicplan_ds_tin` trả kèm tệp của từng tin, thêm `co_tep` và `truoc_id` (lật trang). Đường mới `GET /nhan/mcp/tep/<id>` để hoalac và mr tải tệp đính kèm: mã chỉ nhận ở header Bearer, chỉ tệp của đúng tổ chức và tin chưa ẩn, có ghi nhật ký truy cập (PM duyệt 22/12/2026).
 - Trạm 1.5.3: lượt hỏi trạm Claude dừng theo hạn phòng chờ (trừ 5 giây, trần 5 phút) như Codex, để máy chủ bỏ lượt thì trạm nhả khe Claude, không chặn hỏi đáp và quét đề xuất.
 - Tách việc có dự phòng trạm Claude (thầy chọn 21/12/2026): Codex hỏng nhanh hoặc đang tạm dừng thì hỏi trạm Claude trước khi xuống khóa API và Workers AI.
