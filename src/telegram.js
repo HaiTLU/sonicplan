@@ -19,7 +19,7 @@ import { boQuaDangCho, phanTichNutCho } from './dang-cho.js';
 import { boDeXuat, duyetDeXuat, phanTichNutDeXuat } from './de-xuat-tro-ly.js';
 import { docTichHop } from './tich-hop.js';
 import { bam, congNgay, maNgauNhien, ngayVN, sangUTC } from './tien-ich.js';
-import { docViecMo } from './viec-qua-gio.js';
+import { catChoAi, docViecMo } from './viec-qua-gio.js';
 import { xuLyVanBanTrucTiep } from './viec.js';
 
 // Thiết lập chung của hệ thống nằm ở cai_dat với to_chuc_id rỗng.
@@ -221,13 +221,20 @@ export function ghiNhoTuLenh(doiSo) {
   return { tieu_de: nd.split(/\s+/).slice(0, 8).join(' ').slice(0, 80), noi_dung: nd };
 }
 
+// Việc đang mở cho AI trả lời, mỗi việc một dòng. Danh sách bị cắt thì nói rõ còn bao nhiêu việc, để AI không đếm thiếu.
+async function viecChoAi(env, tc, toiDa) {
+  const bayGio = new Date().toISOString();
+  const tatCa = await docViecMo(env, tc, bayGio);
+  const viec = catChoAi(tatCa, ngayVN(bayGio), toiDa);
+  return [...viec.map((v) => `${v.tieu_de}${v.han_ngay ? ` (hạn ${v.han_ngay})` : ''}`), ...(tatCa.length > viec.length ? [`(còn ${tatCa.length - viec.length} việc đang mở khác không ghi ở đây)`] : [])];
+}
+
 // Hỏi đáp trên Telegram được lưu để tìm lại ở ô tìm chung; câu không trả lời được thì không lưu.
 async function lenhChat(env, tc, cauHoi, tuyChon = {}) {
   if (!cauHoi) return 'Gõ kèm câu hỏi hoặc yêu cầu, ví dụ: /chat giải thích từ ROI là gì?';
   const gn = await env.CSDL.prepare(`SELECT ${COT_NHO} FROM ghi_nho WHERE to_chuc_id = ?1 AND ${CON_DUNG} ORDER BY ghim DESC, cap_nhat_luc DESC LIMIT 200`).bind(tc).all();
-  const viec = (await docViecMo(env, tc, new Date().toISOString())).slice(0, 30);
   const ghiNho = chonGhiNho(gn.results, cauHoi);
-  const viecDs = viec.map((v) => `- ${v.tieu_de}${v.han_ngay ? ` (hạn ${v.han_ngay})` : ''}`);
+  const viecDs = (await viecChoAi(env, tc, 30)).map((v) => `- ${v}`);
   const tra = (await chatTuDo(env, cauHoi, ghiNho, viecDs, [], { ...tuyChon, nhatKy: await nguCanhNgay(env, tc, ngayVN(), 700) }));
   await luuChatTelegram(env, tc, cauHoi, tra);
   return tra || 'Em chưa trả lời được câu này.';
@@ -242,9 +249,8 @@ export async function lenhViec(env, tc) {
 async function lenhHoi(env, tc, cauHoi) {
   if (!cauHoi) return 'Gõ kèm câu hỏi, ví dụ: /hoi chị Lan phụ trách gì?';
   const gn = await env.CSDL.prepare(`SELECT ${COT_NHO} FROM ghi_nho WHERE to_chuc_id = ?1 AND ${CON_DUNG} ORDER BY ghim DESC, cap_nhat_luc DESC LIMIT 300`).bind(tc).all();
-  const viec = (await docViecMo(env, tc, new Date().toISOString())).slice(0, 40);
   const ghiNho = chonGhiNho(gn.results, cauHoi);
-  const tra = (await traLoiTuBoNho(env, cauHoi, ghiNho, viec.map((v) => `${v.tieu_de}${v.han_ngay ? ` (hạn ${v.han_ngay})` : ''}`), { ngoai: await docTichHop(env, tc, 'ai'), tram: tramCodex(tc), hoSo: await docHoSo(env, tc), nhatKy: await nguCanhNgay(env, tc, ngayVN(), 700) }));
+  const tra = (await traLoiTuBoNho(env, cauHoi, ghiNho, await viecChoAi(env, tc, 40), { ngoai: await docTichHop(env, tc, 'ai'), tram: tramCodex(tc), hoSo: await docHoSo(env, tc), nhatKy: await nguCanhNgay(env, tc, ngayVN(), 700) }));
   await luuChatTelegram(env, tc, cauHoi, tra);
   return tra || 'Em chưa nhớ điều này.';
 }

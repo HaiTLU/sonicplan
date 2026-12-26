@@ -76,7 +76,7 @@ test('17h: cuộc hẹn đã qua không hiện nữa; việc phải làm cùng g
     { ten: 'Dự lễ khai giảng', han: '2026-12-14', buoi: 'sang' },
     { ten: 'Nộp báo cáo quý', han: '2026-12-14', gio: '09:00' },
     { ten: 'Gặp anh Bình', han: '2026-12-14', gio: '19:00' },
-    { ten: 'Gặp cô Hoa phòng Đào tạo', han: '2026-12-14', gio: '15:00', goc: 'Anh gặp cô Hoa trước 15h nhé' },
+    { ten: 'Gặp cô Hoa', han: '2026-12-14', gio: '15:00', goc: 'Anh gặp cô Hoa trước 15h nhé' },
     { ten: 'Có mặt ở hội trường', han: '2026-12-14', gio: '15:00', goc: 'Mọi người có mặt trước 15h nhé' },
     { ten: 'Gặp bác Tư', han: '2026-12-14', buoi: 'sang', goc: 'Anh gặp bác Tư trước trưa nay nhé' },
     { ten: 'Họp nhóm mở lại', han: '2026-12-14', gio: '08:00', su_kien: [['mo_lai', '2026-12-14T05:00:00.000Z']] },

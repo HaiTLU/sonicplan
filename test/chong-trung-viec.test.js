@@ -168,6 +168,49 @@ test('cuộc hẹn chưa tới giờ vẫn nhận tin đổi giờ như cũ', as
   assert.deepEqual([r.id, r.trung, r.doi_han], [id, true, true]);
 });
 
+// Việc đã có trong nhóm Zalo, rồi một tin mới của chính nhóm đó (ngưỡng trùng 0,65).
+function dungViec(tieuDe, { trangThai = 'mo', nguon = 'zalo', ...o }) {
+  const { db, env } = moiTruong();
+  db.exec("INSERT INTO tin_nhan (id, to_chuc_id, nguon, ma_goc, nhom, noi_dung, thoi_diem, tao_luc) VALUES (1, 'tc1', 'zalo', 'a', 'Phòng', 'x', 'x', 'x'), (2, 'tc1', 'zalo', 'b', 'Phòng', 'x', 'x', 'x')");
+  const id = themSan(db, tieuDe, { trangThai, xongLuc: trangThai === 'xong' ? ngayTruoc(1) : null, taoLuc: ngayTruoc(4) });
+  db.prepare('UPDATE viec SET han_ngay = ?, gio_hen = ?, buoi = ?, nguon = ?, tin_nhan_id = 1 WHERE id = ?').run(o.han_ngay || null, o.gio_hen || null, o.buoi || null, nguon, id);
+  return { them: (v) => themViec(env, 'tc1', v, { tinNhanId: 2 }), cu: () => ({ ...db.prepare('SELECT han_ngay, gio_hen FROM viec WHERE id = ?').get(id) }), buoi: () => db.prepare('SELECT buoi FROM viec WHERE id = ?').get(id).buoi };
+}
+
+test('cuộc họp và việc phải làm quanh nó không gộp vào nhau, theo cả hai chiều, kể cả khi cuộc họp chưa tới giờ', async () => {
+  const ho = { han_ngay: ngayVN(ngayTruoc(-2)), gio_hen: '09:00' };
+  for (const ten of ['Gửi biên bản họp giao ban tuần 51', 'Chuẩn bị báo cáo họp giao ban tuần 51']) {
+    for (const o of [{}, { han_ngay: ngayVN(ngayTruoc(-5)) }, { han_ngay: ho.han_ngay }]) {
+      const m = dungViec('Họp giao ban tuần 51', ho);
+      assert.equal((await m.them({ tieu_de: ten, ...o })).trung, false, ten);
+      assert.deepEqual(m.cu(), ho, 'hạn của việc không kéo cuộc họp đi ngày khác');
+    }
+    for (const trangThai of ['mo', 'xong']) {
+      const han = { han_ngay: ngayVN(ngayTruoc(-1)), gio_hen: null };
+      const m = dungViec(ten, { trangThai, ...han });
+      assert.equal((await m.them({ tieu_de: 'Họp giao ban tuần 51', ...ho })).trung, false, `lần họp sau không bị nuốt vào việc ${trangThai}`);
+      assert.deepEqual(m.cu(), han);
+    }
+  }
+  // Sự kiện lấy từ Lịch là cuộc hẹn dù tên không mở đầu bằng chữ hẹn: tin nhắc lại nó không sinh việc thứ hai.
+  assert.equal((await dungViec('Board meeting quý 1 cùng nhóm Sao Mai', { nguon: 'lich', ...ho }).them({ tieu_de: 'Họp Board meeting quý 1 cùng nhóm Sao Mai', ...ho })).trung, true);
+});
+
+test('cuộc họp 9h và tin nói "chiều" cùng ngày là hai cuộc; cùng buổi, không nói buổi hoặc sang ngày khác thì vẫn là một', async () => {
+  for (const n of [1, -2]) { // cuộc họp đã qua giờ, chưa tới giờ
+    const ho = { han_ngay: ngayVN(ngayTruoc(n)), gio_hen: '09:00' };
+    const thu = async (o) => { const m = dungViec('Họp giao ban khoa', ho); return [(await m.them({ tieu_de: 'Họp giao ban khoa', han_ngay: ho.han_ngay, ...o })).trung, m.cu().gio_hen]; };
+    assert.deepEqual(await thu({ buoi: 'chieu' }), [false, '09:00'], 'cuộc chiều chưa diễn ra phải còn trong danh sách');
+    assert.deepEqual(await thu({ buoi: 'chieu', han_ngay: null }), [false, '09:00'], 'tin không nói ngày');
+    for (const buoi of ['sang', 'ca_ngay', null]) assert.deepEqual(await thu({ buoi }), [true, '09:00'], String(buoi));
+  }
+  const han_ngay = ngayVN(ngayTruoc(-2));
+  const doi = async (cu, moi) => { const m = dungViec('Họp giao ban khoa', { han_ngay, ...cu }); return [(await m.them({ tieu_de: 'Họp giao ban khoa', han_ngay, ...moi })).doi_han, m.cu().gio_hen, m.buoi()]; };
+  assert.equal((await doi({ gio_hen: '09:00' }, { han_ngay: ngayVN(ngayTruoc(-3)), buoi: 'chieu' }))[0], true, 'dời sang chiều hôm sau');
+  assert.deepEqual(await doi({ gio_hen: '09:00' }, { gio_hen: '14:00', buoi: 'chieu' }), [true, '14:00', null], 'tin có giờ mới thì đổi giờ');
+  assert.deepEqual(await doi({ buoi: 'sang' }, { buoi: 'chieu' }), [true, null, 'chieu'], 'việc cũ mới ghi buổi thì đổi buổi');
+});
+
 test('hiện trạng: việc đã xong quá 3 ngày thì tạo việc mới', async () => {
   const { db, env } = moiTruong();
   themSan(db, 'Nộp báo cáo kinh phí quý 3', { trangThai: 'xong', xongLuc: ngayTruoc(5) });
