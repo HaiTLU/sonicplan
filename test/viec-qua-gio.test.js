@@ -78,6 +78,9 @@ test('không giấu: việc con, việc đã giao còn hẹn hỏi lại, việc
   assert.equal(henDaQua(viec({ tao_luc: '2026-12-14T03:00:00.000Z' }), CHIEU), true, 'tin tới muộn một giờ vẫn là cuộc hẹn thật');
   assert.equal(henDaQua(viec({ mo_lai_luc: '2026-12-14T05:00:00.000Z' }), CHIEU), false);
   assert.equal(henDaQua(viec({ mo_lai_luc: '2026-12-13T05:00:00.000Z' }), CHIEU), true);
+  assert.equal(henDaQua(viec({ mo_lai_luc: '2026-12-14T02:10:00.000Z' }), CHIEU), false, 'mở lại ngay trong lúc họp (9:10) cũng là còn việc');
+  // Sự kiện cả ngày: mở lại lúc 23:30 cùng ngày, sau khi máy vừa đóng, thì hôm sau vẫn phải hiện.
+  assert.equal(henDaQua(viec({ nguon: 'lich', gio_hen: null, mo_lai_luc: '2026-12-14T16:30:00.000Z' }), '2026-12-15T01:00:00.000Z'), false);
 });
 
 test('sự kiện lấy từ Lịch: không cần nhận theo tên, không ghi giờ thì tính hết ngày', () => {

@@ -5,6 +5,7 @@
 import { laCauHoi, traLoiHoiDap } from './hoi-dap.js';
 import { ghiHanhDong } from './nhat-ky-hanh-dong.js';
 import { chatTuDo, traLoiTuBoNho, tramCodex } from './ai.js';
+import { ghiSuKien } from './du-an.js';
 import { goiNgoai } from './goi-ngoai.js';
 import { tongHopChoToChuc } from './tong-hop.js';
 import { LENH_CLAUDE, bamNutClaude, chinhChu, chinhChuBam, lenhClaude, phanTichNutClaude } from './giao-claude.js';
@@ -124,8 +125,15 @@ export async function apDungNutViec(env, tc, { viec_id: id, hanh_dong: hanhDong 
   }
   const goc = v.han_ngay && v.han_ngay > ngayVN(bayGio) ? v.han_ngay : ngayVN(bayGio);
   const moi = congNgay(goc, hanhDong === 'mai' ? 1 : 7);
-  await doiHanViec(env, tc, v, moi, bayGio, { nguon: 'telegram', loai: hanhDong === 'mai' ? 'nut_doi_mai' : 'nut_doi_tuan' });
-  return `Đã dời sang ${moi.slice(8, 10)}/${moi.slice(5, 7)}.`;
+  // Bấm Dời trên tin cũ của việc đã đóng là muốn làm tiếp: mở lại trước, nếu không việc đóng chỉ đổi ngày mà không ai thấy.
+  const daDong = Boolean(v.trang_thai) && v.trang_thai !== 'mo';
+  if (daDong) {
+    await env.CSDL.prepare("UPDATE viec SET trang_thai = 'mo', xong_luc = NULL, cap_nhat_luc = ?3 WHERE id = ?1 AND to_chuc_id = ?2").bind(id, tc, bayGio).run();
+    await ghiSuKien(env, tc, id, 'mo_lai', v.tieu_de).catch(() => {});
+    await ghiHanhDong(env, tc, { nguon: 'telegram', loai: 'nut_mo_lai', viecId: id, truoc: v.trang_thai, sau: 'mo', luc: bayGio });
+  }
+  await doiHanViec(env, tc, { ...v, trang_thai: 'mo' }, moi, bayGio, { nguon: 'telegram', loai: hanhDong === 'mai' ? 'nut_doi_mai' : 'nut_doi_tuan' });
+  return `${daDong ? 'Đã mở lại và dời' : 'Đã dời'} sang ${moi.slice(8, 10)}/${moi.slice(5, 7)}.`;
 }
 
 // Đặt hạn mới cho một việc (nút dời hạn, đề xuất của trợ lý). v: { id, han_ngay, trang_thai } đã đọc theo to_chuc_id.

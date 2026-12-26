@@ -117,3 +117,29 @@ test('đồng bộ: sự kiện vừa bị xóa trên Lịch thì không ghi đ�
   assert.deepEqual(Object.keys(g2.suKien), [mat.doc().lich_event_id]);
   assert.equal(g2.suKien[mat.doc().lich_event_id].summary, 'Họp nhóm');
 });
+
+// ---- Việc mở lại ----
+
+test('việc mở lại mà Google Tasks còn ghi xong: mở lại bên Tasks, lượt kéo không đóng lại việc', async () => {
+  const { db, env, doc } = dung({ google_task_xong: 1, can_dong_bo: 0 });
+  const g = googleGia({ suKien: { ev: { id: 'ev', ...gio('2026-12-28', '09:00', '09:30') } }, task: { gt: { id: 'gt', status: 'completed', completed: '2026-12-20T01:00:00Z' } } });
+  await g.chay(env);
+  assert.deepEqual([doc().trang_thai, doc().google_task_xong], ['mo', 0]);
+  assert.deepEqual([g.task.gt.status, g.task.gt.completed], ['needsAction', null]);
+  // Bấm xong bên Tasks sau đó vẫn đóng việc như thường.
+  Object.assign(g.task.gt, { status: 'completed', completed: '2026-12-21T01:00:00Z' });
+  await g.chay(env);
+  assert.deepEqual([doc().trang_thai, doc().google_task_xong], ['xong', 1]);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM viec_su_kien WHERE loai = 'xong'").get().n, 1);
+});
+
+test('việc mở lại: Tasks trả danh sách chưa kịp đổi thì vẫn không đóng; Task không còn thì bỏ qua', async () => {
+  const { env, doc } = dung({ google_task_xong: 1, can_dong_bo: 0 });
+  const g = googleGia({ suKien: { ev: { id: 'ev', ...gio('2026-12-28', '09:00', '09:30') } } });
+  const that = globalThis.fetch;
+  // PATCH báo 404 (Task đã bị xóa), danh sách vẫn còn bản cũ ghi xong.
+  globalThis.fetch = async (u, o = {}) => (String(u).endsWith('/tasks/gt') ? Response.json({ error: { message: 'Not Found' } }, { status: 404 })
+    : Response.json(String(u).includes('/events/') ? g.suKien.ev : { items: [{ id: 'gt', status: 'completed' }] }));
+  try { await dongBoViec(env, 'tc1', 'tok'); } finally { globalThis.fetch = that; }
+  assert.deepEqual([doc().trang_thai, doc().google_task_xong], ['mo', 0]);
+});

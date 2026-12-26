@@ -9,6 +9,7 @@ import { donTepDaXoa } from './xoa-to-chuc.js';
 import { quetDeXuat } from './de-xuat-tro-ly.js';
 import { banTinNgay, baoCaoTuan, cacToChuc, goiYMoi, gioDayDuVN } from './ban-tin.js';
 import { CON_HEN_HOI } from './viec-giao.js';
+import { MO_LAI_SAU_HEN } from './viec-qua-gio.js';
 import { taoIssue } from './github.js';
 import { dongBoGoogle } from './google.js';
 import { docCaiDat, ghiCaiDat, ghiTinHieu } from './hop-tin.js';
@@ -307,8 +308,9 @@ export const CAC_TAC_VU = {
       // PM dặn 17/12/2026: sự kiện lấy từ Lịch (có giờ hay cả ngày) đã qua thì tự đóng, giữ đúng ngày diễn ra.
       // Trừ việc đã giao người khác còn hẹn hỏi lại: đóng thì lời hẹn hỏi lại mất theo.
       // Việc con tách từ cuộc họp mang nguon của việc cha nhưng là việc cần làm: không tự đóng.
+      // Người dùng đã mở lại sau giờ hẹn thì còn việc phải làm: không đóng lần nữa.
       const dkLich = `to_chuc_id = ?1 AND trang_thai = 'mo' AND nguon IN ('lich', 'lich_tlu') AND viec_cha_id IS NULL AND han_ngay IS NOT NULL
-        AND (han_ngay < ?2 OR (han_ngay = ?2 AND (gio_hen IS NULL OR gio_hen <= ?3))) AND NOT ${CON_HEN_HOI}`;
+        AND (han_ngay < ?2 OR (han_ngay = ?2 AND (gio_hen IS NULL OR gio_hen <= ?3))) AND NOT ${CON_HEN_HOI} AND NOT ${MO_LAI_SAU_HEN}`;
       const { results: lichQua } = await env.CSDL.prepare(`SELECT id FROM viec WHERE ${dkLich}`).bind(tc.id, homNay, gioNay).all();
       if (lichQua.length) {
         // Sự kiện ghi trước, cùng một lô với lệnh đóng, để lịch sử luôn phân biệt được việc tự đóng với việc người dùng bấm xong.

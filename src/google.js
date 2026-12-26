@@ -485,19 +485,29 @@ export async function dongBoViec(env, tc, token) {
     await env.CSDL.prepare('UPDATE viec SET google_task_xong = 1 WHERE id = ?1').bind(v.id).run();
   }
 
+  // Việc mở lại ở đây mà bên Tasks còn ghi xong (cờ google_task_xong = 1): mở lại bên đó. Cờ chỉ về 0 sau lượt kéo dưới đây,
+  // vì lượt kéo bỏ qua việc còn cờ, nếu không nó đóng lại đúng việc người dùng vừa mở.
+  const moLai = (await env.CSDL.prepare(
+    `SELECT id, google_task_id FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND google_task_id IS NOT NULL AND google_task_xong = 1 LIMIT 25`,
+  ).bind(tc).all()).results;
+  for (const v of moLai) {
+    await goiGoogle(token, `tasks.googleapis.com/tasks/v1/lists/@default/tasks/${v.google_task_id}`, { method: 'PATCH', body: { status: 'needsAction', completed: null } }).catch((e) => { if (e.trangThai !== 404) throw e; });
+  }
+
   // Việc bấm xong bên Google Tasks thì xong ở đây. Chỉ đọc trạng thái, không đọc tiêu đề nên nhãn không lẫn vào tên việc.
   const moc = await docCaiDat(env, tc, 'google_tasks_moc');
   const q = new URLSearchParams({ showCompleted: 'true', showHidden: 'true', maxResults: '100', ...(moc ? { updatedMin: moc } : {}) });
   const ds = (await goiGoogle(token, `tasks.googleapis.com/tasks/v1/lists/@default/tasks?${q}`)).items || [];
   for (const t of ds.filter((x) => x.status === 'completed')) {
     const kq = await env.CSDL.prepare(
-      `UPDATE viec SET trang_thai = 'xong', xong_luc = ?1, cap_nhat_luc = ?1, google_task_xong = 1 WHERE to_chuc_id = ?2 AND google_task_id = ?3 AND trang_thai = 'mo'`,
+      `UPDATE viec SET trang_thai = 'xong', xong_luc = ?1, cap_nhat_luc = ?1, google_task_xong = 1 WHERE to_chuc_id = ?2 AND google_task_id = ?3 AND trang_thai = 'mo' AND google_task_xong = 0`,
     ).bind(bayGio, tc, t.id).run();
     veLai += kq.meta.changes || 0;
     if (kq.meta.changes) await env.CSDL.prepare(
       `INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, luc) SELECT to_chuc_id, id, 'xong', tieu_de, ?1 FROM viec WHERE to_chuc_id = ?2 AND google_task_id = ?3`,
     ).bind(bayGio, tc, t.id).run().catch(() => {});
   }
+  for (const v of moLai) await env.CSDL.prepare('UPDATE viec SET google_task_xong = 0 WHERE id = ?1 AND to_chuc_id = ?2').bind(v.id, tc).run();
   await ghiCaiDat(env, tc, 'google_tasks_moc', new Date(Date.now() - 5 * 60000).toISOString());
 
   // Nhãn đổi theo ngày (Hôm nay thành Quá hạn), theo trạng thái (Xong) hoặc do cấu hình: đánh dấu việc cần đẩy lại.

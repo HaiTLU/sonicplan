@@ -56,9 +56,14 @@ export function henDaQua(v, bayGio, choGio = 0) {
   if (v.viec_cha_id) return false; // việc con tách từ cuộc họp là việc phải làm
   if (v.giao_cho && v.hoi_lai_ngay && (v.hoi_lai_nhac || '') <= v.hoi_lai_ngay) return false; // còn hẹn hỏi lại, như CON_HEN_HOI ở viec-giao.js
   if (v.tao_luc && Date.parse(v.tao_luc) > het + 3 * GIO_MS) return false; // tạo sau giờ hẹn đã lâu: nhiều khả năng máy đọc nhầm ngày
-  if (v.mo_lai_luc && Date.parse(v.mo_lai_luc) > het) return false; // người dùng mở lại sau giờ hẹn: còn việc phải làm
+  if (v.mo_lai_luc && Date.parse(v.mo_lai_luc) >= sangUTC(v.han_ngay, v.gio_hen || '00:00').getTime()) return false; // như MO_LAI_SAU_HEN
   return LA_LICH.has(v.nguon) || (laCuocHen(v.tieu_de) && !gioLaHanChot(v.tin_goc, v.gio_hen));
 }
+
+// Điều kiện SQL trên bảng viec: người dùng đã mở lại việc từ giờ hẹn trở đi (không ghi giờ thì từ đầu ngày hẹn). Còn việc phải làm nên máy
+// không tự đóng nữa. gio_hen là giờ Việt Nam, luc là giờ UTC.
+export const MO_LAI_SAU_HEN = `EXISTS (SELECT 1 FROM viec_su_kien e WHERE e.to_chuc_id = viec.to_chuc_id AND e.viec_id = viec.id AND e.loai = 'mo_lai'
+  AND e.luc >= strftime('%Y-%m-%dT%H:%M:%fZ', viec.han_ngay || 'T' || COALESCE(viec.gio_hen, '00:00') || ':00', '-7 hours'))`;
 
 // Cột và bảng cho henDaQua. Tin gốc chỉ cần khi việc có giờ, cắt ngắn để không kéo cả thư dài.
 export const COT_HEN = `v.id, v.tieu_de, v.han_ngay, v.gio_hen, v.buoi, v.nguon, v.viec_cha_id, v.giao_cho, v.hoi_lai_ngay, v.hoi_lai_nhac, v.tao_luc,
