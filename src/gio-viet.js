@@ -116,3 +116,6 @@ export function docGio(chu) {
   const [dau, ...khac] = cacMoc.map((_, i) => doMoc(t, cacMoc, i));
   return { ...dau, khac: khac.map((x) => x.gio) };
 }
+
+// Mọi giờ nêu trong chữ, tối đa 6 mốc đầu.
+export const cacGio = (chu) => { const moc = docGio(chu); return moc ? [moc.gio, ...moc.khac] : []; };
