@@ -33,6 +33,37 @@ test('câu xác nhận: thư có lời chào, chữ ký và phần trích thư c
   assert.equal(loai('Em đã nhận được ạ.\n\n-- \nHoa\nĐiện thoại: 0900000000'), 'nhan');
 });
 
+test('câu xác nhận: nêu món đồ nào thì trả kèm món đó, chữ gọi chung thì không; món ngoài danh sách chỉ nhận khi nơi gọi sẽ đối chiếu với tên việc', () => {
+  const vat = (chu, o) => { const x = cauXacNhan(chu, o); return x && (x.vat ?? ''); };
+  for (const [chu, mon] of [['Chị nhận được hợp đồng rồi nhé', 'hợp đồng'], ['Bên em đã nhận được hồ sơ của anh ạ', 'hồ sơ'], ['Chị nhận được bản scan rồi nhé', 'bản scan'], ['Chị thấy danh sách rồi nhé', 'danh sách'],
+    ['Em nhận được file rồi ạ', ''], ['Em nhận được tài liệu anh gửi rồi ạ', ''], ['dạ em mở được link rồi ạ', ''], ['Chị nhận được rồi nhé', '']]) assert.equal(vat(chu), mon, chu);
+  for (const [chu, mon] of [['Em nhận được danh mục sách mới rồi ạ, em cảm ơn anh', 'danh mục sách mới'], ['Đã nhận được danh mục sách mới của em, cảm ơn em', 'danh mục sách mới'], ['Hồ sơ mở lớp chị nhận được rồi nhé', 'hồ sơ mở lớp'],
+    ['Chị nhận được hợp đồng rồi nhé', 'hợp đồng'], ['Chị nhận được rồi nhé', '']]) assert.equal(vat(chu, { vatLa: true }), mon, chu);
+  for (const c of ['Em nhận được danh mục sách mới rồi ạ', 'Hồ sơ mở lớp chị nhận được rồi nhé']) assert.equal(cauXacNhan(c), null, c);
+  for (const c of ['Chị xem được kế hoạch mới rồi nhé', 'Em nhận được danh mục sách mới rồi nhưng thiếu trang 3', 'Khi nhận được danh mục sách mới em báo anh', 'Nhận được danh mục sách mới rồi em báo anh nhé', 'Em chưa nhận được danh mục sách mới ạ',
+    'Em nhận được sách rồi ạ', 'Hồ sơ mở lớp anh nhận được rồi ạ']) assert.equal(cauXacNhan(c, { vatLa: true }), null, c);
+});
+
+// "Anh nhận được file rồi ạ" là người dưới nói với người nghe. "Cô nhận được rồi em ạ" thì vẫn là lời của cô.
+test('câu xác nhận: người nói "ạ" mà chủ ngữ là "anh", "chị", "thầy" thì đó là người nghe', () => {
+  for (const c of ['Anh nhận được file rồi ạ', 'Thầy đã nhận được hồ sơ ạ', 'A nhận được rồi a', 'chị thấy rồi ạ']) assert.equal(loai(c), null, c);
+  for (const c of ['Cô nhận được rồi em ạ', 'Anh nhận được file rồi nhé', 'Ok a, e nhận được rồi a']) assert.equal(loai(c), 'nhan', c);
+});
+
+test('câu xác nhận: phần còn lại của tin (dưới lời kết thư, dưới dòng kẻ, xen giữa đoạn trích, trong lời chào) có nói thêm thì không tính', () => {
+  const TRICH = '\n\nVào Th 5, 24 thg 12, 2026 vào lúc 14:05 An <an@vi-du.vn> đã viết:\n> Em gửi hợp đồng và phụ lục';
+  for (const c of ['Em đã nhận được ạ.\nTrân trọng cảm ơn!\nAnh bổ sung giúp em trang 3 còn thiếu nhé.', 'Em nhận được rồi ạ. Trân trọng. Anh gửi thêm phụ lục giúp em nhé.', 'Em đã nhận được ạ.\n\n-- \nLan\nThư viện cần thêm 2 bản nữa',
+    'Em đã nhận được hợp đồng ạ.\n\nTrân trọng,\nLan\n\nTB: Hợp đồng thiếu chữ ký trang 3, anh gửi lại giúp em.', 'Em đã nhận được ạ.\nTrân trọng,\nLan\nPhòng em mai mới mở cửa', 'Em đã nhận được ạ.\nTrân trọng,\nLan\nGỬI LẠI TRANG 3',
+    'Em đã nhận được ạ.\nTừ trang 5 trở đi bị mất chữ, anh gửi lại giúp em nhé.\nTrân trọng,\nLan - lan@vi-du.vn', 'Em đã nhận được bản scan ạ.\nVào thứ 5 anh gửi em bản cứng nhé.\nTrân trọng,\nLan - lan@vi-du.vn',
+    'Em nhận được rồi ạ.\n-----\nAnh gửi lại trang 3 giúp em', 'Em nhận được rồi ạ.\n_____\nCòn thiếu phụ lục nhé anh', `Em nhận được rồi ạ.${TRICH}\nPhụ lục thì em chưa thấy ạ`, 'Em nhận được rồi ạ.\n> Anh gửi hợp đồng và phụ lục\nPhụ lục thì em chưa thấy ạ',
+    'Em chào thầy em cần bản gốc ạ. Em nhận được bản scan rồi ạ', 'Thưa thầy còn thiếu chữ ký ạ, em nhận được hợp đồng rồi ạ', 'Chào anh em chưa thấy phụ lục. Em nhận được hợp đồng rồi ạ.', 'Chào anh file nhòe quá ạ. Em nhận được rồi ạ',
+    'Trang 3 trắng em ơi. Chị nhận được rồi nhé', 'Lỗi em ơi, chị nhận được file rồi nhé', 'Kính gửi anh Nam còn phụ lục ạ, em nhận được hợp đồng rồi ạ',
+    '---------- Forwarded message ---------\nTừ: Lan <lan@vi-du.vn>\nDate: Th 5, 24 thg 12, 2026 vào lúc 14:05\nSubject: Re: Hợp đồng\nTo: Hoa <hoa@vi-du.vn>\n\nEm nhận được rồi ạ']) assert.equal(loai(c), null, c);
+  for (const c of ['Kính gửi Trung tâm Thông tin thư viện,\nEm đã nhận được ạ.\nTrân trọng,\nThS. Trần Thị Lan\nChuyên viên Phòng Đọc | Thư viện\nĐịa chỉ: Số 1 đường Hoa Sen\nĐT: 0900 000 000 - Email: lan@vi-du.vn\nĐã gửi từ iPhone của tôi',
+    `Dear anh Nam,\nEm nhận được rồi ạ.${TRICH}`, 'Chào chị Lan, em nhận được rồi ạ', 'anh nam ơi, em nhận được rồi ạ', 'Chào cả nhà. Em nhận được rồi ạ. Trân trọng, Lan', 'Em đã nhận được ạ.\n-----Original Message-----\nFrom: An <an@vi-du.vn>\nSent: Thursday, December 24, 2026 2:05 PM\nTo: Lan\n\nEm gửi hợp đồng ạ']) assert.equal(loai(c), 'nhan', c);
+  assert.equal(cauXacNhan('Em đã nhận được ạ.\nTừ trang 5 trở đi mất chữ, anh gửi vào lan@vi-du.vn nhé', { nguon: 'zalo' }), null, 'tin Zalo không có đoạn trích thư');
+});
+
 // Phần lớn "xong rồi" của người khác là nói phần việc của họ.
 test('câu xác nhận: câu của việc khác, câu hỏi, câu nhờ thêm, nhận một phần thì không tính', () => {
   for (const c of ['E xong rồi nhé ạ', 'Chị xử lý xong rồi nha!', 'Xong rồi chú gắn thẻ vào nhé', 'dạ được rồi ạ', 'ok rồi ạ', 'vâng ạ', 'ok a', 'đúng rồi ạ', 'dạ vâng em cảm ơn anh', '',
@@ -45,9 +76,10 @@ test('câu xác nhận: câu của việc khác, câu hỏi, câu nhờ thêm, n
 
 test('câu xác nhận dài bất thường không treo máy', () => {
   for (const c of ['em nhận được rồi ạ '.repeat(5000), `${'\nVào '.repeat(20000)}x`, 'a '.repeat(40000), `On ${'x'.repeat(80000)}`, `cảm ơn${' anh'.repeat(110)} x`, `em nhận được rồi${' a'.repeat(200)} x`,
-    `em nhận được rồi${' em cảm ơn'.repeat(45)} x`, `dear${' anh'.repeat(110)} x`]) {
+    `em nhận được rồi${' em cảm ơn'.repeat(45)} x`, `dear${' anh'.repeat(110)} x`, `em đã nhận được${' a'.repeat(230)} x`, `${'a '.repeat(230)}nhận được rồi x`, `em nhận được rồi\nThân\n${'A'.repeat(450)} x`, `em nhận được rồi${'.\n \t'.repeat(110)}x`]) {
     const tu = performance.now();
     cauXacNhan(c);
+    cauXacNhan(c, { vatLa: true });
     assert.ok(performance.now() - tu < 200, c.slice(0, 20));
   }
 });
@@ -57,8 +89,14 @@ test('loại câu phải hợp với tên việc: "nhận được rồi" chỉ 
   for (const t of ['Rà soát phiếu nhập chị Hoa gửi', 'Kiểm tra lại mẫu phiếu trước khi gửi nhà sách', 'Theo dõi ý kiến chị Hoa', 'Nhờ chị Hoa gửi số liệu', 'Giao Dũng gửi báo cáo']) assert.equal(hopTenViec('nhan', t), false, t);
   assert.equal(hopTenViec('thay', 'Mở quyền truy cập web cho Dũng'), true);
   assert.equal(hopTenViec('thay', 'Gửi lại đường dẫn cho Dũng'), true);
-  assert.equal(hopTenViec('thay', 'Rà soát danh mục'), false);
+  for (const t of ['Rà soát danh mục', 'Kiểm tra số liệu mượn sách giúp chị Hoa', 'Cập nhật số liệu mượn sách']) assert.equal(hopTenViec('thay', t), false, `${t}: mới mở được tệp, việc chưa làm`);
   assert.equal(hopTenViec('xong', 'Rà soát danh mục'), true);
+});
+
+test('câu nêu món đồ thì tên việc phải có đúng món đó, và chỉ có món đó', () => {
+  for (const [ten, vat] of [['Gửi hợp đồng bản cứng cho chị Hoa', 'bản cứng'], ['Gửi báo cáo tháng 12 cho chị Hoa', 'báo cáo'], ['Gửi danh sách khóa hè cho chị Hoa', 'danh sách khoá hè'], ['Soạn công văn và gửi chị Hoa', 'công văn'], ['Gửi phiếu mượn và phiếu trả cho chị Hoa', 'phiếu mượn và phiếu trả']]) assert.equal(hopTenViec('nhan', ten, vat), true, `${ten} | ${vat}`);
+  for (const [ten, vat] of [['Gửi hợp đồng bản cứng cho chị Hoa', 'bản scan'], ['Gửi báo cáo tháng 12 cho chị Hoa', 'hợp đồng'], ['Gửi báo cáo tiến độ cho chị Hoa', 'tiền'], ['Gửi danh sách khóa hè', 'danh sách khóa hè cũ'], ['Gửi hợp đồng và phụ lục cho chị Hoa', 'hợp đồng'],
+    ['Gửi phiếu mượn, phiếu trả cho chị Hoa', 'phiếu mượn'], ['Rà soát hợp đồng chị Hoa gửi', 'hợp đồng']]) assert.equal(hopTenViec('nhan', ten, vat), false, `${ten} | ${vat}`);
 });
 
 // --- Cả luồng: tin tới, AI trả kết quả, máy tự làm rồi báo, người dùng hoàn tác ---
@@ -199,7 +237,7 @@ test('đóng việc: cùng lô còn tin báo thiếu, xin gửi lại thì chỉ
   };
   for (const [ten, [cacTin, tra, tt]] of Object.entries(ca)) {
     const m = moiTruong();
-    const v = m.viec({ ten: TEN });
+    const v = m.viec({ ten: TEN, gui: luc(1) });
     for (const t of cacTin) m.tin({ ...t, da_tach: 0 });
     m.env.tra = tra(v, m.ao(v));
     await tachViecChoToChuc(m.env, 't');
@@ -250,6 +288,57 @@ test('đóng việc: ghi chú chỉ nói "máy đã đóng việc" khi đã đó
   assert.equal((await hoanTacMayLam(m.env, 't', m.may()[0].id)).ok, true);
   assert.doesNotMatch(m.doc(v).ghi_chu, /máy đã đóng việc/);
   assert.match(m.doc(v).ghi_chu, /Cô Hoa đã nhận được file - Zalo của Cô Hoa/);
+});
+
+// Đóng nhầm một việc còn phải làm hại hơn bỏ sót, nên câu phải nói đúng món đồ, đúng người nhận của việc.
+test('đóng việc: câu nói về món khác, việc còn người nhận khác, cuộc hẹn, tin xác nhận có trước lời nhờ thì chỉ gợi ý', async () => {
+  const RO = 'Cô nhận được rồi nhé';
+  const ca = [
+    ['Gửi hợp đồng cho chị Lan bên nhà sách', RO], ['Gửi hợp đồng cho Lan', RO], ['Gửi anh Bình danh sách lớp A', RO], ['Báo anh Bình lịch trực', RO], ['Gửi danh sách lớp A cho cô Hoa và anh Bình', RO], ['Gửi danh sách lớp A cho cô Hoa, Phòng Đọc', RO],
+    ['Gửi thông báo nghỉ lễ cho cả lớp', RO], ['Gửi thư mời cho bạn đọc', RO], ['Gửi thư mời cho thầy cô', RO], ['Gửi hợp đồng cho cô giáo chủ nhiệm', RO], ['Chuyển tiền thù lao cho anh Nguyễn Văn Bình', RO, { nguoi: 'Nguyễn Thị Hoa' }], ['Gửi báo giá cho anh Bình', RO, { nguoi: 'Bính Trần' }],
+    ['Gửi hợp đồng bản cứng cho cô Hoa', 'Cô nhận được bản scan rồi nhé'], ['Gửi báo cáo tháng 12 cho cô Hoa', 'Cô nhận được hợp đồng rồi nhé'], ['Gửi danh mục sách mới cho cô Hoa', 'Cô nhận được danh mục sách cũ rồi nhé'], ['Gửi phiếu mượn và phiếu trả cho cô Hoa', 'Cô nhận được phiếu mượn rồi nhé'],
+    ['Kiểm tra số liệu mượn sách giúp cô Hoa', 'Cô thấy file rồi nhé'], ['Cập nhật số liệu mượn sách giúp cô Hoa', 'Cô xem được rồi nhé'], ['Rà soát danh mục sách cho cô Hoa', 'Việc kia xong rồi em nhé'], ['Gửi danh sách lớp A cho cô Hoa', 'Anh nhận được file rồi ạ'],
+    ['Họp với cô Hoa về hợp đồng', 'Việc này xong rồi em nhé', { han: MAI, gio: '14:00' }],
+    ['Gửi danh sách lớp A cho cô Hoa', RO, { gui: luc(0.01) }, { gui: luc(0.05) }],
+  ];
+  for (const [ten, noi, cu, moi] of ca) {
+    const m = moiTruong();
+    const v = m.viec({ ten, ...cu });
+    await m.nhan({ noi, ...(cu?.nguoi && { nguoi: cu.nguoi }), ...moi }, m.ao(v));
+    assert.deepEqual([m.doc(v).trang_thai, m.may().length], ['mo', 0], `${ten} <- ${noi}`);
+    assert.match(m.doc(v).ghi_chu, /có vẻ đã đủ, anh xem rồi đóng việc/, ten);
+  }
+});
+
+test('đóng việc: câu gọi đúng món đồ, đúng người nhận thì đóng, kể cả khi cuộc trò chuyện còn việc gửi khác', async () => {
+  const ca = [
+    ['Gửi danh mục sách mới cho cô Hoa', 'Cô nhận được danh mục sách mới rồi nhé, cảm ơn em'], ['Gửi danh sách khóa hè cho cô Hoa', 'Danh sách khoá hè cô nhận được rồi nhé'], ['Gửi hợp đồng bản cứng cho cô Hoa', 'Cô nhận được bản cứng rồi em ạ'],
+    ['Gửi lại báo giá cho cô', 'Cô nhận được rồi nhé'], ['Gửi danh sách lớp A và B cho cô Hoa (Phòng Đọc)', 'Cô nhận được rồi nhé'], ['Nộp hồ sơ mở lớp', 'Cô nhận đủ hồ sơ rồi nhé'], ['Gửi cô Hoa hợp đồng của anh Bình', 'Cô nhận được hợp đồng rồi nhé'], ['Gửi báo giá cho anh Bình', 'Anh nhận được rồi nhé', 'Tran Binh'], ['Gửi báo giá cho anh Nguyễn Văn Bình', 'Anh nhận được rồi nhé', 'Bình Nguyễn'],
+  ];
+  for (const [ten, noi, nguoi = 'Cô Hoa'] of ca) {
+    const m = moiTruong();
+    const v = m.viec({ ten, nguoi });
+    await m.nhan({ noi, nguoi }, m.ao(v));
+    assert.equal(m.doc(v).trang_thai, 'xong', `${ten} <- ${noi}`);
+  }
+  const m = moiTruong();
+  const [a, b] = ['Gửi hợp đồng cho cô Hoa', 'Gửi danh mục sách mới cho cô Hoa'].map((ten) => m.viec({ ten }));
+  await m.nhan({ noi: 'Cô nhận được hợp đồng rồi nhé' }, m.ao(b));
+  assert.deepEqual([a, b].map((v) => m.doc(v).trang_thai), ['mo', 'mo'], 'AI chỉ nhầm việc');
+  await m.nhan({ noi: 'Cô nhận được danh mục sách mới rồi nhé' }, m.ao(b, { tien_do: 'Cô Hoa đã nhận danh mục' }));
+  assert.deepEqual([a, b].map((v) => m.doc(v).trang_thai), ['mo', 'xong']);
+});
+
+test('đóng việc: việc đang gộp lời nhờ của người khác thì một người xác nhận chưa đủ; đã hoàn tác lần gộp thì đóng được', async () => {
+  const m = moiTruong();
+  const v = m.viec({ ten: 'Gửi danh sách lớp A' });
+  await m.nhan({ cuoc: 'ca-nhan:binh', nguoi: 'Bình', noi: 'Em gửi anh danh sách lớp A nhé' }, VIEC_MOI({ tieu_de: 'Gửi danh sách lớp A' }));
+  assert.equal(m.may()[0].loai, 'may_gop');
+  await m.nhan({ noi: 'Cô nhận được danh sách rồi nhé' }, m.ao(v));
+  assert.equal(m.doc(v).trang_thai, 'mo');
+  assert.equal((await hoanTacMayLam(m.env, 't', m.may()[0].id)).ok, true);
+  await m.nhan({ noi: 'Cô nhận được file rồi nhé' }, m.ao(v, { tien_do: 'Cô Hoa đã nhận được file' }));
+  assert.equal(m.doc(v).trang_thai, 'xong');
 });
 
 // Dựng theo 12 lần AI ghi "có vẻ đã đủ" mà việc còn phải làm (26/12/2026); tên và lời tin viết mới.

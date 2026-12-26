@@ -15,7 +15,7 @@ import { cat, chuanHoa, doGiong, khungGio, lucVN, ngayVN } from './tien-ich.js';
 import { chonDuAn, docDuAn, ghiSuKien } from './du-an.js';
 import { moTaViec, taoThongBao } from './thong-bao.js';
 import { TOI_DA_MOI_LUOT as TOI_DA_HOI, taoCauHoi, taoCauHoiThem } from './hoi-y-kien.js';
-import { cauXacNhan, chiLichSu, dongViecMay, ghiMayGop, ghiMayXepDuAn, GOI_Y_DONG, hopTenViec, MAY_DA_DONG } from './may-tu-lam.js';
+import { cauXacNhan, chiLichSu, DANG_GOP, dongViecMay, ghiMayGop, ghiMayXepDuAn, GOI_Y_DONG, hopTenViec, MAY_DA_DONG, nguoiNhanKhac } from './may-tu-lam.js';
 import { boGhiHanChot, COT_HEN, coTheLaHen, docViecMo, GHI_HAN_CHOT, ghiHanChot, henDaQua, laCuocHen, laHanChot, laHen, TU_VIEC } from './viec-qua-gio.js';
 
 // Tiêu đề giống từ 80% với một việc đang mở trong 60 ngày (hoặc vừa xong 3 ngày) thì coi là trùng.
@@ -329,17 +329,19 @@ export async function themViec(env, toChucId, viec, { tinNhanId = null, boQuaTru
 }
 
 // Tin này có đủ để máy tự đóng việc không: chính người nhờ nhắn riêng (hoặc gửi thư), cả tin là lời xác nhận, và trong cuộc trò chuyện đó chỉ một việc mở
-// hợp với lời ấy. Đủ thì trả { id, tieu_de, cau }, không thì null và máy chỉ gợi ý. Người dùng chọn mức chặt này ngày 26/12/2026.
+// hợp với lời ấy. Việc đó cũng không được là cuộc hẹn (tới giờ máy tự đóng), không ghi người nhận khác, không đang gộp lời nhờ của người khác, và phải có từ
+// trước câu xác nhận. Đủ thì trả { id, tieu_de, cau }, không thì null và máy chỉ gợi ý. Người dùng chọn mức chặt này ngày 26/12/2026.
 async function xetDong(env, toChucId, viecId, t) {
-  const xn = t.id && ['zalo', 'gmail'].includes(t.nguon) && t.nguoi_gui && t.nguoi_gui !== 'Tôi' ? cauXacNhan(t.noi_dung) : null;
+  const xn = t.id && ['zalo', 'gmail'].includes(t.nguon) && t.nguoi_gui && t.nguoi_gui !== 'Tôi' ? cauXacNhan(t.noi_dung, { nguon: t.nguon, vatLa: true }) : null;
   if (!xn) return null;
   const { results } = await env.CSDL.prepare(
-    `WITH cuoc AS (SELECT id, ${KHOA_HOI_THOAI} AS khoa FROM tin_nhan WHERE to_chuc_id = ?1)
-     SELECT v.id, v.tieu_de, v.giao_cho FROM viec v JOIN cuoc ON cuoc.id = v.tin_nhan_id
+    `WITH cuoc AS (SELECT id, ${KHOA_HOI_THOAI} AS khoa, thoi_diem FROM tin_nhan WHERE to_chuc_id = ?1)
+     SELECT v.id, v.tieu_de, v.giao_cho, cuoc.thoi_diem > ?3 AS co_sau, ${DANG_GOP} AS dang_gop FROM viec v JOIN cuoc ON cuoc.id = v.tin_nhan_id
      WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'mo' AND cuoc.khoa NOT LIKE 'nhom%' AND cuoc.khoa = (SELECT khoa FROM cuoc WHERE id = ?2)`,
-  ).bind(toChucId, t.id).all();
-  const hop = results.filter((v) => !v.giao_cho && hopTenViec(xn.loai, v.tieu_de));
-  return hop.length === 1 && hop[0].id === viecId ? { ...hop[0], cau: xn.cau } : null;
+  ).bind(toChucId, t.id, t.thoi_diem).all();
+  const [v, them] = results.filter((x) => !x.giao_cho && hopTenViec(xn.loai, x.tieu_de, xn.vat));
+  if (them || v?.id !== viecId || v.co_sau || v.dang_gop || laCuocHen(v.tieu_de) || nguoiNhanKhac(v.tieu_de, t.nguoi_gui)) return null;
+  return { id: v.id, tieu_de: v.tieu_de, cau: xn.cau };
 }
 
 // Người kia có nói thêm gì sau câu xác nhận t trong lô này không (gửi sau, hoặc về sau). Chỉ xét cuộc nhắn riêng và thư nên không phải so tên người gửi.
