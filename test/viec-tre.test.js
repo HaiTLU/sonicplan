@@ -337,7 +337,7 @@ test('sáng thứ Hai: việc cất bằng tay còn hạn phía trước thì Gi
   assert.deepEqual([1, 2].map((i) => [doc('de_sau_luc', i), doc('han_ngay', i)]), [[null, '2027-01-15'], [null, '2026-12-30']]);
 });
 
-test('sáng thứ Hai: gửi hỏng giữa chừng thì tuần sau vẫn liệt kê đủ các việc chưa gửi; báo cáo tuần tắt thì không gửi', async () => {
+test('sáng thứ Hai: gửi hỏng giữa chừng thì tuần sau vẫn liệt kê đủ các việc chưa gửi; báo cáo tuần tắt, không có việc mới cất thì không gửi', async () => {
   const cat = vn('2026-12-22', '23:00');
   const { env } = await moiTruong(...Array.from({ length: 12 }, () => ({ han_ngay: '2026-12-01', de_sau_luc: cat })));
   const that = globalThis.fetch;
@@ -348,6 +348,86 @@ test('sáng thứ Hai: gửi hỏng giữa chừng thì tuần sau vẫn liệt 
   assert.deepEqual([...sau[1].text.matchAll(/^\d+\. Nộp báo cáo (\d+)/gm)].map((m) => m[1]), ['11', '12']);
   await ghiCaiDat(env, 't', 'luong_bat_bao-cao-tuan', '0');
   assert.deepEqual(await ghiLai(env, () => baoCaoTuan(env, vn('2027-01-11', '08:00'))), []);
+});
+
+test('danh sách Để sau đi theo mục Dọn cuối ngày: tắt báo cáo tuần thì sáng thứ Hai vẫn nêu, kể cả việc vừa cất sáng nay; tắt mục Dọn thì không nêu', async () => {
+  const T2 = vn('2026-12-28', '08:00');
+  const { db, env, doc } = await moiTruong({ han_ngay: '2026-12-01', de_sau_luc: vn('2026-12-22', '23:00') }, { han_ngay: '2026-12-20' }, { han_ngay: '2026-12-27' });
+  const bat = async (ma, gt) => { for (const { id } of db.prepare('SELECT id FROM to_chuc').all()) await ghiCaiDat(env, id, `luong_bat_${ma}`, gt); };
+  let kq;
+  const chay = (luc) => ghiLai(env, async () => { kq = await baoCaoTuan(env, luc); });
+  await bat('bao-cao-tuan', '0');
+  // Bản tin cùng giờ cũng dọn, nhưng hai tác vụ không chờ nhau: bản tin chưa chạy thì việc 2, vừa đủ ngày cất, vẫn có trong danh sách sáng nay.
+  const goi = await chay(T2);
+  assert.equal(goi.length, 1);
+  assert.match(goi[0].text, /^Mới vào Để sau: 2 việc\. [^]*\n\n1\. Nộp báo cáo 2 \(hạn 20\/12\)\n2\. Nộp báo cáo 1 \(hạn 01\/12\)$/);
+  assert.deepEqual(await chay(vn('2027-01-04', '08:00')).then((ds) => ds.map((g) => g.text)), ['Mới vào Để sau: 1 việc. Các việc này không còn trong danh sách hằng ngày. Giữ là đưa về với hạn ghi trên nút; không bấm thì việc nằm yên trong Để sau.\n\n1. Nộp báo cáo 3 (hạn 27/12)']);
+  assert.match(kq.ghi_chu, /1 việc mới vào Để sau/);
+  assert.deepEqual([await chay(vn('2027-01-11', '08:00')), kq], [[], { bo_qua: true }], 'không có việc mới cất thì thôi');
+  // Tắt mục Dọn cuối ngày: máy không cất việc nào nữa nên cũng không nêu; báo cáo tuần vẫn gửi.
+  db.exec(`UPDATE viec SET de_sau_luc = '${vn('2027-01-12', '10:00')}' WHERE id = 1`);
+  await bat('don-cuoi-ngay', '0');
+  assert.deepEqual([await chay(vn('2027-01-18', '08:00')), kq], [[], { bo_qua: true }]);
+  await bat('bao-cao-tuan', '1');
+  assert.deepEqual((await chay(vn('2027-01-18', '08:00'))).map((g) => g.text.slice(0, 12)), ['Báo cáo tuần']);
+  assert.equal(doc('de_sau_luc', 1), vn('2027-01-12', '10:00'));
+});
+
+test('hai lượt dọn chồng nhau: lượt sau đọc trước khi lượt kia ghi thì việc vẫn chỉ vào Để sau một lần', async () => {
+  const { db, env, doc } = await moiTruong({ han_ngay: '2026-12-01', tao_luc: vn('2026-11-20', '08:00') });
+  const chen = { ...env, CSDL: { ...env.CSDL, batch: async (ds) => { await catDeSau(env, 't', SANG); return env.CSDL.batch(ds); } } };
+  await catDeSau(chen, 't', vn('2026-12-16', '08:01'));
+  assert.deepEqual([db.prepare("SELECT COUNT(*) AS n FROM viec_su_kien WHERE loai = 'de_sau'").get().n, doc('de_sau_luc', 1)], [1, SANG]);
+});
+
+for (const [ten, f, luc, nhan, ghi] of [
+  ['bản tin', banTinNgay, SANG, ['Bản tin sáng'], 'Gửi bản tin cho 1 tổ chức'],
+  ['báo cáo tuần và danh sách Để sau', baoCaoTuan, vn('2026-12-21', '08:00'), ['Báo cáo tuần', 'Mới vào Để sau'], 'Gửi báo cáo tuần cho 1 tổ chức, nêu 1 việc mới vào Để sau'],
+]) {
+  test(`một tổ chức chặn bot thì tổ chức sau vẫn nhận ${ten}; lỗi ghi vào nhật ký chạy, không ai nhận được thì tác vụ báo lỗi`, async () => {
+    const { env } = await moiTruong({ han_ngay: '2026-12-16' }, { to_chuc_id: 't2', han_ngay: '2026-12-16' }, { to_chuc_id: 't2', han_ngay: '2027-01-15', de_sau_luc: vn('2026-12-14', '09:00') });
+    await ghiCaiDat(env, 't2', 'telegram_chat_id', '77');
+    const that = globalThis.fetch;
+    const chay = async (...chan) => {
+      const tin = [];
+      globalThis.fetch = async (_u, o) => {
+        const { chat_id: chat, text } = JSON.parse(o.body);
+        if (chan.includes(chat)) return Response.json({ ok: false, description: 'Forbidden: bot was blocked by the user' }, { status: 403 });
+        tin.push(`${chat} ${/^(Bản tin sáng|Báo cáo tuần|Mới vào Để sau)/.exec(text)?.[0]}`);
+        return Response.json({ ok: true, result: {} });
+      };
+      try { return { tin, ...(await f(env, luc)) }; } finally { globalThis.fetch = that; }
+    };
+    assert.deepEqual(await chay('99'), { tin: nhan.map((t) => `77 ${t}`), so_muc: 1, ghi_chu: `${ghi}, lỗi 1 tổ chức (tổ chức t: Telegram từ chối: Forbidden: bot was blocked by the user)` });
+    await assert.rejects(chay('99', '77'), { message: ['t', 't2'].map((t) => `tổ chức ${t}: Telegram từ chối: Forbidden: bot was blocked by the user`).join('; ') });
+  });
+}
+
+test('báo cáo tuần gửi hỏng thì việc mới vào Để sau vẫn được nêu, lỗi vẫn ghi vào nhật ký chạy', async () => {
+  const { env } = await moiTruong({ han_ngay: '2026-12-01', de_sau_luc: vn('2026-12-22', '23:00') });
+  const that = globalThis.fetch;
+  const nhan = [];
+  globalThis.fetch = async (_u, o) => {
+    const { text } = JSON.parse(o.body);
+    if (/^Báo cáo tuần/.test(text)) return Response.json({ ok: false, description: 'bị từ chối' }, { status: 400 });
+    nhan.push(text.slice(0, 22));
+    return Response.json({ ok: true, result: {} });
+  };
+  let kq;
+  try { kq = await baoCaoTuan(env, vn('2026-12-28', '08:00')); } finally { globalThis.fetch = that; }
+  assert.deepEqual(nhan, ['Mới vào Để sau: 1 việc']);
+  assert.match(kq.ghi_chu, /nêu 1 việc mới vào Để sau, lỗi 1 tổ chức \(tổ chức t: [^)]*bị từ chối\)$/);
+});
+
+test('tên việc rất dài: tin việc trễ và tin Để sau vẫn nêu đủ việc của mọi hàng nút, trong giới hạn của Telegram', async () => {
+  const dai = (i) => `Nộp báo cáo ${i} ${'📎'.repeat(500)}`; // biểu tượng dài hai đơn vị, tên 1 đến 9 bị cắt đúng giữa một biểu tượng
+  const { env } = await moiTruong(...[1, 2, 3, 4, 5].map((i) => ({ tieu_de: dai(i), han_ngay: '2026-12-27' })), ...Array.from({ length: 10 }, (_, i) => ({ tieu_de: dai(i + 6), han_ngay: '2026-12-01', gio_hen: '09:00', de_sau_luc: vn('2026-12-22', '23:00') })));
+  const T2 = vn('2026-12-28', '08:00');
+  for (const [f, dau, so] of [[banTinNgay, /^Việc quá hạn cần chọn/, 5], [baoCaoTuan, /^Mới vào Để sau/, 10]]) {
+    const tin = (await ghiLai(env, () => f(env, T2))).find((g) => dau.test(g.text));
+    assert.deepEqual([tin.nut.length, [...tin.text.matchAll(/^(\d+)\. Nộp báo cáo \d+ 📎+… \(hạn \d\d\/12/gmu)].map((m) => Number(m[1]))], [so, Array.from({ length: so }, (_, i) => i + 1)]);
+    assert.ok(tin.text.length < 3900 && tin.text.isWellFormed(), 'cắt giữa một ký tự ghép thì Telegram từ chối cả tin');
+  }
 });
 
 test('báo cáo tuần: một dòng số việc chưa có hạn mà quá 7 ngày không ai động tới, kèm đường dẫn trang Việc', async () => {

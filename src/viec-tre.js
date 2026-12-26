@@ -1,7 +1,7 @@
 // Hỏi người dùng về việc quá hạn (PM chốt 26/12/2026): máy không tự đổi hạn việc nào. Bản tin 8h nêu tối đa 5 việc trong một tin riêng,
 // mỗi việc một ngày đề nghị và ba nút Đồng ý, Xong, Bỏ. Không bấm thì hạn giữ nguyên, sáng sau hỏi các việc khác trước.
 
-import { congNgay } from './tien-ich.js';
+import { cat, congNgay } from './tien-ich.js';
 import { KHONG_DE_SAU } from './viec-qua-gio.js';
 
 export const TOI_DA_HOI_TRE = 5;
@@ -9,6 +9,9 @@ const DA_HOI = 'hoi_tre'; // dấu trong nhac_da_gui; đổi hạn thì dấu b�
 
 export const ngayNgan = (ngay) => `${ngay.slice(8, 10)}/${ngay.slice(5, 7)}`;
 export const tenVaHan = (v) => `${v.tieu_de}${v.han_ngay ? ` (hạn ${ngayNgan(v.han_ngay)}${v.gio_hen ? ` ${v.gio_hen}` : ''})` : ''}`;
+// Tên trong tin có nút thì cắt ngắn: tin quá dài bị bỏ phần cuối, còn nút mà không còn tên việc. Bỏ cả nửa ký tự ghép (biểu tượng cảm xúc) ở chỗ
+// cắt, còn sót thì Telegram từ chối cả tin.
+const tenNgan = (v) => tenVaHan({ ...v, tieu_de: cat(v.tieu_de, 200).replace(/\p{Cs}/gu, '') });
 
 // Ngày đề nghị cho việc thứ i (từ 0): rải vào các ngày kế tiếp kể từ ngày mai, bỏ Chủ nhật.
 export function deNghiNgay(homNay, i = 0) {
@@ -40,7 +43,7 @@ export function chonViecTre(viec, daHoi, homNay) {
 export function tinViecTre(chon, tong, homNay) {
   const ngay = chon.map((_, i) => deNghiNgay(homNay, i));
   return {
-    chu: `Việc quá hạn cần chọn (${chon.length < tong ? `${chon.length} trên ${tong}` : tong}). Đồng ý là đặt hạn theo ngày đề nghị; không bấm thì hạn giữ nguyên.\n\n${chon.map((v, i) => `${i + 1}. ${tenVaHan(v)} - đề nghị ${ngayNgan(ngay[i])}`).join('\n')}`,
+    chu: `Việc quá hạn cần chọn (${chon.length < tong ? `${chon.length} trên ${tong}` : tong}). Đồng ý là đặt hạn theo ngày đề nghị; không bấm thì hạn giữ nguyên.\n\n${chon.map((v, i) => `${i + 1}. ${tenNgan(v)} - đề nghị ${ngayNgan(ngay[i])}`).join('\n')}`,
     nut: chon.map((v, i) => [
       { text: `${i + 1}. Đồng ý`, callback_data: `v:${v.id}:han:${ngay[i]}` },
       { text: `${i + 1}. Xong`, callback_data: `v:${v.id}:xong` },
@@ -82,7 +85,7 @@ export function tinDeSau(ds, homNay) {
     const so = (i) => t * MOI_TIN + i + 1;
     return {
       viec,
-      chu: `Mới vào Để sau: ${ds.length} việc${soTin > 1 ? ` (tin ${t + 1}/${soTin})` : ''}. Các việc này không còn trong danh sách hằng ngày. Giữ là đưa về với hạn ghi trên nút; không bấm thì việc nằm yên trong Để sau.\n\n${viec.map((v, i) => `${so(i)}. ${tenVaHan(v)}`).join('\n')}`,
+      chu: `Mới vào Để sau: ${ds.length} việc${soTin > 1 ? ` (tin ${t + 1}/${soTin})` : ''}. Các việc này không còn trong danh sách hằng ngày. Giữ là đưa về với hạn ghi trên nút; không bấm thì việc nằm yên trong Để sau.\n\n${viec.map((v, i) => `${so(i)}. ${tenNgan(v)}`).join('\n')}`,
       nut: viec.map((v, i) => [
         { text: `${so(i)}. Giữ, hạn ${ngayNgan(hanGiu(v, i))}`, callback_data: `v:${v.id}:han:${hanGiu(v, i)}` },
         { text: `${so(i)}. Bỏ`, callback_data: `v:${v.id}:bo` },

@@ -320,8 +320,8 @@ export async function catDeSau(env, tc, bayGio) {
   ).bind(tc, congNgay(ngayVN(bayGio), -NGAY_CAT), mocCat(bayGio)).all();
   if (!results.length) return 0;
   await env.CSDL.batch(results.flatMap(({ id }) => [
-    env.CSDL.prepare("INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, luc) SELECT to_chuc_id, id, 'de_sau', tieu_de, ?3 FROM viec WHERE id = ?1 AND to_chuc_id = ?2").bind(id, tc, bayGio),
-    env.CSDL.prepare('UPDATE viec SET de_sau_luc = ?3 WHERE id = ?1 AND to_chuc_id = ?2').bind(id, tc, bayGio),
+    env.CSDL.prepare("INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, luc) SELECT to_chuc_id, id, 'de_sau', tieu_de, ?3 FROM viec WHERE id = ?1 AND to_chuc_id = ?2 AND de_sau_luc IS NULL").bind(id, tc, bayGio),
+    env.CSDL.prepare('UPDATE viec SET de_sau_luc = ?3 WHERE id = ?1 AND to_chuc_id = ?2 AND de_sau_luc IS NULL').bind(id, tc, bayGio),
   ]));
   return results.length;
 }

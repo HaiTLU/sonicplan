@@ -18,7 +18,7 @@ const viec = [
 test('bản tin sáng gồm quá hạn, hôm nay, 3 ngày tới', () => {
   const t = dungBanTin(viec, '2026-10-11', true);
   assert.match(t, /^Bản tin sáng 11\/10/);
-  assert.match(t, /\n\nQuá hạn: 1 việc, nêu ở tin ngay sau\.\n\n/);
+  assert.match(t, /\n\nQuá hạn: 1 việc, nêu ở tin riêng\.\n\n/);
   assert.doesNotMatch(t, /Nộp báo cáo/, 'việc trễ nêu tên ở tin riêng có nút');
   assert.match(t, /Hạn hôm nay \(1\):\n- Gọi đối tác \(hạn 11\/10 14:00\)/);
   assert.match(t, /Đến hạn trong 3 ngày tới \(1\):\n- Duyệt kế hoạch/);
@@ -36,8 +36,8 @@ test('nhắc 17h bỏ khối 3 ngày tới; không có gì thì không gửi', (
 test('quá hạn chỉ ghi số việc: sáng thì trỏ tới tin có nút, chiều thì hẹn sáng mai; không có việc trễ thì không có dòng này', () => {
   const tre = (n) => Array.from({ length: n }, (_, i) => ({ tieu_de: `Việc ${i + 1}`, han_ngay: '2026-10-01', gio_hen: null }));
   const nay = { tieu_de: 'Gọi đối tác', han_ngay: '2026-10-11', gio_hen: null };
-  assert.match(dungBanTin([...tre(8), nay], '2026-10-11', true), /\nQuá hạn: 8 việc, nêu 5 việc ở tin ngay sau\.\n/);
-  assert.match(dungBanTin([...tre(5), nay], '2026-10-11', true), /\nQuá hạn: 5 việc, nêu ở tin ngay sau\.\n/);
+  assert.match(dungBanTin([...tre(8), nay], '2026-10-11', true), /\nQuá hạn: 8 việc, nêu 5 việc ở tin riêng\.\n/);
+  assert.match(dungBanTin([...tre(5), nay], '2026-10-11', true), /\nQuá hạn: 5 việc, nêu ở tin riêng\.\n/);
   assert.match(dungBanTin([...tre(8), nay], '2026-10-11', false), /\nQuá hạn: 8 việc, sáng mai nêu tiếp\.$/);
   for (const sang of [true, false]) assert.doesNotMatch(dungBanTin([nay], '2026-10-11', sang), /Quá hạn/);
 });
