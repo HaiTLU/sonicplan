@@ -13,11 +13,12 @@ import { docHoSo, ghiNhoChoAi, nguCanhNgay } from './ghi-nho.js';
 import { docGoiYLoiDan } from './loi-dan-tuan.js';
 import { laViecRo } from './viec.js';
 import { dsDangCho, tinDangCho } from './dang-cho.js';
-import { CON_HEN_HOI, nhacViecGiao } from './viec-giao.js';
+import { nhacViecGiao } from './viec-giao.js';
 import { khoiClaudeDem } from './giao-claude.js';
 import { khoiLich, lichHomNay } from './lich-hom-nay.js';
 import { baoToChuc, baoToChucNut } from './telegram.js';
 import { congNgay, doGiong, gioVN, ngayVN } from './tien-ich.js';
+import { docViecMo, xepDeDoc } from './viec-qua-gio.js';
 
 export async function cacToChuc(env) {
   const { results } = await env.CSDL.prepare('SELECT id, ten FROM to_chuc').all();
@@ -26,7 +27,10 @@ export async function cacToChuc(env) {
 
 const ngayNgan = (ngay) => `${ngay.slice(8, 10)}/${ngay.slice(5, 7)}`;
 const dongViec = (v) => `- ${v.tieu_de}${v.han_ngay ? ` (hạn ${ngayNgan(v.han_ngay)}${v.gio_hen ? ` ${v.gio_hen}` : ''})` : ''}`;
-const khoi = (tieuDe, ds) => (ds.length ? `${tieuDe} (${ds.length}):\n${ds.map(dongViec).join('\n')}` : '');
+const khoi = (tieuDe, ds, toiDa = Infinity) => (ds.length
+  ? [`${tieuDe} (${ds.length}):`, ...ds.slice(0, toiDa).map(dongViec), ...(ds.length > toiDa ? [`- và ${ds.length - toiDa} việc khác, xem trang Việc`] : [])].join('\n')
+  : '');
+const TOI_DA_QUA_HAN = 5; // PM dặn 26/12/2026: mỗi sáng chỉ nêu vài việc trễ, việc có sao và việc mới trễ trước
 
 // "HH:mm dd/MM" theo giờ Việt Nam.
 export function gioDayDuVN(iso) {
@@ -40,23 +44,14 @@ export function gioDayDuVN(iso) {
 export function dungBanTin(viec, homNay, buoiSang, luuY = '', lich = null) {
   const tenLich = new Set((buoiSang && lich ? lich : []).map((d) => d.ten.toLowerCase()));
   viec = viec.filter((v) => !(v.han_ngay === homNay && String(v.nguon || '').startsWith('lich') && tenLich.has(String(v.tieu_de).replace(/\s+/g, ' ').trim().toLowerCase())));
-  const co = viec.filter((v) => v.han_ngay).sort((a, b) => a.han_ngay.localeCompare(b.han_ngay));
+  const co = xepDeDoc(viec.filter((v) => v.han_ngay), homNay);
   const qua = co.filter((v) => v.han_ngay < homNay);
   const nay = co.filter((v) => v.han_ngay === homNay);
   const sap = co.filter((v) => v.han_ngay > homNay && v.han_ngay <= congNgay(homNay, 3));
-  const cacKhoi = [buoiSang ? khoiLich(lich) : '', khoi('Quá hạn', qua), khoi('Hạn hôm nay', nay), buoiSang ? khoi('Đến hạn trong 3 ngày tới', sap) : ''].filter(Boolean);
+  const cacKhoi = [buoiSang ? khoiLich(lich) : '', khoi('Quá hạn', qua, TOI_DA_QUA_HAN), khoi('Hạn hôm nay', nay), buoiSang ? khoi('Đến hạn trong 3 ngày tới', sap) : ''].filter(Boolean);
   if (!cacKhoi.length) return '';
   if (buoiSang && luuY) cacKhoi.push(`Lưu ý từ tin mới:\n${luuY}`);
   return `${buoiSang ? `Bản tin sáng ${ngayNgan(homNay)}` : 'Việc còn mở cuối ngày'}\n\n${cacKhoi.join('\n\n')}`;
-}
-
-export const SO_LAN_DOI_NHAC = 3;
-
-// Khối "Đã dời nhiều lần" trong bản tin sáng. viec: [{ tieu_de, han_goc, so_lan_doi }].
-export function khoiDoiNhieu(viec) {
-  if (!viec?.length) return '';
-  const dong = viec.map((v) => `- ${v.tieu_de} (dời ${v.so_lan_doi} lần${v.han_goc ? `, hạn gốc ${ngayNgan(v.han_goc)}` : ''})`);
-  return `Đã tự dời từ ${SO_LAN_DOI_NHAC} lần, đến hạn mà chưa xong thì 23h tự đánh dấu xong (muốn giữ thì đổi hạn):\n${dong.join('\n')}`;
 }
 
 export async function banTinNgay(env, bayGio, { ep = false } = {}) {
@@ -69,9 +64,7 @@ export async function banTinNgay(env, bayGio, { ep = false } = {}) {
     const sang = ep || gio === lg.nguong.gio_ban_tin;
     if (!lg.bat['ban-tin'] || (!sang && gio !== lg.nguong.gio_nhac_chieu)) continue;
     coGio = true;
-    const { results } = await env.CSDL.prepare(
-      `SELECT tieu_de, han_ngay, gio_hen, nguon FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND han_ngay IS NOT NULL`,
-    ).bind(tc.id).all();
+    const viecMo = await docViecMo(env, tc.id, bayGio, 'v.uu_tien');
     let luuY = '';
     if (sang) {
       try {
@@ -80,20 +73,7 @@ export async function banTinNgay(env, bayGio, { ep = false } = {}) {
       } catch { /* bỏ qua phân tích hỏng */ }
     }
     const lich = sang ? await lichHomNay(env, tc.id, homNay).catch((e) => { console.error('Lịch hôm nay lỗi', e); return null; }) : null;
-    let noiDung = dungBanTin(results, homNay, sang, luuY, lich);
-    // Việc tự dời từ 3 lần: nhắc riêng buổi sáng để người dùng quyết giữ, đổi hạn hay bỏ.
-    // Khối phụ lỗi (ví dụ cơ sở dữ liệu chưa có cột mới) thì bỏ khối đó, bản tin vẫn gửi.
-    if (sang) {
-      try {
-        const { results: doiNhieu } = await env.CSDL.prepare(
-          `SELECT tieu_de, han_goc, so_lan_doi FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND so_lan_doi >= ?2 AND NOT ${CON_HEN_HOI} ORDER BY so_lan_doi DESC LIMIT 8`,
-        ).bind(tc.id, SO_LAN_DOI_NHAC).all();
-        const khoiDoi = khoiDoiNhieu(doiNhieu);
-        if (khoiDoi) noiDung = noiDung ? `${noiDung}\n\n${khoiDoi}` : `Bản tin sáng ${ngayNgan(homNay)}\n\n${khoiDoi}`;
-      } catch (e) {
-        console.error('Khối việc dời nhiều lần lỗi', e);
-      }
-    }
+    let noiDung = dungBanTin(viecMo, homNay, sang, luuY, lich);
     if (sang) {
       const khoiClaude = await khoiClaudeDem(env, tc.id, bayGio).catch((e) => { console.error('Khối Claude đêm qua lỗi', e); return ''; });
       if (khoiClaude) noiDung = noiDung ? `${noiDung}\n\n${khoiClaude}` : `Bản tin sáng ${ngayNgan(homNay)}\n\n${khoiClaude}`;
@@ -104,13 +84,12 @@ export async function banTinNgay(env, bayGio, { ep = false } = {}) {
     // Kế hoạch trong ngày do AI lập; AI lỗi thì bản tin vẫn gửi như cũ.
     if (sang && noiDung) {
       try {
-        const [moRong, gn] = await Promise.all([
-          env.CSDL.prepare(`SELECT tieu_de, han_ngay, gio_hen, uu_tien FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' ORDER BY han_ngay IS NULL, han_ngay, gio_hen LIMIT 40`).bind(tc.id).all(),
-          ghiNhoChoAi(env, tc.id, results.map((v) => v.tieu_de).join(' ')),
-        ]);
+        const gn = await ghiNhoChoAi(env, tc.id, viecMo.filter((v) => v.han_ngay).map((v) => v.tieu_de).join(' '));
         const homQua = ngayVN(new Date(Date.parse(bayGio) - 86400000).toISOString());
         const nhatKy = [...(await nguCanhNgay(env, tc.id, homQua, 1200)), ...(await nguCanhNgay(env, tc.id, homNay, 600))];
-        const keHoach = await keHoachNgayAi(env, moRong.results, [...gn, ...nhatKy], homNay, { ngoai: await docTichHop(env, tc.id, 'ai'), tram: tramCodex(tc.id), hoSo: await docHoSo(env, tc.id) });
+        // Việc trễ đưa AI chỉ gồm các việc bản tin vừa nêu, để kế hoạch ngày không nêu thêm việc trễ khác.
+        const treBo = new Set(viecMo.filter((v) => v.han_ngay && v.han_ngay < homNay).slice(TOI_DA_QUA_HAN));
+        const keHoach = await keHoachNgayAi(env, viecMo.filter((v) => !treBo.has(v)).slice(0, 40), [...gn, ...nhatKy], homNay, { ngoai: await docTichHop(env, tc.id, 'ai'), tram: tramCodex(tc.id), hoSo: await docHoSo(env, tc.id) });
         if (keHoach) noiDung += `\n\nKế hoạch hôm nay:\n${keHoach}`;
       } catch (e) {
         console.error('Lập kế hoạch ngày lỗi', e);
@@ -150,14 +129,13 @@ export async function baoCaoTuan(env, bayGio, { ep = false } = {}) {
     coGio = true;
     const dem = (dieuKien, ...thamSo) =>
       env.CSDL.prepare(`SELECT COUNT(*) AS n FROM viec WHERE to_chuc_id = ?1 AND ${dieuKien}`).bind(tc.id, ...thamSo).first().then((r) => r.n);
-    const [xong, mo, qua, tuTin, loiGoiY] = await Promise.all([
+    const viecMo = await docViecMo(env, tc.id, bayGio, `v.ghi_chu LIKE '%[Gợi ý: lỗi%[Gợi ý: lỗi%' AS hong_goi_y`);
+    const hongGoiY = viecMo.filter((v) => v.hong_goi_y).slice(0, 5);
+    const treNhatTruoc = viecMo.filter((v) => v.han_ngay && v.han_ngay < homNay).sort((a, b) => a.han_ngay.localeCompare(b.han_ngay));
+    const [mo, qua] = [viecMo.length, treNhatTruoc.length];
+    const [xong, tuTin] = await Promise.all([
       dem(`trang_thai = 'xong' AND xong_luc >= ?2`, tuan),
-      dem(`trang_thai = 'mo'`),
-      dem(`trang_thai = 'mo' AND han_ngay < ?2`, homNay),
       dem(`tin_nhan_id IS NOT NULL AND tao_luc >= ?2`, tuan),
-      env.CSDL.prepare(
-        `SELECT tieu_de FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND ghi_chu LIKE '%[Gợi ý: lỗi%[Gợi ý: lỗi%' LIMIT 5`,
-      ).bind(tc.id).all(),
     ]);
     const zalo = await env.CSDL.prepare(`SELECT lan_cuoi FROM tin_hieu WHERE to_chuc_id = ?1 AND nguon = 'zalo'`).bind(tc.id).first();
     let tinHieu = 'chưa có dữ liệu';
@@ -175,16 +153,15 @@ export async function baoCaoTuan(env, bayGio, { ep = false } = {}) {
       '',
       `Zalo: tín hiệu lần cuối ${tinHieu}`,
     ];
-    if (loiGoiY.results.length) dong.push('', `Việc AI không soạn được gợi ý (${loiGoiY.results.length}): ${loiGoiY.results.map((v) => v.tieu_de).join('; ')}`);
+    if (hongGoiY.length) dong.push('', `Việc AI không soạn được gợi ý (${hongGoiY.length}): ${hongGoiY.map((v) => v.tieu_de).join('; ')}`);
     // Phân tích tuần do AI viết từ số liệu thật; lỗi thì báo cáo vẫn gửi phần số liệu.
     try {
-      const [muon, quaHan, nguoi, duAn] = await env.CSDL.batch([
+      const [muon, nguoi, duAn] = await env.CSDL.batch([
         env.CSDL.prepare(`SELECT tieu_de FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'xong' AND xong_luc >= ?2 AND han_ngay IS NOT NULL AND date(datetime(xong_luc, '+7 hours')) > han_ngay LIMIT 8`).bind(tc.id, tuan),
-        env.CSDL.prepare(`SELECT tieu_de FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND han_ngay < ?2 ORDER BY han_ngay LIMIT 8`).bind(tc.id, homNay),
         env.CSDL.prepare(`SELECT t.nguoi_gui AS ten, COUNT(*) AS so FROM viec v JOIN tin_nhan t ON t.id = v.tin_nhan_id WHERE v.to_chuc_id = ?1 AND v.tao_luc >= ?2 AND COALESCE(t.nguoi_gui, '') <> '' GROUP BY t.nguoi_gui ORDER BY so DESC LIMIT 4`).bind(tc.id, tuan),
         env.CSDL.prepare(`SELECT tieu_de FROM ghi_nho WHERE to_chuc_id = ?1 AND loai = 'du_an' AND thay_the_boi IS NULL AND cap_nhat_luc < ?2 LIMIT 6`).bind(tc.id, tuan),
       ]);
-      const pt = await phanTichTuanAi(env, { xong, mo, qua, xong_muon: muon.results.map((v) => v.tieu_de), qua_han: quaHan.results.map((v) => v.tieu_de), nguoi_giao_nhieu_viec: nguoi.results, du_an_khong_cap_nhat_tuan_nay: duAn.results.map((v) => v.tieu_de) }, { ngoai: await docTichHop(env, tc.id, 'ai'), tram: tramCodex(tc.id), hoSo: await docHoSo(env, tc.id) });
+      const pt = await phanTichTuanAi(env, { xong, mo, qua, xong_muon: muon.results.map((v) => v.tieu_de), qua_han: treNhatTruoc.slice(0, 8).map((v) => v.tieu_de), nguoi_giao_nhieu_viec: nguoi.results, du_an_khong_cap_nhat_tuan_nay: duAn.results.map((v) => v.tieu_de) }, { ngoai: await docTichHop(env, tc.id, 'ai'), tram: tramCodex(tc.id), hoSo: await docHoSo(env, tc.id) });
       if (pt) dong.push('', `Phân tích:\n${pt}`);
     } catch (e) {
       console.error('Phân tích tuần lỗi', e);

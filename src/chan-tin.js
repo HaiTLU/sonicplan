@@ -14,6 +14,12 @@ const KHOP_CHAN = `EXISTS (SELECT 1 FROM nguon_chan c WHERE c.to_chuc_id = tin_n
         ELSE COALESCE(tin_nhan.nguoi_gui, '') END)
   OR (c.loai = 'dia_chi' AND (lower(tin_nhan.nguoi_gui) = c.gia_tri OR lower(tin_nhan.nguoi_gui) LIKE '%<' || c.gia_tri || '>'))))`;
 
+// Thư nhắc sự kiện của Lịch Google ("Thông báo: Họp khoa @ ..."): sự kiện đã có trong Lịch, đọc nữa là sinh thêm việc trùng (PM dặn 26/12/2026).
+// Thư mời và thư báo đổi lịch từ cùng địa chỉ vẫn đọc. Không gộp vào KHOP_CHAN: chanNguon dùng điều kiện đó để hủy việc cũ.
+const THU_NHAC_LICH = `(tin_nhan.nguon = 'gmail'
+  AND (lower(COALESCE(tin_nhan.nguoi_gui, '')) = 'calendar-notification@google.com' OR lower(COALESCE(tin_nhan.nguoi_gui, '')) LIKE '%<calendar-notification@google.com>')
+  AND (COALESCE(tin_nhan.tieu_de, '') LIKE 'Thông báo:%' OR COALESCE(tin_nhan.tieu_de, '') LIKE 'Notification:%'))`;
+
 export function diaChiTuNguoiGui(chu) {
   const s = String(chu || '');
   const trongNgoac = s.match(/<([^<>\s]+@[^<>\s]+)>/)?.[1];
@@ -48,11 +54,11 @@ export function kiemChan(than) {
   return { chan: { nguon, loai, gia_tri: loai === 'dia_chi' ? giaTri.toLowerCase() : giaTri, nhan } };
 }
 
-// Tin mới về mà thuộc nguồn đã chặn thì ẩn ngay và đánh dấu đã tách, để không qua AI. Trả true nếu bị ẩn.
+// Tin mới về mà thuộc nguồn đã chặn, hoặc là thư nhắc của Lịch Google, thì ẩn ngay và đánh dấu đã tách, để không qua AI. Trả true nếu bị ẩn.
 export async function anTinNeuBiChan(env, toChucId, tinId) {
   if (!tinId) return false;
   const kq = await env.CSDL.prepare(
-    `UPDATE tin_nhan SET an = 1, da_xem = 1, da_tach = 1 WHERE id = ?1 AND to_chuc_id = ?2 AND ${KHOP_CHAN}`,
+    `UPDATE tin_nhan SET an = 1, da_xem = 1, da_tach = 1 WHERE id = ?1 AND to_chuc_id = ?2 AND (${THU_NHAC_LICH} OR ${KHOP_CHAN})`,
   ).bind(tinId, toChucId).run();
   return Boolean(kq.meta.changes);
 }
@@ -85,6 +91,6 @@ export async function chanNguon(env, toChucId, chan) {
 export async function boChan(env, toChucId, id) {
   const xoa = await env.CSDL.prepare('DELETE FROM nguon_chan WHERE id = ?1 AND to_chuc_id = ?2').bind(id, toChucId).run();
   if (!xoa.meta.changes) return null;
-  const hien = await env.CSDL.prepare(`UPDATE tin_nhan SET an = 0 WHERE to_chuc_id = ?1 AND an = 1 AND NOT ${KHOP_CHAN}`).bind(toChucId).run();
+  const hien = await env.CSDL.prepare(`UPDATE tin_nhan SET an = 0 WHERE to_chuc_id = ?1 AND an = 1 AND NOT ${THU_NHAC_LICH} AND NOT ${KHOP_CHAN}`).bind(toChucId).run();
   return { hien_tin: hien.meta.changes };
 }

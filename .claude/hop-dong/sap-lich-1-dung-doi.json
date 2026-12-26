@@ -1,0 +1,26 @@
+{
+  "id": "sap-lich-1-dung-doi",
+  "muc_dich": "PM 26/12/2026: 23h không đổi hạn việc nữa; bản tin và trợ lý không đưa lại cuộc hẹn đã qua; bỏ qua thư nhắc của Lịch Google; lần sửa dữ liệu không vào lịch sử học",
+  "duong_dan_duoc_sua": [
+    "src/*",
+    "test/*",
+    "public/*",
+    "CHANGELOG.md",
+    "DECISIONS.md",
+    "spec.md"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 15,
+    "phut": 90,
+    "loai": "lon"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-26T04:49:56"
+}

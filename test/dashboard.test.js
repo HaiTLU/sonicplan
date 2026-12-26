@@ -9,11 +9,11 @@ function setup() {
  const call=(path,method='GET',body,session=phien)=>xuLyDashboard(new Request('https://example.com'+path,{method,...(body===undefined?{}:{body:JSON.stringify(body)})}),env,session,new URL('https://example.com'+path));
  return {db,env,phien,call};
 }
-test('dashboard việc: lọc dự án và tổ chức, việc quá hạn lên trước',async()=>{
+test('dashboard việc: lọc dự án và tổ chức, việc hôm nay lên trước, rồi việc quá hạn',async()=>{
  const {db,call}=setup(); const now=new Date().toISOString();
  db.prepare('INSERT INTO du_an(id,to_chuc_id,ten,tao_luc) VALUES (?,?,?,?)').run(9,'a','Dự án',now);
  for(const [tc,title,date,project,priority] of [['a','Hôm nay',ngayVN(),9,'cao'],['a','Quá hạn','2000-01-01',null,'thap'],['b','Bí mật','2000-01-01',null,'cao']]) db.prepare('INSERT INTO viec(to_chuc_id,tieu_de,han_ngay,du_an_id,uu_tien,tao_luc,cap_nhat_luc) VALUES (?,?,?,?,?,?,?)').run(tc,title,date,project,priority,now,now);
- let r=await (await call('/api/dashboard/core')).json(); assert.deepEqual(r.viec.map(x=>x.tieu_de),['Quá hạn','Hôm nay']); assert.equal(r.so_lieu.viec_mo,2);
+ let r=await (await call('/api/dashboard/core')).json(); assert.deepEqual(r.viec.map(x=>x.tieu_de),['Hôm nay','Quá hạn']); assert.equal(r.so_lieu.viec_mo,2);
  r=await (await call('/api/dashboard/core?du_an=none')).json(); assert.equal(r.viec.length,1); assert.equal(r.so_lieu.viec_mo,1);
  r=await (await call('/api/dashboard/core?du_an=9')).json(); assert.equal(r.viec[0].du_an_ten,'Dự án');
  assert.equal((await call('/api/dashboard/core?du_an=9%20OR%201')).status,400);

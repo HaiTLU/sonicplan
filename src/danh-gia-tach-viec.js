@@ -2,6 +2,8 @@
 // Việc AI tách = nguồn khác "tay". Mỗi lần người dùng hủy, đổi nhóm, đổi dự án, sửa hạn là một lần AI làm chưa đúng.
 // Sự kiện lấy từ viec_su_kien (huy, doi_nhom, doi_du_an, sua_han) mà src/api/viec.js ghi lúc người dùng sửa việc.
 
+import { laSuaDuLieu } from './nhat-ky-hanh-dong.js';
+
 export const NGUONG_TACH_VIEC = { dung_viec: 0.9, dung_nguoi: 0.85, dung_du_an: 0.85, dung_han: 0.85, claude_dat: 0.7 };
 const TOI_THIEU_MAU = 5; // dưới số này chưa đủ dữ liệu để kết luận
 const HAN_SUA_SOM_MS = 24 * 3600000; // sửa hạn trong 24 giờ đầu mới tính là AI đọc sai hạn
@@ -15,16 +17,23 @@ export async function tinhChatLuongTachViec(env, tc, { tu, den }) {
     `SELECT id, du_an_id, han_goc, tao_luc FROM viec WHERE to_chuc_id = ?1 AND COALESCE(nguon, 'tay') <> 'tay' AND tao_luc >= ?2 AND tao_luc < ?3`,
   ).bind(tc, tu, den).all();
   const { results: sk } = await env.CSDL.prepare(
-    `SELECT e.viec_id, e.loai, e.noi_dung, e.luc, v.tao_luc FROM viec_su_kien e JOIN viec v ON v.id = e.viec_id
+    `SELECT e.viec_id, e.loai, e.noi_dung, e.luc, e.ly_do, v.tao_luc FROM viec_su_kien e JOIN viec v ON v.id = e.viec_id
      WHERE v.to_chuc_id = ?1 AND COALESCE(v.nguon, 'tay') <> 'tay' AND v.tao_luc >= ?2 AND v.tao_luc < ?3 AND e.loai IN ('huy', 'doi_nhom', 'doi_du_an', 'sua_han')`,
   ).bind(tc, tu, den).all();
-  const tap = (loai, loc = () => true) => new Set(sk.filter((e) => e.loai === loai && loc(e)).map((e) => e.viec_id));
+  const tap = (loai, loc = () => true) => new Set(sk.filter((e) => e.loai === loai && !laSuaDuLieu(e.ly_do) && loc(e)).map((e) => e.viec_id));
+  // Mẫu số: việc có chi tiết đang xét. Việc chỉ do lần dọn dữ liệu đổi thì không nói gì về AI, bỏ khỏi cả hai phía.
+  const mau = (loai, sai, co = () => true) => {
+    const don = new Set(sk.filter((e) => e.loai === loai && laSuaDuLieu(e.ly_do)).map((e) => e.viec_id));
+    return viec.filter((v) => sai.has(v.id) || (co(v) && !don.has(v.id))).length;
+  };
   const huy = tap('huy', (e) => !BO_LOAI_HUY.test(e.noi_dung || ''));
   const doiNhom = tap('doi_nhom');
   const doiDuAn = tap('doi_du_an');
   const suaHan = tap('sua_han', (e) => Date.parse(e.luc) - Date.parse(e.tao_luc) <= HAN_SUA_SOM_MS);
-  const coDuAn = viec.filter((v) => v.du_an_id || doiDuAn.has(v.id)).length;
-  const coHan = viec.filter((v) => v.han_goc || suaHan.has(v.id)).length;
+  const soHuy = mau('huy', huy);
+  const soNhom = mau('doi_nhom', doiNhom);
+  const coDuAn = mau('doi_du_an', doiDuAn, (v) => v.du_an_id);
+  const coHan = mau('sua_han', suaHan, (v) => v.han_goc);
   const { results: luot } = await env.CSDL.prepare(
     `SELECT danh_gia FROM luot_claude WHERE to_chuc_id = ?1 AND lo_id IS NULL AND trang_thai = 'xong' AND danh_gia IS NOT NULL AND tao_luc >= ?2 AND tao_luc < ?3`,
   ).bind(tc, tu, den).all();
@@ -38,8 +47,8 @@ export async function tinhChatLuongTachViec(env, tc, { tu, den }) {
     tu, den,
     so_viec_ai: viec.length,
     chi_so: [
-      dong('dung_viec', 'Đúng việc (không bị hủy)', huy.size, viec.length, NGUONG_TACH_VIEC.dung_viec, ty(huy.size, viec.length)),
-      dong('dung_nguoi', 'Đúng người làm (không bị đổi nhóm)', doiNhom.size, viec.length, NGUONG_TACH_VIEC.dung_nguoi, ty(doiNhom.size, viec.length)),
+      dong('dung_viec', 'Đúng việc (không bị hủy)', huy.size, soHuy, NGUONG_TACH_VIEC.dung_viec, ty(huy.size, soHuy)),
+      dong('dung_nguoi', 'Đúng người làm (không bị đổi nhóm)', doiNhom.size, soNhom, NGUONG_TACH_VIEC.dung_nguoi, ty(doiNhom.size, soNhom)),
       dong('dung_du_an', 'Đúng dự án (không bị đổi dự án)', doiDuAn.size, coDuAn, NGUONG_TACH_VIEC.dung_du_an, ty(doiDuAn.size, coDuAn)),
       dong('dung_han', 'Đúng hạn (không sửa trong 24 giờ đầu)', suaHan.size, coHan, NGUONG_TACH_VIEC.dung_han, ty(suaHan.size, coHan)),
       dong('claude_dat', 'Claude làm đạt (PM bấm Đạt)', dat, luot.length, NGUONG_TACH_VIEC.claude_dat, luot.length ? dat / luot.length : null),

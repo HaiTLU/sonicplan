@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { d1, dungCsdl } from './csdl-thu.js';
 import { CONG_CU, coMaMcp, goMaMcp, nhanMcp, taoMaMcp } from '../src/mcp.js';
 import { hanMucDuongDan } from '../src/gioi-han.js';
+import { docViecDaSua } from '../src/viec.js';
 
 function moi() {
   const db = dungCsdl();
@@ -97,6 +98,16 @@ test('MCP: tạo, đọc, sửa việc chỉ trong tổ chức của mã', async
   assert.equal((await goiCc(env, dB, 'sonicplan_sua_viec', { id, trang_thai: 'mo' })).isError, true);
   assert.equal(db.prepare('SELECT trang_thai FROM viec WHERE id = ?').get(id).trang_thai, 'xong');
   assert.equal((await goiCc(env, dB, 'sonicplan_ds_viec', { trang_thai: 'xong' })).du_lieu.viec.length, 0);
+});
+
+test('MCP: sửa việc với lý do mở đầu "[Sửa dữ liệu]" thì AI không học theo; nhãn nằm giữa câu thì vẫn học', async () => {
+  for (const [lyDo, so] of [['[Sửa dữ liệu] Trùng việc #12', 0], ['Không cần nữa', 1], ['Nhầm với [Sửa dữ liệu] tuần trước', 1]]) {
+    const { env, db } = moi();
+    const d = `/nhan/mcp/${await taoMaMcp(env, 'a')}`;
+    db.prepare("INSERT INTO viec (id, to_chuc_id, tieu_de, trang_thai, nguon, tao_luc, cap_nhat_luc) VALUES (5, 'a', 'Việc trùng', 'mo', 'zalo', ?, 'x')").run(new Date(Date.now() - 3600000).toISOString());
+    assert.equal((await goiCc(env, d, 'sonicplan_sua_viec', { id: 5, trang_thai: 'huy', ly_do: lyDo })).isError, undefined);
+    assert.equal((await docViecDaSua(env, 'a', 50)).length, so, lyDo);
+  }
 });
 
 test('MCP: đọc tin, tổng quan, dự án, ghi nhớ; tin của tổ chức khác không lộ', async () => {

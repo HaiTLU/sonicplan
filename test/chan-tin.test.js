@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { anTinNeuBiChan, boChan, chanNguon, danhSachChan, diaChiTuNguoiGui, kiemChan, tuyChonChan } from '../src/chan-tin.js';
+import { luuTin } from '../src/hop-tin.js';
+import { d1, dungCsdl } from './csdl-thu.js';
 
 function csdlGia() {
   const db = new DatabaseSync(':memory:');
@@ -82,6 +84,41 @@ test('bỏ chặn: tin hiện lại, trừ tin vẫn thuộc nguồn khác còn 
   assert.equal(an(env, 4), 0);
   assert.equal(await boChan(env, 't', 999), null);
   assert.equal((await danhSachChan(env, 't')).length, 0);
+});
+
+test('thư nhắc của Lịch Google bị ẩn ngay khi về, không qua AI; thư mời, thư đổi lịch, thông báo của người khác vẫn đọc', async () => {
+  const env = csdlGia();
+  const LICH = 'Google Lịch <calendar-notification@google.com>';
+  const ds = [
+    [1, 'gmail', LICH, 'Thông báo: Họp giao ban @ Th 2 14 thg 12, 2026 9:00'], [2, 'gmail', LICH, 'Notification: Team sync @ Mon Dec 14'],
+    [3, 'gmail', 'Calendar-Notification@google.com', 'Thông báo: Dự lễ khai giảng'], [4, 'gmail', LICH, 'Lời mời: Họp khoa'],
+    [5, 'gmail', LICH, 'Lời mời đã được cập nhật: Họp khoa'], [6, 'gmail', 'Lan <lan@vi-du.vn>', 'Thông báo: lịch nghỉ Tết'],
+    [7, 'zalo', LICH, 'Thông báo: đổi phòng họp'], [8, 'gmail', LICH, null], [9, 'gmail', null, 'Thông báo: Họp'],
+  ];
+  for (const d of ds) env.db.prepare("INSERT INTO tin_nhan (id, to_chuc_id, nguon, nguoi_gui, tieu_de) VALUES (?, 't', ?, ?, ?)").run(...d);
+  const biAn = [];
+  for (const [id] of ds) if (await anTinNeuBiChan(env, 't', id)) biAn.push(id);
+  assert.deepEqual(biAn, [1, 2, 3]);
+  assert.equal(env.db.prepare('SELECT COUNT(*) AS n FROM tin_nhan WHERE an = 1 AND da_xem = 1 AND da_tach = 1').get().n, 3);
+  // Bỏ chặn một nguồn khác không làm thư nhắc Lịch hiện lại; tin thiếu người gửi hay tiêu đề vẫn hiện lại như cũ.
+  env.db.exec('UPDATE tin_nhan SET an = 1 WHERE id IN (8, 9)');
+  const { id } = await chanNguon(env, 't', { nguon: 'gmail', loai: 'dia_chi', gia_tri: 'lan@vi-du.vn', nhan: 'Lan' });
+  await boChan(env, 't', id);
+  assert.deepEqual(ds.map(([i]) => i).filter((i) => an(env, i)), [1, 2, 3]);
+});
+
+test('thư nhắc của Lịch đi đường lưu thư thật thì không chờ AI tách; chặn người khác không hủy việc cũ sinh từ thư nhắc', async () => {
+  const db = dungCsdl();
+  db.exec("INSERT INTO to_chuc (id, ten, tao_luc) VALUES ('t', 'T', '2026-01-01')");
+  const env = { CSDL: d1(db) };
+  const tin = { nguon: 'gmail', ma_goc: 'g1', nguoi_gui: 'Google Lịch <calendar-notification@google.com>', tieu_de: 'Thông báo: Họp khoa', noi_dung: 'x' };
+  const id = await luuTin(env, 't', tin);
+  assert.equal(tin.an, true);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM tin_nhan WHERE da_tach = 0').get().n, 0);
+  db.exec('UPDATE tin_nhan SET an = 0'); // thư về trước khi có luật này: vẫn hiện và đã sinh việc
+  db.prepare("INSERT INTO viec (id, to_chuc_id, tieu_de, trang_thai, tin_nhan_id, tao_luc, cap_nhat_luc) VALUES (7, 't', 'Nộp hồ sơ thầu', 'mo', ?, 'x', 'x')").run(id);
+  await chanNguon(env, 't', { nguon: 'gmail', loai: 'dia_chi', gia_tri: 'lan@vi-du.vn', nhan: 'Lan' });
+  assert.equal(db.prepare('SELECT trang_thai AS t FROM viec WHERE id = 7').get().t, 'mo');
 });
 
 test('kiểm yêu cầu chặn và cách chặn gợi ý cho từng loại tin', () => {

@@ -8,8 +8,8 @@ import { cat, congNgay, ngayCoThat, ngayVN } from './tien-ich.js';
 const KHOA_ZALO = /^(nhom|ca-nhan):\d{1,30}$/;
 const TOI_DA_MOI_SANG = 8;
 const CHUA_TOI_NOI = new Set(['ENOTFOUND', 'ECONNREFUSED', 'EAI_AGAIN']);
-// Điều kiện SQL: việc đã giao còn được chờ, 23h không tự đóng: ngày hỏi lại ở phía trước, tới ngày mà chưa nhắc được,
-// hoặc mới nhắc đúng ngày hẹn. Từ hôm sau nhắc lại mà vẫn không bấm gì thì theo quy tắc chung, tin nhắc có nói trước.
+// Điều kiện SQL: việc đã giao còn được chờ, máy không tự đóng: ngày hỏi lại ở phía trước, tới ngày mà chưa nhắc được,
+// hoặc mới nhắc đúng ngày hẹn. Nhắc thêm hôm sau mà vẫn không bấm gì thì hết chờ, theo quy tắc chung.
 export const CON_HEN_HOI = "(giao_cho IS NOT NULL AND hoi_lai_ngay IS NOT NULL AND COALESCE(hoi_lai_nhac, '') <= hoi_lai_ngay)";
 // Chỉ coi là chưa gửi khi Telegram từ chối hẳn hoặc chưa nối được tới nơi. Hết giờ, đứt giữa chừng, lỗi 5xx thì có thể tin đã tới.
 const chacChuaGui = (e) => (e.trangThai >= 400 && e.trangThai < 500) || CHUA_TOI_NOI.has(e.cause?.code || e.code);
@@ -34,7 +34,7 @@ export function kiemGiao(than) {
   return { cot };
 }
 
-// Hạn do máy tự dời mỗi đêm không phải hạn đã hẹn với người được giao, nên không nêu ra.
+// Hạn từng bị máy tự dời mỗi đêm (cách làm trước 26/12/2026) không phải hạn đã hẹn với người được giao, nên không nêu ra.
 const hanThat = (v) => v.han_ngay && !(v.so_lan_doi > 0);
 
 // Câu hỏi tiến độ để sẵn trong khung soạn. Dựng bằng khuôn, không gọi AI, nên không thể chứa điều không có trong việc.
@@ -70,18 +70,20 @@ export async function henHoiLai(env, tc, { viec_id: id, so_ngay: soNgay }, bayGi
 
 // Nhắc các việc đã giao tới ngày hỏi lại. Mỗi việc mỗi ngày một lần: giữ chỗ bằng hoi_lai_nhac trước khi gửi,
 // nên hai lượt chạy trùng giờ cũng chỉ một lượt gửi; chỉ trả chỗ khi chắc chắn tin chưa tới, không chắc thì để mai nhắc.
+// Nhắc đúng ngày hẹn và một lần hôm sau rồi thôi. Lỡ cả hai ngày (máy tắt, Telegram hỏng) thì vẫn nhắc một lần.
 export async function nhacViecGiao(env, tc, bayGio, goc = null) {
   const homNay = ngayVN(bayGio);
   const { results } = await env.CSDL.prepare(
     `SELECT id, tieu_de, han_ngay, giao_cho, giao_khoa, hoi_lai_ngay, so_lan_doi FROM viec
      WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND giao_cho IS NOT NULL AND hoi_lai_ngay <= ?2 AND hoi_lai_nhac IS NOT ?2
+       AND (hoi_lai_ngay >= ?3 OR COALESCE(hoi_lai_nhac, '') < hoi_lai_ngay)
      ORDER BY hoi_lai_nhac, hoi_lai_ngay, id LIMIT 50`,
-  ).bind(tc, homNay).all();
+  ).bind(tc, homNay, congNgay(homNay, -1)).all();
   let so = 0;
   for (const v of results.slice(0, TOI_DA_MOI_SANG)) {
     const giu = await env.CSDL.prepare('UPDATE viec SET hoi_lai_nhac = ?3 WHERE id = ?1 AND to_chuc_id = ?2 AND hoi_lai_nhac IS NOT ?3').bind(v.id, tc, homNay).run();
     if (!giu.meta.changes) continue;
-    const chu = `Đến ngày hỏi lại ${v.giao_cho}: ${v.tieu_de}${hanThat(v) ? ` (hạn ${ngayNgan(v.han_ngay)})` : ''}${v.so_lan_doi >= 3 && v.hoi_lai_ngay < homNay ? '\nChưa bấm nút nào thì 23h tối nay tự đánh dấu xong.' : ''}\n\nNháp tin hỏi:\n${nhapHoiTienDo(v)}`;
+    const chu = `Đến ngày hỏi lại ${v.giao_cho}: ${v.tieu_de}${hanThat(v) ? ` (hạn ${ngayNgan(v.han_ngay)})` : ''}${v.hoi_lai_ngay < homNay ? '\nĐây là lần nhắc cuối cho ngày hẹn này. Cần nhắc tiếp thì bấm nút hẹn ngày khác.' : ''}\n\nNháp tin hỏi:\n${nhapHoiTienDo(v)}`;
     const gui = await baoToChucNut(env, tc, chu, nutHoiLai(v, goc), { thuLai: false }).catch((e) => { console.error('Nhắc việc đã giao lỗi', e); return chacChuaGui(e) ? false : null; });
     if (gui) so++;
     else if (gui === false) await env.CSDL.prepare('UPDATE viec SET hoi_lai_nhac = NULL WHERE id = ?1 AND to_chuc_id = ?2').bind(v.id, tc).run();

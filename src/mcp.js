@@ -10,6 +10,7 @@ import { ghiTruyCap } from './du-lieu.js';
 import { docCaiDat, ghiCaiDat, ghiTinHieu } from './hop-tin.js';
 import { kiemViec, suaViec } from './api/viec.js';
 import { bam, maNgauNhien, ngayVN } from './tien-ich.js';
+import { docViecMo, thuTuDoc } from './viec-qua-gio.js';
 import { themViec, viecGiongKhiThemTay } from './viec.js';
 
 const KHOA_BAM = 'mcp_bam';
@@ -61,26 +62,19 @@ const so = (x, macDinh, toiDa) => {
 const NGAY = /^\d{4}-\d{2}-\d{2}$/;
 
 async function tongQuan(env, tc) {
-  const homNay = ngayVN();
-  const dem = await env.CSDL.prepare(
-    `SELECT
-       SUM(CASE WHEN trang_thai = 'mo' THEN 1 ELSE 0 END) AS dang_mo,
-       SUM(CASE WHEN trang_thai = 'mo' AND han_ngay IS NOT NULL AND han_ngay < ?2 THEN 1 ELSE 0 END) AS qua_han,
-       SUM(CASE WHEN trang_thai = 'mo' AND han_ngay = ?2 THEN 1 ELSE 0 END) AS han_hom_nay
-     FROM viec WHERE to_chuc_id = ?1`,
-  ).bind(tc, homNay).first();
+  const bayGio = new Date().toISOString();
+  const homNay = ngayVN(bayGio);
+  const viec = await docViecMo(env, tc, bayGio);
+  const canLam = viec.filter((v) => v.han_ngay && v.han_ngay <= homNay);
+  const quaHan = canLam.filter((v) => v.han_ngay < homNay).length;
   const tin = await env.CSDL.prepare('SELECT COUNT(*) AS so FROM tin_nhan WHERE to_chuc_id = ?1 AND an = 0 AND da_xem = 0').bind(tc).first();
-  const { results: gap } = await env.CSDL.prepare(
-    `SELECT id, tieu_de, han_ngay, gio_hen FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND han_ngay IS NOT NULL AND han_ngay <= ?2
-     ORDER BY han_ngay, gio_hen IS NULL, gio_hen LIMIT 20`,
-  ).bind(tc, homNay).all();
   return {
     hom_nay: homNay,
-    viec_dang_mo: dem?.dang_mo || 0,
-    viec_qua_han: dem?.qua_han || 0,
-    viec_han_hom_nay: dem?.han_hom_nay || 0,
+    viec_dang_mo: viec.length,
+    viec_qua_han: quaHan,
+    viec_han_hom_nay: canLam.length - quaHan,
     tin_chua_xem: tin?.so || 0,
-    viec_qua_han_va_hom_nay: gap,
+    viec_qua_han_va_hom_nay: canLam.slice(0, 20).map(({ id, tieu_de, han_ngay, gio_hen }) => ({ id, tieu_de, han_ngay, gio_hen })),
   };
 }
 
@@ -92,8 +86,9 @@ async function dsViec(env, tc, a) {
   if (NGAY.test(a.han_den || '')) { ts.push(a.han_den); dk.push(`v.han_ngay IS NOT NULL AND v.han_ngay <= ?${ts.length}`); }
   const tk = String(a.tu_khoa || '').trim().replace(/[%_]/g, '');
   if (tk) { ts.push(`%${tk}%`); dk.push(`(v.tieu_de LIKE ?${ts.length} OR v.ghi_chu LIKE ?${ts.length})`); }
+  let thuTu = 'v.cap_nhat_luc DESC';
+  if (trangThai === 'mo') { ts.push(ngayVN()); thuTu = thuTuDoc(`?${ts.length}`, 'v.'); }
   ts.push(so(a.gioi_han, 50, 200));
-  const thuTu = trangThai === 'mo' ? 'v.sao DESC, v.han_ngay IS NULL, v.han_ngay, v.gio_hen IS NULL, v.gio_hen, v.id DESC' : 'v.cap_nhat_luc DESC';
   const { results } = await env.CSDL.prepare(
     `SELECT v.id, v.tieu_de, v.ghi_chu, v.han_ngay, v.gio_hen, v.buoi, v.trang_thai, v.sao, v.nhom, v.nguon, v.du_an_id, d.ten AS du_an, v.tin_nhan_id, v.tao_luc, v.xong_luc
      FROM viec v LEFT JOIN du_an d ON d.id = v.du_an_id
@@ -228,7 +223,7 @@ export const CONG_CU = [
   {
     name: 'sonicplan_ds_viec',
     title: 'Danh sách việc',
-    description: 'Liệt kê việc theo trạng thái (mo, xong, huy), lọc theo dự án, từ khóa, hạn đến ngày. Mặc định việc đang mở, sắp theo sao rồi hạn.',
+    description: 'Liệt kê việc theo trạng thái (mo, xong, huy), lọc theo dự án, từ khóa, hạn đến ngày. Mặc định việc đang mở: hôm nay trước, rồi việc trễ (có sao trước), việc sắp tới, việc chưa có hạn.',
     inputSchema: {
       type: 'object',
       properties: {

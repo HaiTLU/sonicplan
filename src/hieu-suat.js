@@ -8,6 +8,7 @@ import { docLuong } from './luong.js';
 import { docTichHop } from './tich-hop.js';
 import { congNgay, json, loi, ngayVN } from './tien-ich.js';
 import { themViec } from './viec.js';
+import { docViecMo } from './viec-qua-gio.js';
 import { khoangNgay, tinhChatLuongTachViec } from './danh-gia-tach-viec.js';
 
 export const DO_NANG = ['nhe', 'vua', 'nang', 'rat_nang'];
@@ -57,7 +58,7 @@ export function mucTai(tyLe) {
 // Tính toàn bộ chỉ số từ danh sách việc (mở và xong trong 90 ngày). Hàm thuần để kiểm thử.
 export function tinhHieuSuat(viec, homNay, duAn = [], bayGio = new Date().toISOString()) {
   const xong = viec.filter((v) => v.trang_thai === 'xong' && v.xong_luc);
-  const mo = viec.filter((v) => v.trang_thai === 'mo');
+  const mo = viec.filter((v) => v.trang_thai === 'mo' && !v.da_dien_ra); // cuộc hẹn đã qua giờ không còn tốn giờ, cũng không phải việc trễ
   const dauTien = viec.reduce((m, v) => (v.tao_luc && ngayCua(v.tao_luc) < m ? ngayCua(v.tao_luc) : m), homNay);
   const soNgayCo = Math.max(1, Math.round((Date.parse(homNay) - Date.parse(dauTien)) / NGAY_MS) + 1);
 
@@ -138,7 +139,7 @@ export function tinhHieuSuat(viec, homNay, duAn = [], bayGio = new Date().toISOS
   const tyLe = sucLam ? phutHomNay / sucLam : null;
   const muc = mucTai(tyLe);
   const canhBao = muc === 'qua_tai'
-    ? `Việc có hạn hôm nay cần khoảng ${Math.round(phutHomNay / 60 * 10) / 10} giờ, vượt sức làm trung bình ${Math.round(sucLam / 60 * 10) / 10} giờ mỗi ngày. Nên dời hoặc giao bớt việc.`
+    ? `Việc có hạn đến hôm nay cần khoảng ${Math.round(phutHomNay / 60 * 10) / 10} giờ, vượt sức làm trung bình ${Math.round(sucLam / 60 * 10) / 10} giờ mỗi ngày. Nên dời hoặc giao bớt việc.`
     : muc === 'day' ? 'Hôm nay đã gần kín sức làm, hạn chế nhận thêm việc gấp.' : null;
 
   const chuaCham = mo.filter((v) => !v.do_nang).length;
@@ -182,9 +183,11 @@ async function docViec(env, tc) {
   return { viec: viec.results, duAn: duAn.results };
 }
 
-export async function layHieuSuat(env, tc) {
+export async function layHieuSuat(env, tc, bayGio = new Date().toISOString()) {
   const { viec, duAn } = await docViec(env, tc);
-  return tinhHieuSuat(viec, ngayVN(), duAn);
+  const conLam = new Set((await docViecMo(env, tc, bayGio)).map((v) => v.id));
+  for (const v of viec) if (v.trang_thai === 'mo' && !conLam.has(v.id)) v.da_dien_ra = true;
+  return tinhHieuSuat(viec, ngayVN(bayGio), duAn, bayGio);
 }
 
 // Thông tin giải thích một việc cho người xem: ghi chú, lý do AI chấm, cờ ghi chưa rõ.
