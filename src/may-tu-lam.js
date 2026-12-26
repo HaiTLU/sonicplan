@@ -50,7 +50,7 @@ export function hopTenViec(loai, tieuDe) {
 
 // --- Ghi việc máy đã làm ---------------------------------------------------
 export const LA_MAY = "khoa LIKE 'may:%'"; // điều kiện SQL trên de_xuat_tro_ly
-export const VI_SAO_DU_AN = { ten: 'tin nêu tên dự án', cuoc: 'theo cuộc trò chuyện', ai: 'AI đoán, anh xem lại' };
+export const VI_SAO_DU_AN = { ten: 'tin nêu tên dự án', cuoc: 'theo cuộc trò chuyện', nhom: 'theo tên nhóm hoặc người gửi', ai: 'AI đoán, anh xem lại' };
 
 // Một dòng cho mỗi lần làm (mã ngẫu nhiên trong khóa), nên đóng, hoàn tác rồi đóng lại vẫn có hai dòng. dieuKien: điều kiện SQL trên việc, sai thì không ghi.
 function cauGhiMay(env, tc, { loai, viecId, tieuDe, duLieu }, luc, dieuKien = '1') {

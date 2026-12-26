@@ -65,6 +65,23 @@ test('dự án: thêm, trùng tên bị từ chối, sửa, đếm việc, gỡ 
   assert.equal(env.db.prepare('SELECT COUNT(*) c FROM viec WHERE du_an_id IS NULL AND to_chuc_id = ?').get('t').c, 2);
 });
 
+test('dự án: tên chỉ khác chữ hoa, khoảng trắng hoặc cách gõ dấu cũng là trùng, khi tạo và khi đổi tên', async () => {
+  const env = csdlGia();
+  const a = await taoDuAn(env, 't', { ten: 'Cá nhân' });
+  const b = await taoDuAn(env, 't', { ten: 'Kho sách mới' });
+  for (const ten of ['cá nhân', ' CÁ   NHÂN ', 'Cá nhân'.normalize('NFD')]) {
+    assert.deepEqual(await taoDuAn(env, 't', { ten }), { loi: 'Đã có dự án tên này.' });
+    assert.deepEqual(await suaDuAn(env, 't', b.id, { ten, tu_khoa: 'giấy tờ nhà' }), { loi: 'Đã có dự án tên này.' });
+  }
+  assert.deepEqual(env.db.prepare('SELECT ten, tu_khoa FROM du_an ORDER BY id').all().map((d) => ({ ...d })), [{ ten: 'Cá nhân', tu_khoa: '[]' }, { ten: 'Kho sách mới', tu_khoa: '[]' }]);
+  assert.deepEqual(await suaDuAn(env, 't', a.id, { ten: 'CÁ NHÂN' }), {}, 'đổi chữ hoa của chính nó');
+  assert.ok((await taoDuAn(env, 'x', { ten: 'cá nhân' })).id, 'tổ chức khác có tên giống');
+  // Hai dự án đã trùng từ trước: ngăn sửa luôn gửi cả tên, nên giữ nguyên tên thì vẫn lưu được phần khác.
+  env.db.exec("INSERT INTO du_an (id, to_chuc_id, ten) VALUES (50, 't', 'cá nhân')");
+  assert.deepEqual(await suaDuAn(env, 't', 50, { ten: 'cá nhân', tu_khoa: 'giấy tờ nhà' }), {});
+  assert.deepEqual(await suaDuAn(env, 't', 50, { ten: 'Cá  nhân' }), { loi: 'Đã có dự án tên này.' });
+});
+
 test('lịch sử dự án: sự kiện theo thời gian mới nhất trước, kèm tệp, không lẫn tổ chức khác', async () => {
   const env = csdlGia();
   const a = await taoDuAn(env, 't', { ten: 'IPSOS' });
@@ -142,6 +159,14 @@ test('phân dự án cho tệp: theo từ khóa, theo việc cùng tin, theo nh�
   assert.equal(du(4).d, b.id); // từ khóa trong tên tệp
   assert.deepEqual(du(5), { d: null, n: 'tay' }); // chọn tay thì giữ nguyên
   assert.equal(du(7).d, b.id); // theo dự án phổ biến của cùng nhóm
+});
+
+// Tên tệp hay viết thường, không dấu nên cách so có dấu, đúng chữ hoa của tin (chonDuAn) không áp cho tệp.
+test('phân dự án cho tệp: so chữ đã bỏ dấu, không phân biệt hoa thường', async () => {
+  const env = csdlGia();
+  await taoDuAn(env, 't', { ten: 'Lớp đêm', tu_khoa: ['AI', 'học viên'] });
+  env.db.exec("INSERT INTO tep (id, to_chuc_id, ten) VALUES (1,'t','Tổ kho - ds hoc vien.xlsx'), (2,'t','bai giang ai.pdf'), (3,'t','bao gia.pdf')");
+  assert.equal(await phanDuAnChoTep(env, 't'), 2);
 });
 
 test('thư mục Drive của dự án: link phải là Google, đường dẫn tương đối không có ..', async () => {

@@ -189,7 +189,9 @@ export async function apDungTraLoi(env, tc, id, tra, bayGio = new Date().toISOSt
     if (khac) {
       const dx = docDeXuat(r.de_xuat);
       const { themViec } = await import('./viec.js'); // viec.js nạp file này nên nạp lúc dùng
-      const kq = await themViec(env, tc, dx, { tinNhanId: r.tin_nhan_id, duAnId: dx.du_an_id ?? null, duAnCach: dx.du_an_cach ?? null, nguon: dx.nguon || null });
+      // Sau khi hỏi, dự án có thể đã ngừng hoặc đã xóa: việc mới để trống dự án.
+      const con = dx.du_an_id && await env.CSDL.prepare('SELECT 1 AS x FROM du_an WHERE id = ?1 AND to_chuc_id = ?2 AND ngung_luc IS NULL').bind(dx.du_an_id, tc).first();
+      const kq = await themViec(env, tc, dx, { tinNhanId: r.tin_nhan_id, duAnId: con ? dx.du_an_id : null, duAnCach: con ? dx.du_an_cach ?? null : null, nguon: dx.nguon || null });
       thongbao = kq.trung ? 'Việc này đã có sẵn nên em không thêm lại.' : `Đã thêm việc: ${dx.tieu_de}.`;
     } else {
       thongbao = 'Đã bỏ qua tin này.';
@@ -214,16 +216,18 @@ export async function apDungTraLoi(env, tc, id, tra, bayGio = new Date().toISOSt
     }
     thongbao = khac ? `Đã đổi sang "${dapAn}".` : 'Đã ghi nhớ.';
   } else if (r.loai === 'du_an') {
-    const { results: ds } = await env.CSDL.prepare('SELECT id, ten FROM du_an WHERE to_chuc_id = ?1 AND ngung_luc IS NULL').bind(tc).all();
-    const ten = khopLuaChon(dapAn, ds.map((d) => d.ten));
-    const da = ds.find((d) => d.ten === ten);
-    if (ten) dapAn = ten;
+    // So nguyên tên trước, trong mọi dự án: nút của "Kho sách mới" vừa ngừng không được rơi sang "Kho sách". Chỉ chữ gõ mới so một phần tên.
+    const { results: ds } = await env.CSDL.prepare('SELECT id, ten, ngung_luc FROM du_an WHERE to_chuc_id = ?1 ORDER BY ngung_luc IS NOT NULL').bind(tc).all();
+    const gan = khopLuaChon(chu, ds.filter((d) => !d.ngung_luc).map((d) => d.ten));
+    const dung = ds.find((d) => chuanHoa(d.ten) === chuanHoa(dapAn)) ?? ds.find((d) => d.ten === gan);
+    const da = dung?.ngung_luc ? null : dung;
+    if (dung) dapAn = dung.ten;
     khac = da ? da.id !== v?.du_an_id : null;
     if (khac && hieuLuc) {
       await capNhat('du_an_id = ?3, can_dong_bo = 1', da.id);
       await suKien('doi_du_an', `Chuyển vào dự án ${da.ten}`);
     }
-    thongbao = khac ? `Đã chuyển vào dự án ${dapAn}.` : 'Đã ghi nhớ.';
+    thongbao = khac ? `Đã chuyển vào dự án ${dapAn}.` : !da && (dung || chon) ? `Dự án ${dapAn} không còn nhận việc nên em giữ nguyên việc này.` : 'Đã ghi nhớ.';
   } else {
     // nguoi: chỉ ghi vào ghi chú của việc, tên người không có chỗ riêng.
     if (!dapAn) return { loi: 'Anh nhắn tên người giúp em nhé.' };

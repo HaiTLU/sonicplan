@@ -115,7 +115,9 @@ async function veDanhSach(goc, t) {
     veAnh();
     const nganSua = h('div', { class: 'sua-du-an', hidden: true },
       h('div', { class: 'sua-anh' }, xemTruoc, h('div', { class: 'sua-anh-nut' }, nutTai, nutBoAnh), oChonIcon(h, d.icon, (bt) => doiNgay({ icon: bt }), { nhan: `Biểu tượng của ${d.ten}` })),
-      chonMauAnh, ten, khoa, driveLink, driveDuong, hangDrive, d.drive_kho_id ? noiLuuTep(d) : null,
+      chonMauAnh, ten, khoa,
+      d.can_tu_khoa ? h('p', { class: 'ghi-chu-trang', text: 'Tên này ngắn, dễ trùng chữ thường gặp nên máy không tự nhận ra trong tin. Thêm từ khóa riêng của dự án để việc mới vào đúng chỗ.' }) : null,
+      driveLink, driveDuong, hangDrive, d.drive_kho_id ? noiLuuTep(d) : null,
       h('div', { class: 'hang-nut' }, luu, ngung, go));
 
     const tong = d.dang_mo + d.de_sau + d.da_xong;
@@ -130,7 +132,7 @@ async function veDanhSach(goc, t) {
           h('span', { class: 'tien-do', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(tiLe), 'aria-label': `Đã xong ${d.da_xong} trên ${tong} việc` }, h('i', { style: `width:${tiLe}%` })),
           h('span', { class: 'the-phu', text: tong ? `${d.da_xong}/${tong} việc xong${d.xong_7_ngay ? `, ${d.xong_7_ngay} xong trong 7 ngày qua` : ''}` : 'Chưa có việc nào' }))),
       h('div', { class: 'hang-nut the-nut' },
-        h('button', { class: 'nut nut-phu nut-nho', type: 'button', onclick: () => t.themViec(d) }, icon('cong'), 'Thêm việc'),
+        d.ngung_luc ? null : h('button', { class: 'nut nut-phu nut-nho', type: 'button', onclick: () => t.themViec(d) }, icon('cong'), 'Thêm việc'),
         d.drive_link ? h('a', { class: 'nut nut-phu nut-nho', href: d.drive_link, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `Mở thư mục Drive của ${d.ten}` }, icon('tep'), 'Drive') : null,
         d.drive_kho_id ? h('span', { class: 'chip-gio', title: 'Mọi thứ của dự án tự lưu vào thư mục Drive riêng', text: 'Đang lưu Drive' }) : null,
         d.ngung_luc ? h('span', { class: 'chip-gio', title: 'Máy không xếp việc mới vào dự án này; việc và lịch sử cũ vẫn giữ', text: 'Đã ngừng nhận việc' }) : null,
@@ -142,7 +144,7 @@ async function veDanhSach(goc, t) {
   };
   thay(goc, form,
     ds.length ? h('ul', { class: 'ds-du-an luoi-du-an' }, ...ds.map(the)) : h('p', { class: 'cot-trong', text: 'Chưa có dự án. Thêm dự án đầu tiên ở trên.' }),
-    h('p', { class: 'ghi-chu-trang', text: 'Việc mới vào dự án có tên hoặc từ khóa nằm trong tin, rồi tới dự án của cuộc trò chuyện đó, cuối cùng mới theo AI. Bạn đổi dự án ở ngăn sửa việc thì việc sau của cùng cuộc trò chuyện cũng vào dự án đó. Bấm chuột phải vào thẻ dự án để đổi ảnh, biểu tượng, màu.' }));
+    h('p', { class: 'ghi-chu-trang', text: 'Việc mới vào dự án có tên hoặc từ khóa nằm trong tin, rồi tới dự án của cuộc trò chuyện đó, tên nhóm hoặc người gửi, cuối cùng mới theo AI. Bạn đổi dự án ở ngăn sửa việc thì việc sau của cùng cuộc trò chuyện cũng vào dự án đó. Bấm chuột phải vào thẻ dự án để đổi ảnh, biểu tượng, màu.' }));
 }
 
 function ngayNhom(iso) {
