@@ -6,7 +6,7 @@ import { ngayVN } from './tien-ich.js';
 import { KHONG_DE_SAU } from './viec-qua-gio.js';
 
 export const khoaTen = (s) => String(s || '').normalize('NFC').replace(/<[^>]*>/g, ' ').replace(/["\s]+/g, ' ').trim().toLowerCase();
-const tenHien = (s) => String(s || '').normalize('NFC').replace(/<[^>]*>/g, ' ').replace(/["\s]+/g, ' ').trim();
+export const tenHien = (s) => String(s || '').normalize('NFC').replace(/<[^>]*>/g, ' ').replace(/["\s]+/g, ' ').trim();
 
 const XUNG_HO = new Set(['thầy', 'cô', 'anh', 'chị', 'em', 'bác', 'chú', 'ông', 'bà', 'gs', 'pgs', 'ts', 'ths']);
 // Chữ hay đứng đầu câu trước một tên. Chữ viết hoa khác đứng liền trước thì coi là họ của người khác.

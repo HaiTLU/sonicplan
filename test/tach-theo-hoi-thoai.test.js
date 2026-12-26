@@ -213,10 +213,10 @@ test('ngày hôm nay chỉ ghi ở tiêu đề thư, hay ở tin trước mà ti
 // "Biên bản họp ngày 25/12", "Mẫu báo cáo (cập nhật 28/12)": ngày ở tiêu đề thư hay là ngày họp, ngày ký. AI đọc tiêu đề mà không coi là hạn thì mã cũng không.
 test('ngày ở tiêu đề thư chỉ để tin ngày AI đưa, không tự thành hạn', async () => {
   const [nay, xa, truoc] = [ngayVN(), congNgay(ngayVN(), 3), congNgay(ngayVN(), -3)], ddmm = (n) => `${Number(n.slice(8))}/${Number(n.slice(5, 7))}/${n.slice(0, 4)}`;
-  const chay = async (ten, tieuDe, { cu = false, han = null, gio = '17:00', phanVan = false } = {}) => {
+  const chay = async (ten, tieuDe, { cu = false, han = null, gio = '17:00', phanVan = false, trich = '' } = {}) => {
     const { db, env } = moiTruong();
     if (cu) db.prepare("INSERT INTO viec (to_chuc_id, tieu_de, han_ngay, trang_thai, nguon, tao_luc, cap_nhat_luc) VALUES ('tc1', ?, ?, 'mo', 'gmail', ?, 'x')").run(ten, xa, new Date().toISOString());
-    them(db, { nguon: 'gmail', ma: null, nguoi: 'vp@vi-du.vn', ten: tieuDe, noi: 'Kính gửi anh, phòng gửi anh như đính kèm, anh xem giúp phòng ạ.' });
+    them(db, { nguon: 'gmail', ma: null, nguoi: 'vp@vi-du.vn', ten: tieuDe, noi: `Kính gửi anh, phòng gửi anh như đính kèm, anh xem giúp phòng ạ.${trich}` });
     const v = { tieu_de: ten, han_ngay: han, gio_hen: han && gio, tin_so: 1 };
     env.AI.run = async () => ({ response: JSON.stringify(phanVan ? { viec: [], phan_van: [v] } : { viec: [v] }) });
     await tachViecChoToChuc(env, 'tc1');
@@ -228,6 +228,9 @@ test('ngày ở tiêu đề thư chỉ để tin ngày AI đưa, không tự th�
   assert.deepEqual(await chay('Góp ý biên bản họp tổ', `Biên bản họp tổ ngày ${ddmm(truoc)}`, { phanVan: true }), [null, null], 'việc AI phân vân cũng vậy');
   assert.deepEqual(await chay('Nộp báo cáo kinh phí', `Nộp báo cáo kinh phí trước 17h ngày ${ddmm(nay)}`, { phanVan: true, han: nay }), [nay, '17:00'], 'AI lấy ngày từ tiêu đề thì ô hỏi giữ ngày đó');
   assert.deepEqual(await chay('Nộp báo cáo kinh phí', 'V/v nộp báo cáo kinh phí trong buổi chiều', { phanVan: true, han: nay, gio: null }), [nay, null], 'tiêu đề chỉ nói tới buổi');
+  // Thư trả lời kèm đoạn trích thư cũ: ngày giờ trong đoạn trích là của thư cũ, việc mới và việc còn phân vân đều không lấy.
+  const trich = `\n\nOn Thu, Dec 24, 2026 at 2:05 PM Lan <lan@vi-du.vn> wrote:\n> Phòng họp lúc 9h ngày ${ddmm(xa)} nhé anh`;
+  for (const phanVan of [false, true]) assert.deepEqual(await chay('Xem bản góp ý của phòng', 'Re: Góp ý', { phanVan, trich }), [null, null], `trích thư cũ, phân vân: ${phanVan}`);
 });
 
 test('tin nhắc tới một việc mà không nêu ngày giờ: giữ ngày giờ đang có, không lấy của tin trước', async () => {
@@ -508,4 +511,35 @@ test('ngày mới nằm ở tin trước của cuộc trò chuyện: "dời sang
   assert.deepEqual(await chay(`Họp tổ kho sách dời sang ${ngay} được không anh`, 'Ok em, 14h nhé', { han_ngay: kia, gio_hen: '14:00' }), [`${kia} 14:00`]);
   assert.deepEqual(await chay(`Họp tổ kho sách dời sang ngày ${Number(kia.slice(8))} được không anh`, 'Ok em, vẫn giờ đó nhé', { han_ngay: kia }), [`${kia} 09:00`]);
   assert.deepEqual(await chay(`Báo cáo hạn ${ngay} anh nhé`, 'Họp tổ kho sách chuyển thành 14h nhé', { han_ngay: nay, gio_hen: '14:00' }), [`${mai} 14:00`], 'tin trước nêu ngày khác ngày AI đưa thì không tính');
+});
+
+test('thư trả lời kèm thư cũ: ngày giờ trong đoạn trích không đổi hạn việc đã có, không thành giờ hẹn của việc mới', async () => {
+  const [hanCu, mai] = [congNgay(ngayVN(), 4), congNgay(ngayVN(), 1)];
+  const ngan = (n) => `${Number(n.slice(8))}/${Number(n.slice(5, 7))}`;
+  const chay = async (noi, viec, tieuDe = 'Re: Dự toán kệ sách', truoc = null) => {
+    const { db, env } = moiTruong();
+    db.prepare("INSERT INTO viec (to_chuc_id, tieu_de, han_ngay, trang_thai, nguon, tao_luc, cap_nhat_luc) VALUES ('tc1', 'Gửi dự toán kệ sách cho chị Lan', ?, 'mo', 'gmail', ?, 'x')").run(hanCu, new Date().toISOString());
+    env.AI.run = async () => ({ response: JSON.stringify({ viec: [{ tin_so: 1, nhom: 3, ...viec }] }) });
+    if (truoc) them(db, { nguoi: 'Lan <lan@vi-du.vn>', noi: truoc, ten: tieuDe, daTach: 1 });
+    them(db, { nguoi: 'Lan <lan@vi-du.vn>', noi, ten: tieuDe });
+    db.exec("UPDATE tin_nhan SET nguon = 'gmail'");
+    await tachViecChoToChuc(env, 'tc1');
+    return db.prepare('SELECT tieu_de, han_ngay, gio_hen FROM viec ORDER BY id').all().map((v) => [v.han_ngay, v.gio_hen]);
+  };
+  const trich = `\n\nVào Th 5, 24 thg 12, 2026 vào lúc 14:05 An <an@vi-du.vn> đã viết:\n> Mai em họp rồi, ngày ${ngan(mai)} anh gửi nhé`;
+  const cung = { tieu_de: 'Gửi dự toán kệ sách cho chị Lan', han_ngay: mai };
+  assert.deepEqual(await chay(`Anh gửi giúp em dự toán chưa ạ.${trich}`, cung), [[hanCu, null]]);
+  assert.deepEqual(await chay(`Ngày ${ngan(mai)} anh gửi giúp em nhé.${trich}`, cung), [[mai, null]]);
+  // Đoạn trích không nêu ngày nào thì không che được việc máy cắt mất dòng mới viết.
+  const hoi = '\n\nVào Th 5, 24 thg 12, 2026 vào lúc 14:05 An <an@vi-du.vn> đã viết:\n> Bao giờ chị cần ạ';
+  assert.deepEqual(await chay(`Ngày ${ngan(mai)} anh gửi giúp em nhé.${hoi}`, cung), [[mai, null]]);
+  assert.deepEqual((await chay(`Vào 9h ngày ${ngan(mai)} anh nhé.${hoi}`, { tieu_de: 'Họp tổ kho sách' }))[1], [mai, '09:00'], 'AI để trống thì đọc ở dòng mới viết');
+  assert.deepEqual(await chay(`Em trả lời bên dưới ạ.${hoi}\nNgày ${ngan(mai)} anh nhé`, cung), [[mai, null]], 'trả lời xen dưới dòng trích');
+  // Thư trước của cuộc trò chuyện cũng vậy: chỉ ngày do người gửi viết trong thư đó mới tính là đã nêu.
+  assert.deepEqual(await chay('Anh gửi giúp em chưa ạ.', cung, undefined, `Em nhắc anh dự toán ạ.${trich}`), [[hanCu, null]]);
+  assert.deepEqual(await chay('Anh gửi giúp em chưa ạ.', cung, undefined, `Ngày ${ngan(mai)} anh gửi giúp em ạ.`), [[mai, null]]);
+  assert.deepEqual((await chay(`Anh ký giúp em phiếu mượn sách.${trich}`, { tieu_de: 'Ký phiếu mượn sách cho Lan' }))[1], [null, null]);
+  // Thư chuyển tiếp: nội dung nằm ở đoạn trích nên vẫn đọc.
+  const tiep = `Anh dự giúp em nhé.\n\n---------- Forwarded message ---------\nTừ: Hoa <hoa@vi-du.vn>\nDate: Th 5, 24 thg 12, 2026 vào lúc 14:05\nSubject: Mời\n\nMời họp 9h ngày ${ngan(mai)}.`;
+  assert.deepEqual((await chay(tiep, { tieu_de: 'Dự họp tổ kho sách' }, 'Fwd: Mời họp'))[1], [mai, '09:00']);
 });

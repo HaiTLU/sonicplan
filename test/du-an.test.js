@@ -9,13 +9,13 @@ const DU_AN = [
   { id: 4, ten: 'AI Lab Hòa Lạc', tu_khoa: ['ai lab', 'hoa lac', 'nic'] },
 ];
 
-test('chọn dự án: tên AI đưa ra khớp thì dùng, không thì dò từ khóa, không khớp thì để trống', () => {
-  assert.equal(chonDuAn(DU_AN, 'ncs-k5', 'gì đó'), 2);
-  assert.equal(chonDuAn(DU_AN, 'Dự án tự bịa', 'Nhóm NCS_K5_TLU\\T gửi slide'), 2);
-  assert.equal(chonDuAn(DU_AN, null, 'Tham quan NIC Hà Nội'), 4);
-  assert.equal(chonDuAn(DU_AN, null, 'Đi siêu âm'), null);
-  assert.equal(chonDuAn(DU_AN, null, 'Bảng chia nicotin'), null); // từ khóa phải khớp nguyên từ
-  assert.equal(chonDuAn([{ id: 9, ten: 'X', tu_khoa: '["abc"]' }], null, 'có abc ở đây'), 9);
+test('chọn dự án: tên AI đưa ra khớp thì dùng, từ khóa khớp nguyên từ, không khớp thì để trống', () => {
+  assert.equal(chonDuAn(DU_AN, 'ncs-k5', 'gì đó').id, 2);
+  assert.equal(chonDuAn(DU_AN, 'Dự án tự bịa', 'Nhóm NCS_K5_TLU\\T gửi slide').id, 2);
+  assert.equal(chonDuAn(DU_AN, null, 'Tham quan NIC Hà Nội').id, 4);
+  assert.equal(chonDuAn(DU_AN, null, 'Đi siêu âm').id, null);
+  assert.equal(chonDuAn(DU_AN, null, 'Bảng chia nicotin').id, null); // từ khóa phải khớp nguyên từ
+  assert.equal(chonDuAn([{ id: 9, ten: 'X', tu_khoa: '["abc"]' }], null, 'có abc ở đây').id, 9);
 });
 
 test('sao: kiểm dự án và việc nhận 0/1', async () => {
@@ -32,7 +32,7 @@ test('kiểm dự án: tên bắt buộc, từ khóa tách theo dấu phẩy và
 
 function csdlGia() {
   const db = new DatabaseSync(':memory:');
-  db.exec(`CREATE TABLE du_an (id INTEGER PRIMARY KEY AUTOINCREMENT, to_chuc_id TEXT, ten TEXT, tu_khoa TEXT DEFAULT '[]', thu_tu INTEGER DEFAULT 0, tao_luc TEXT, mau TEXT, sao INTEGER DEFAULT 0, drive_link TEXT, drive_duong_dan TEXT, drive_kho_id TEXT, icon TEXT, anh_khoa TEXT, UNIQUE (to_chuc_id, ten));
+  db.exec(`CREATE TABLE du_an (id INTEGER PRIMARY KEY AUTOINCREMENT, to_chuc_id TEXT, ten TEXT, tu_khoa TEXT DEFAULT '[]', thu_tu INTEGER DEFAULT 0, tao_luc TEXT, mau TEXT, sao INTEGER DEFAULT 0, drive_link TEXT, drive_duong_dan TEXT, drive_kho_id TEXT, ngung_luc TEXT, icon TEXT, anh_khoa TEXT, UNIQUE (to_chuc_id, ten));
     CREATE TABLE viec (id INTEGER PRIMARY KEY, to_chuc_id TEXT, tieu_de TEXT, trang_thai TEXT, du_an_id INTEGER, tin_nhan_id INTEGER, nguon TEXT, mau TEXT, can_dong_bo INTEGER DEFAULT 0, lich_event_id TEXT, han_ngay TEXT, xong_luc TEXT, de_sau_luc TEXT);
     CREATE TABLE viec_su_kien (id INTEGER PRIMARY KEY AUTOINCREMENT, to_chuc_id TEXT, viec_id INTEGER, du_an_id INTEGER, loai TEXT, noi_dung TEXT, tin_nhan_id INTEGER, luc TEXT);
     CREATE TABLE tep (id INTEGER PRIMARY KEY, to_chuc_id TEXT, ten TEXT, nguon TEXT, nguoi_gui TEXT, tao_luc TEXT, tin_nhan_id INTEGER, thu_muc TEXT, du_an_id INTEGER, du_an_nguon TEXT);
@@ -63,6 +63,23 @@ test('dự án: thêm, trùng tên bị từ chối, sửa, đếm việc, gỡ 
   assert.equal((await suaDuAn(env, 't', 999, { ten: 'Z' })).ma, 404);
   assert.deepEqual(await xoaDuAn(env, 't', a.id), {});
   assert.equal(env.db.prepare('SELECT COUNT(*) c FROM viec WHERE du_an_id IS NULL AND to_chuc_id = ?').get('t').c, 2);
+});
+
+test('dự án: tên chỉ khác chữ hoa, khoảng trắng hoặc cách gõ dấu cũng là trùng, khi tạo và khi đổi tên', async () => {
+  const env = csdlGia();
+  const a = await taoDuAn(env, 't', { ten: 'Cá nhân' });
+  const b = await taoDuAn(env, 't', { ten: 'Kho sách mới' });
+  for (const ten of ['cá nhân', ' CÁ   NHÂN ', 'Cá nhân'.normalize('NFD')]) {
+    assert.deepEqual(await taoDuAn(env, 't', { ten }), { loi: 'Đã có dự án tên này.' });
+    assert.deepEqual(await suaDuAn(env, 't', b.id, { ten, tu_khoa: 'giấy tờ nhà' }), { loi: 'Đã có dự án tên này.' });
+  }
+  assert.deepEqual(env.db.prepare('SELECT ten, tu_khoa FROM du_an ORDER BY id').all().map((d) => ({ ...d })), [{ ten: 'Cá nhân', tu_khoa: '[]' }, { ten: 'Kho sách mới', tu_khoa: '[]' }]);
+  assert.deepEqual(await suaDuAn(env, 't', a.id, { ten: 'CÁ NHÂN' }), {}, 'đổi chữ hoa của chính nó');
+  assert.ok((await taoDuAn(env, 'x', { ten: 'cá nhân' })).id, 'tổ chức khác có tên giống');
+  // Hai dự án đã trùng từ trước: ngăn sửa luôn gửi cả tên, nên giữ nguyên tên thì vẫn lưu được phần khác.
+  env.db.exec("INSERT INTO du_an (id, to_chuc_id, ten) VALUES (50, 't', 'cá nhân')");
+  assert.deepEqual(await suaDuAn(env, 't', 50, { ten: 'cá nhân', tu_khoa: 'giấy tờ nhà' }), {});
+  assert.deepEqual(await suaDuAn(env, 't', 50, { ten: 'Cá  nhân' }), { loi: 'Đã có dự án tên này.' });
 });
 
 test('lịch sử dự án: sự kiện theo thời gian mới nhất trước, kèm tệp, không lẫn tổ chức khác', async () => {
@@ -142,6 +159,14 @@ test('phân dự án cho tệp: theo từ khóa, theo việc cùng tin, theo nh�
   assert.equal(du(4).d, b.id); // từ khóa trong tên tệp
   assert.deepEqual(du(5), { d: null, n: 'tay' }); // chọn tay thì giữ nguyên
   assert.equal(du(7).d, b.id); // theo dự án phổ biến của cùng nhóm
+});
+
+// Tên tệp hay viết thường, không dấu nên cách so có dấu, đúng chữ hoa của tin (chonDuAn) không áp cho tệp.
+test('phân dự án cho tệp: so chữ đã bỏ dấu, không phân biệt hoa thường', async () => {
+  const env = csdlGia();
+  await taoDuAn(env, 't', { ten: 'Lớp đêm', tu_khoa: ['AI', 'học viên'] });
+  env.db.exec("INSERT INTO tep (id, to_chuc_id, ten) VALUES (1,'t','Tổ kho - ds hoc vien.xlsx'), (2,'t','bai giang ai.pdf'), (3,'t','bao gia.pdf')");
+  assert.equal(await phanDuAnChoTep(env, 't'), 2);
 });
 
 test('thư mục Drive của dự án: link phải là Google, đường dẫn tương đối không có ..', async () => {

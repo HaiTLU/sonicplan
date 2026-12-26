@@ -1,0 +1,28 @@
+{
+  "id": "sap-lich-4-du-an",
+  "muc_dich": "PM 26/12/2026: ngừng dự án mà vẫn giữ lịch sử; xếp dự án theo tên nêu trong tin, rồi theo cuộc trò chuyện, cuối cùng mới tới AI; máy tự xếp dự án, gộp việc trùng hệt, đóng việc khi người nhờ xác nhận, luôn báo kèm nút Hoàn tác",
+  "duong_dan_duoc_sua": [
+    "src/*",
+    "test/*",
+    "public/*",
+    "migrations/*",
+    "scripts/kiem-tro-nang.mjs",
+    "CHANGELOG.md",
+    "DECISIONS.md",
+    "spec.md"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 15,
+    "phut": 90,
+    "loai": "lon"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-26T08:10:55"
+}

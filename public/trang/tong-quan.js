@@ -6,6 +6,7 @@ import { dongTrinhDon, moTrinhDon } from '../trinh-don.js';
 import { trichTin } from '../zalo-tin.js';
 import { ICON_TP, KET_QUA, S, TEN_DEN, TEN_MUC, api, bao, capNhatDem, congNgay, fmt, h, homNay, icon, lienKet, locTin, locViec, luc, meo, ngayHienThi, s, tenNhom, thay, trang, xuong } from './chung.js';
 import { moMuc } from './dieu-huong.js';
+import { duAnDeChon, tenDuAn } from './du-an-viec.js';
 import { moNganViec, saoViec, soanPromptNhanh } from './viec.js';
 
 // =====================================================================
@@ -485,7 +486,7 @@ export async function mucTrinhDonViec(v) {
       hanMuc('Hôm nay', hn), hanMuc('Ngày mai', han(1)), hanMuc('Tuần sau', han(7)), hanMuc('Bỏ hạn', null),
       { nhan: 'Chuyển dự án', con: [
         { nhan: 'Chưa xếp dự án', chon: !v.du_an_id, lam: () => suaNhanh(v, { du_an_id: null }, 'Đã gỡ khỏi dự án.') },
-        ...S.duAnDs.map((d) => ({ nhan: d.ten, chon: v.du_an_id === d.id, lam: () => suaNhanh(v, { du_an_id: d.id }, `Đã chuyển sang ${d.ten}.`) })),
+        ...duAnDeChon(S.duAnDs, v.du_an_id).map((d) => ({ nhan: tenDuAn(d), chon: v.du_an_id === d.id, lam: () => suaNhanh(v, { du_an_id: d.id }, `Đã chuyển sang ${d.ten}.`) })),
       ] },
       { nhan: 'Đổi màu', con: [{ node: oChonMau(h, v.mau, (ma) => { dongTrinhDon(); suaNhanh(v, { mau: ma || null }, 'Đã đổi màu việc.'); }, { coKhong: true, nhan: 'Màu việc' }) }] },
     );

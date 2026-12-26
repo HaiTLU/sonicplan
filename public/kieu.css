@@ -1012,6 +1012,7 @@ dialog::backdrop { background: rgba(6, 9, 15, .6); }
 .the-du-an summary { cursor: pointer; color: var(--phu); font-size: 13.5px; margin-top: 8px; }
 .sua-du-an { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto auto; gap: 8px; margin-top: 8px; }
 .sua-du-an input { padding: 9px 11px; border-radius: 10px; border: 1px solid var(--vach-2); background: var(--nen-2); color: inherit; font: inherit; min-width: 0; }
+.sua-du-an > .ghi-chu-trang { margin: 0 2px; }
 .ghi-chu-trang { color: var(--phu); font-size: 13.5px; margin: 12px 2px 0; }
 .dong-thoi-gian .ngay-tg h4 { margin: 18px 0 8px; font-size: 14px; color: var(--phu); font-weight: 600; text-transform: none; }
 .dong-thoi-gian ul { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--vach); display: grid; gap: 12px; }
@@ -1469,6 +1470,7 @@ details.bang-suc-khoe[open] > summary { padding-bottom: 0; }
 .the-nut .nut-nho:last-child { margin-left: auto; }
 .luoi-du-an .sua-du-an { grid-template-columns: 1fr; margin-top: 0; padding-top: 12px; border-top: 1px dashed var(--vach); }
 .luoi-du-an .sua-du-an[hidden] { display: none; }
+.luoi-du-an .sua-du-an .hang-nut { display: flex; flex-wrap: wrap; gap: 8px; }
 .sua-anh { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 14px; align-items: center; }
 .sua-anh .chon-icon { grid-column: 1 / -1; }
 .sua-anh-nut { display: flex; gap: 8px; flex-wrap: wrap; }

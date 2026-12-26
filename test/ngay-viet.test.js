@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { boSungHan, canNgay, docNgayGio, gioTuChu, laNgayTrongTin, nhacGio, ngayChoGio } from '../src/ngay-viet.js';
+import { boSungHan, canNgay, chuMoi, docNgayGio, gioTuChu, laNgayTrongTin, ngayChoGio, nhacGio } from '../src/ngay-viet.js';
 
 const T2 = '2026-10-12T05:12:00Z'; // thứ Hai 12/10/2026, 12:12 giờ Việt Nam
 
@@ -405,11 +405,75 @@ test('giờ đã qua mà tin chỉ có "lát em gửi địa chỉ" thì vẫn l
   assert.equal(boSungHan(v, 'mọi người có mặt 7h nhé, lát em gửi địa chỉ', '2026-10-12T14:00:00Z').han_ngay, '2026-10-13');
 });
 
+test('thư trả lời: chỉ đọc ngày giờ ở phần mới viết, không lấy lúc gửi thư cũ', () => {
+  const VIET = 'Dạ em gửi anh bản sửa ạ.\r\n\r\nVào Th 5, 24 thg 12, 2026 vào lúc 14:05 Lan Lê <\r\nlan@vi-du.vn> đã viết:\r\n\r\n> Anh gửi giúp em trước 17h ngày 25/12 nhé';
+  const ANH = 'Em nhận được rồi ạ.\n\nOn Thu, Dec 24, 2026 at 2:05 PM Lan Le <lan@vi-du.vn> wrote:\n> Họp 9h ngày 28/12';
+  const OUTLOOK = 'Anh ký giúp em nhé.\r\n\r\n________________________________\r\nFrom: Lan Le <lan@vi-du.vn>\r\nSent: 24 December 2026 14:05\r\nTo: An\r\nSubject: Du toan\r\n\r\nHạn 30/12';
+  assert.equal(chuMoi({ noi_dung: VIET }), 'Dạ em gửi anh bản sửa ạ.');
+  // Ứng dụng thư trên điện thoại ghi năm hai số.
+  assert.equal(chuMoi({ nguon: 'gmail', noi_dung: 'Dạ em nhận được rồi ạ.\n\n-------- Original message --------\nFrom: Lan Le <lan@vi-du.vn>\nDate: 12/24/26 2:05 PM (GMT+07:00)\nTo: An\nSubject: Du toan\n\nHạn 30/12' }).split('\n')[0], 'Dạ em nhận được rồi ạ.');
+  assert.doesNotMatch(chuMoi({ nguon: 'gmail', noi_dung: 'Dạ em nhận được rồi ạ.\n\nFrom: Lan Le <lan@vi-du.vn>\nDate: 12/24/26 2:05 PM (GMT+07:00)\nTo: An\n\nHạn 30/12' }), /2:05|30\/12/);
+  assert.equal(chuMoi({ noi_dung: ANH }), 'Em nhận được rồi ạ.');
+  assert.equal(chuMoi({ noi_dung: OUTLOOK }), 'Anh ký giúp em nhé.');
+  // Thư chuyển tiếp: nội dung chính nằm ở phần trích nên giữ, chỉ bỏ dòng ghi lúc gửi; đoạn trích sâu hơn bên trong thì bỏ.
+  const CHUYEN = 'Anh xem giúp em.\n\n---------- Forwarded message ---------\nTừ: Lan Lê <lan@vi-du.vn>\nDate: Th 5, 24 thg 12, 2026 vào lúc 14:05\nSubject: Mời họp\n\nMời anh họp lúc 9h ngày 29/12.\n\nVào Th 4, 23 thg 12, 2026 vào lúc 08:43 An <an@vi-du.vn> đã viết:\n> họp 15h ngày 25/12';
+  assert.match(chuMoi({ noi_dung: CHUYEN }), /9h ngày 29\/12/);
+  assert.doesNotMatch(chuMoi({ noi_dung: CHUYEN }), /14:05|08:43|15h/);
+  assert.match(chuMoi({ tieu_de: 'Fwd: Mời họp', noi_dung: OUTLOOK }), /Hạn 30\/12/);
+  assert.doesNotMatch(chuMoi({ tieu_de: 'FW: Mời họp', noi_dung: OUTLOOK }), /14:05/);
+  // Cả thư chỉ có đoạn trích thì đọc đoạn trích. Tin thường, và thông báo có dòng "Từ", "Ngày" thì giữ nguyên.
+  assert.match(chuMoi({ noi_dung: 'Vào Th 5, 24 thg 12, 2026 vào lúc 14:05 Lan <lan@vi-du.vn> đã viết:\n> họp 9h ngày 28/12' }), /9h ngày 28\/12/);
+  for (const chu of ['Từ: 28/12\nNgày: 30/12 nghỉ', 'Vào thứ 5 anh họp lúc 9h nhé\nem Lan', 'Họp 9h\n- nội dung 1\n- nội dung 2']) assert.equal(chuMoi({ noi_dung: chu }), chu);
+  assert.equal(chuMoi({}), '');
+  assert.equal(boSungHan({ tieu_de: 'Gửi bản sửa' }, chuMoi({ noi_dung: VIET }), '2026-12-25T03:00:00Z').han_ngay ?? null, null);
+});
+
+// Hỏi "Hôm nào họp được ạ" thì người ta trả lời ngay bằng "Ngày 29/12 em nhé", "Vào thứ 5 nhé": cùng chữ mở đầu với dòng đầu đoạn trích.
+test('thư trả lời: dòng mới viết mở đầu bằng "Ngày", "Vào", "On" được giữ, đoạn trích vẫn bị bỏ', () => {
+  const DAU = {
+    'Gmail tiếng Việt': 'Vào Th 5, 24 thg 12, 2026 vào lúc 14:05 An <an@vi-du.vn> đã viết:',
+    'Gmail tiếng Việt, tên dài nên xuống dòng': 'Vào Th 5, 24 thg 12, 2026 vào lúc 14:05 Phòng Đọc Thư Viện Lớn <\nphongdoc@vi-du.vn> đã viết:',
+    'Gmail tiếng Anh': 'On Thu, Dec 24, 2026 at 2:05 PM An <an@vi-du.vn> wrote:',
+    'Apple Mail': 'Vào 24 thg 12, 2026, lúc 14:05, An <an@vi-du.vn> đã viết:',
+    'Thunderbird, năm hai chữ số': 'On 12/24/26 2:05 PM, An wrote:',
+    'chỉ có ngày và địa chỉ thư': 'On December 24, 2026, An <an@vi-du.vn> wrote:',
+    'Outlook tiếng Anh': 'From: An <an@vi-du.vn>\nSent: Thursday, December 24, 2026 2:05 PM\nTo: Lan\nSubject: Lich hop',
+    'Outlook tiếng Việt': 'Từ: An <an@vi-du.vn>\nĐã gửi: Thứ Năm, 24 Tháng Mười Hai 2026 2:05 CH\nĐến: Lan',
+  };
+  for (const [ten, dau] of Object.entries(DAU)) {
+    for (const moi of ['Ngày 29/12 lúc 9h em nhé.', 'Vào thứ 5 lúc 9h em nhé.', 'Chị bận mất rồi.\nVào ngày 29/12 em nhé.', 'On Monday 28/12 at 9am please.', 'Ngày 29/12/2026 lúc 9:00 em nhé.', 'Ngày 29/12 em nhé.\nLan']) {
+      for (const noi of ['\n\n', '\n']) {
+        const chu = `${moi}${noi}${dau}\n\n${ten.startsWith('Outlook') ? '' : '> '}Hôm nào chị họp được ạ`;
+        assert.equal(chuMoi({ noi_dung: chu }), moi, `${ten}: ${JSON.stringify(chu)}`);
+      }
+    }
+  }
+  // Câu thường có chữ "đã viết", thông báo có dòng "Từ", "Ngày" không phải đầu đoạn trích.
+  for (const chu of ['Ngày 29/12 họp lúc 9:00.\nNội dung như anh Bình đã viết:\n- Chốt danh mục', 'Ngày 29/12/2026 lúc 9:00 em nhé.\n\nPhần còn lại như anh Bình đã viết:\n- Chốt danh mục', 'Vào ngày 29/12/2026 tổ kho họp, nội dung như anh Bình đã viết:\n- Chốt danh mục', 'Từ: phòng đọc (phongdoc@vi-du.vn)\nNgày: 29/12 lúc 9h họp giao ban', 'Từ: phòng đọc\nĐã gửi: 29/12']) {
+    assert.equal(chuMoi({ noi_dung: chu }), chu);
+  }
+});
+
+test('thư trả lời xen giữa các dòng trích: giữ dòng mới viết, bỏ dòng mở đầu bằng ">"', () => {
+  const DAU = 'Vào Th 5, 24 thg 12, 2026 vào lúc 14:05 An <an@vi-du.vn> đã viết:';
+  assert.equal(chuMoi({ noi_dung: `Chị trả lời bên dưới nhé.\r\n\r\n${DAU}\r\n\r\n> Họp hôm nào ạ, em đang để 5/1 lúc 14h\r\nNgày 29/12 em nhé\r\n>\r\n> Họp phòng nào ạ\r\n\r\nPhòng 501` }), 'Chị trả lời bên dưới nhé.\nNgày 29/12 em nhé\nPhòng 501');
+  assert.equal(chuMoi({ noi_dung: `${DAU}\n> Họp hôm nào ạ\nNgày 29/12 em nhé` }), 'Ngày 29/12 em nhé', 'phần đầu để trống');
+  // Outlook trích thư cũ không đánh dấu: dòng ">" sâu bên trong là của thư cũ hơn, không được coi phần còn lại là chữ mới.
+  assert.equal(chuMoi({ noi_dung: `Chị đồng ý nhé.\n\nFrom: An <an@vi-du.vn>\nSent: Thursday, December 24, 2026 2:05 PM\nTo: Lan\n\nEm để lịch họp 5/1 lúc 14h ạ.\n\n${DAU}\n> Họp hôm nào ạ` }), 'Chị đồng ý nhé.');
+});
+
+test('tin Zalo, tin Telegram không có đoạn trích thư: giữ nguyên văn', () => {
+  const chu = 'Vào Th 5, 24 thg 12, 2026 vào lúc 14:05 An <an@vi-du.vn> đã viết:\n> Họp 9h ngày 29/12\nchị xem thư này nhé';
+  for (const nguon of ['zalo', 'telegram', 'api', 'hop']) assert.equal(chuMoi({ nguon, noi_dung: chu }), chu);
+  assert.equal(chuMoi({ nguon: 'gmail', noi_dung: chu }), 'chị xem thư này nhé');
+});
+
 test('chuỗi rất dài đọc xong ngay: chữ liền không dấu cách, khoảng trắng dài', () => {
   for (const chu of ['a'.repeat(80000), 'ấ'.repeat(80000), `8h${' '.repeat(80000)}x`, `8h${' \n'.repeat(40000)}x`, `Mai${' '.repeat(80000)}`, '8 '.repeat(40000), 'thứ '.repeat(20000), 'tối '.repeat(20000), '8h '.repeat(26000), '8-'.repeat(40000), '1/'.repeat(40000), 'chiều '.repeat(16000), 'chieu '.repeat(16000), 'đổi a b '.repeat(10000), 'ngày 1 '.repeat(12000), `đổi ${'ab '.repeat(27000)}`]) {
     const luc = performance.now();
     docNgayGio(chu, T2);
     for (const laHen of [true, false]) laNgayTrongTin('2026-10-12', chu, { mocGui: T2, laHen, gio: '09:00' });
+    chuMoi({ noi_dung: chu });
     assert.ok(performance.now() - luc < 1000, `${JSON.stringify(chu.slice(0, 12))}: ${Math.round(performance.now() - luc)} ms`);
   }
 });

@@ -1,4 +1,5 @@
-// Trang Trợ lý: đề xuất đang chờ duyệt và lịch sử 7 ngày. Mọi hành động chỉ chạy khi bấm Duyệt (xem src/de-xuat-tro-ly.js).
+// Trang Trợ lý: đề xuất đang chờ duyệt (chỉ chạy khi bấm Duyệt), việc máy đã tự làm kèm nút Hoàn tác, lịch sử 7 ngày. Xem src/de-xuat-tro-ly.js và
+// src/may-tu-lam.js.
 import { api, bao, h, khungLoi, luc, thay, trang, xuong } from './chung.js';
 
 const TEN_LOAI = { nhap_tra_loi: 'Nháp trả lời', doi_han: 'Dời hạn', xep_du_an: 'Xếp dự án', tao_viec: 'Tạo việc', dat_lich: 'Đặt giờ' };
@@ -83,6 +84,37 @@ function dongLichSu(dx) {
     moZalo);
 }
 
+// Một việc máy đã tự làm. nut: chữ của nút, rỗng khi đã hoàn tác. lam: gọi API, trả câu báo.
+function dongMayLam({ ten, phu, nut, lam }, veLai) {
+  const bam = nut && h('button', { class: 'nut nut-phu nut-nho', type: 'button', 'aria-label': `${nut}: ${ten}`, onclick: async () => {
+    bam.disabled = true;
+    try { bao(await lam()); } catch (e) { bao(e.message, { loi: true }); }
+    veLai();
+  } }, nut);
+  return h('li', { class: 'bang dong-dx' }, h('div', {}, h('strong', { text: ten }), h('small', { text: phu })), bam || null);
+}
+
+function veMayLam(r, veLai) {
+  const may = r.may_lam.map((d) => dongMayLam({
+    ten: d.tieu_de, phu: [d.trang_thai === 'bo' ? d.ket_qua : null, luc(d.tao_luc)].filter(Boolean).join(' · '), nut: d.trang_thai === 'duyet' ? 'Hoàn tác' : '',
+    lam: async () => (await api(`/api/de-xuat-tro-ly/${d.id}/hoan-tac`, { method: 'POST' })).chu,
+  }, veLai));
+  const hen = r.hen_dong.map((v) => dongMayLam({
+    ten: v.tieu_de, phu: `Hẹn ${luc(v.xong_luc)}`, nut: 'Mở lại',
+    lam: async () => { await api(`/api/viec/${v.id}`, { method: 'PATCH', body: JSON.stringify({ trang_thai: 'mo' }) }); return 'Đã mở lại việc.'; },
+  }, veLai));
+  return [
+    h('h2', { text: `Máy đã tự làm (${may.length})` }),
+    h('p', { class: 'mo-ta', text: 'Trong 7 ngày qua: xếp dự án cho việc mới, gộp tin trùng việc đã có, đóng việc khi chính người nhờ xác nhận.' }),
+    may.length ? h('ul', { class: 'ds-lich-su-dx' }, ...may) : null,
+    ...(hen.length ? [
+      h('h2', { text: `Cuộc hẹn máy tự đóng (${hen.length})` }),
+      h('p', { class: 'mo-ta', text: 'Đã qua giờ hẹn mà chưa bấm Xong. Còn việc phải làm thì bấm Mở lại.' }),
+      h('ul', { class: 'ds-lich-su-dx' }, ...hen),
+    ] : []),
+  ];
+}
+
 // Mốc trong tương lai (luc() chỉ dành cho mốc đã qua): "14:00 hôm nay" hoặc "08:00 16/12".
 const GIO_VN = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false });
 const NGAY_VN = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
@@ -122,18 +154,20 @@ function veDangLam(dl) {
   return h('div', { class: 'luoi-dang-lam' }, quet, cho, giao, claude);
 }
 
-export async function veTroLy(goc, thamSo) {
-  thay(goc, h('div', { class: 'bang' }, xuong(16, '40%'), xuong(14, '80%')));
+// laLai: vẽ lại sau khi bấm nút thì giữ nội dung cũ tới khi có nội dung mới, để trang không nhảy về đầu.
+export async function veTroLy(goc, thamSo, { laLai = false } = {}) {
+  if (!laLai) thay(goc, h('div', { class: 'bang' }, xuong(16, '40%'), xuong(14, '80%')));
   let r;
   try { r = await api('/api/de-xuat-tro-ly'); } catch (e) { thay(goc, khungLoi(e, () => veTroLy(goc, thamSo))); return; }
-  const veLai = () => veTroLy(goc);
+  const veLai = () => veTroLy(goc, '', { laLai: true });
   thay(goc, h('div', { class: 'vao trang-tro-ly' },
-    h('p', { class: 'mo-ta', text: `Mỗi 3 giờ trợ lý đọc tin Zalo, người đang chờ trả lời và việc chưa có dự án rồi đề xuất ở đây và trên Telegram. Không có gì chạy khi bạn chưa bấm Duyệt; nháp thư và Zalo không tự gửi.` }),
+    h('p', { class: 'mo-ta', text: `Mỗi 3 giờ trợ lý đọc tin Zalo, người đang chờ trả lời và việc chưa có dự án rồi đề xuất ở đây và trên Telegram. Đề xuất chỉ chạy khi bạn bấm Duyệt; nháp thư và Zalo không tự gửi.` }),
     h('h2', { text: 'Trợ lý đang làm' }),
     r.dang_lam ? veDangLam(r.dang_lam) : null,
     h('h2', { text: `Đang chờ duyệt (${r.cho.length})` }),
     r.cho.length ? h('div', { class: 'ds-dx' }, ...r.cho.map((dx) => theCho(dx, veLai))) : h('p', { class: 'mo-ta', text: 'Không có đề xuất nào đang chờ.' }),
-    h('h2', { text: '7 ngày qua' }),
+    ...veMayLam(r, veLai),
+    h('h2', { text: 'Đề xuất trong 7 ngày qua' }),
     r.lich_su.length ? h('ul', { class: 'ds-lich-su-dx' }, ...r.lich_su.map(dongLichSu)) : h('p', { class: 'mo-ta', text: 'Chưa có đề xuất nào được xử lý.' })));
   // Mở từ nút "Xem, sửa trên web" trên Telegram: cuộn tới đúng đề xuất.
   if (/^\d+$/.test(thamSo || '')) goc.querySelector(`#dx-${thamSo}`)?.scrollIntoView({ block: 'center' });

@@ -14,7 +14,7 @@ import { xuLyApi } from '../src/api.js';
 import { luuTin } from '../src/hop-tin.js';
 
 const GOC = path.resolve('public');
-const TRANG = ['tong-quan', 'viec', 'hieu-suat', 'hop-tin', 'hop-tin/1', 'zalo', 'du-an', 'claude', 'tep', 'ghi-nho', 'ket-noi', 'luong', 'nhat-ky', 'du-lieu'];
+const TRANG = ['tong-quan', 'viec', 'hieu-suat', 'hop-tin', 'hop-tin/1', 'zalo', 'du-an', 'claude', 'tep', 'ghi-nho', 'ket-noi', 'luong', 'nhat-ky', 'du-lieu', 'tro-ly'];
 const THE_WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const MUC_CHAN = new Set(['serious', 'critical']);
 const CHO_TOI_DA = 20000;
@@ -42,6 +42,12 @@ async function dungDuLieu() {
   db.exec(`INSERT INTO viec (to_chuc_id, tieu_de, han_ngay, trang_thai, nhom, tao_luc, cap_nhat_luc) VALUES ('tc_thu', 'Soạn nháp thư mời họp', date('now', '+1 day'), 'mo', 'claude_tu_lam', '${luc(40)}', '${luc(40)}')`);
   // Việc đã cất vào Để sau (cột riêng ở trang Việc, có nút Đưa về).
   db.exec(`INSERT INTO viec (to_chuc_id, tieu_de, han_ngay, trang_thai, de_sau_luc, tao_luc, cap_nhat_luc) VALUES ('tc_thu', 'Dọn tủ hồ sơ cũ', date('now', '-20 days'), 'mo', '${luc(600)}', '${luc(60000)}', '${luc(600)}')`);
+  // Dự án đã ngừng nhận việc nhưng còn một việc; một việc máy tự xếp dự án, một cuộc hẹn máy tự đóng (trang Trợ lý).
+  db.exec(`INSERT INTO du_an (to_chuc_id, ten, ngung_luc, tao_luc) VALUES ('tc_thu', 'Khóa học mùa hè', '${luc(60)}', '2026-06-01T00:00:00Z')`);
+  db.exec(`INSERT INTO viec (to_chuc_id, tieu_de, trang_thai, du_an_id, tao_luc, cap_nhat_luc) VALUES ('tc_thu', 'Trả sách mượn từ mùa hè', 'mo', 2, '${luc(70)}', '${luc(70)}')`);
+  db.exec(`INSERT INTO viec (id, to_chuc_id, tieu_de, han_ngay, gio_hen, trang_thai, xong_luc, tao_luc, cap_nhat_luc) VALUES (90, 'tc_thu', 'Họp nhóm biên soạn', date('now', '-1 day'), '09:00', 'xong', '${luc(1440)}', '${luc(3000)}', '${luc(300)}')`);
+  db.exec(`INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, luc) VALUES ('tc_thu', 90, 'dong_hen', 'Đã qua giờ hẹn', '${luc(300)}')`);
+  db.exec(`INSERT INTO de_xuat_tro_ly (to_chuc_id, loai, tieu_de, du_lieu, khoa, trang_thai, tao_luc, xu_ly_luc, xu_ly_qua) VALUES ('tc_thu', 'may_xep_du_an', 'Xếp "Gửi báo cáo tuần" vào dự án Khóa học mùa thu (theo cuộc trò chuyện)', '{"viec_id":1,"du_an_id":1}', 'may:xep_du_an:1:a', 'duyet', '${luc(50)}', '${luc(50)}', 'may')`);
   return env;
 }
 
@@ -96,7 +102,7 @@ async function moTrang(tab, t) {
   try {
     await tab.goto('about:blank');
     await tab.goto(`${goc}/#${t}`, { waitUntil: 'networkidle', timeout: CHO_TOI_DA });
-    await tab.waitForFunction(() => document.querySelector('main')?.innerText.trim() && !document.querySelector('main .xuong'), null, { timeout: CHO_TOI_DA });
+    await tab.waitForFunction(() => document.querySelector('main')?.innerText.trim() && !document.querySelector('main div.xuong'), null, { timeout: CHO_TOI_DA });
     await tab.waitForTimeout(600); // chờ hiệu ứng hiện dần chạy xong rồi mới đo tương phản
     return true;
   } catch (e) {

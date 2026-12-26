@@ -4,7 +4,7 @@
 // hoặc header Authorization: Bearer <mã> (Claude Code); quyền đọc cộng tạo, sửa việc; không xóa, không gửi tin.
 // Mã chỉ lưu dạng băm ở cai_dat, hiện đúng một lần khi tạo.
 
-import { dsDuAnKemSo } from './du-an.js';
+import { dsDuAnKemSo, suaDuAn, taoDuAn } from './du-an.js';
 import { timGhiNho } from './ghi-nho.js';
 import { ghiTruyCap } from './du-lieu.js';
 import { docCaiDat, ghiCaiDat, ghiTinHieu } from './hop-tin.js';
@@ -167,7 +167,27 @@ async function docTin(env, tc, a) {
 
 async function dsDuAn(env, tc) {
   const ds = await dsDuAnKemSo(env, tc);
-  return { du_an: ds.map(({ id, ten, sao, dang_mo, de_sau, da_xong, qua_han, xong_7_ngay }) => ({ id, ten, sao, dang_mo, de_sau, da_xong, qua_han, xong_7_ngay })) };
+  return { du_an: ds.map(({ id, ten, tu_khoa, ngung_luc, sao, dang_mo, de_sau, da_xong, qua_han, xong_7_ngay }) => ({ id, ten, tu_khoa, ngung_luc, sao, dang_mo, de_sau, da_xong, qua_han, xong_7_ngay })) };
+}
+
+const KIEU_DU_AN = {
+  id: ['số nguyên dương, tạo mới thì không gửi id', (x) => Number.isInteger(x) && x > 0],
+  ten: ['chữ', (x) => typeof x === 'string'],
+  tu_khoa: ['danh sách chữ', (x) => Array.isArray(x) && x.every((k) => typeof k === 'string')],
+  ngung: ['true hoặc false', (x) => typeof x === 'boolean'],
+};
+
+// Không có id thì tạo dự án, có id thì sửa. Không xóa: dự án thôi dùng thì ngừng, việc và lịch sử còn nguyên.
+// Kiểm kiểu trước khi ghi: ngung "false" là chữ nên từng bị hiểu là true, id true thì sửa nhầm dự án số 1.
+async function suaDuAnMcp(env, tc, a) {
+  for (const [k, [kieu, hop]] of Object.entries(KIEU_DU_AN)) if (a[k] !== undefined && !hop(a[k])) return { loi: `${k} phải là ${kieu}.` };
+  const { id } = a;
+  const tao = id === undefined;
+  const than = chon(a, ['ten', 'tu_khoa', 'ngung']); // tạo mới thì ngung bị bỏ qua
+  const r = tao ? await taoDuAn(env, tc, than) : await suaDuAn(env, tc, id, than);
+  if (r.loi) return { loi: r.loi };
+  await ghiTinHieu(env, tc, 'mcp', tao ? `Tạo dự án: ${than.ten.slice(0, 60)}` : `Sửa dự án #${id}`);
+  return tao ? { id: r.id, da_tao: true } : { id, da_sua: Object.keys(than) };
 }
 
 async function timGhiNhoMcp(env, tc, a) {
@@ -303,10 +323,26 @@ export const CONG_CU = [
   {
     name: 'sonicplan_ds_du_an',
     title: 'Danh sách dự án',
-    description: 'Các dự án trong Sonicplan kèm số việc đang mở, trong Để sau, đã xong, quá hạn, xong trong 7 ngày.',
+    description: 'Các dự án trong Sonicplan kèm từ khóa và số việc đang mở, trong Để sau, đã xong, quá hạn, xong trong 7 ngày. Dự án có ngung_luc đã ngừng nhận việc: không xếp việc mới vào đó.',
     inputSchema: { type: 'object', properties: {} },
     annotations: { readOnlyHint: true },
     chay: (env, tc) => dsDuAn(env, tc),
+  },
+  {
+    name: 'sonicplan_sua_du_an',
+    title: 'Tạo hoặc sửa dự án',
+    description: 'Không có id: tạo dự án mới (cần ten). Có id: đổi tên, đổi từ khóa, ngừng nhận việc hoặc nhận việc lại. Không xóa được dự án; ngừng thì việc cũ và lịch sử còn nguyên.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { ...SO, description: 'Id dự án cần sửa. Bỏ trống để tạo mới.' },
+        ten: { ...T, description: 'Tên dự án, tối đa 60 ký tự. Tên một, hai tiếng ("Cá nhân") thì máy không tự nhận ra trong tin, nên kèm tu_khoa.' },
+        tu_khoa: { type: 'array', items: T, description: 'Thay toàn bộ danh sách từ khóa, tối đa 20 cụm, mỗi cụm 40 ký tự. Tin nêu nguyên một cụm của đúng một dự án thì việc vào dự án đó, nên chỉ dùng cụm riêng của dự án. Cụm viết tắt từ 3 chữ cái trở xuống ("AI") chỉ khớp chữ viết hoa.' },
+        ngung: { type: 'boolean', description: 'true: ngừng nhận việc mới. false: nhận việc lại. Chỉ dùng khi có id.' },
+      },
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    chay: suaDuAnMcp,
   },
   {
     name: 'sonicplan_tim_ghi_nho',

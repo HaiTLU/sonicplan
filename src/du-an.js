@@ -14,35 +14,92 @@ export const ANH_TOI_DA = 300 * 1024;
 export const LOAI_ANH_DU_AN = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 export const khoaAnhDuAn = (tc, id) => `anh-du-an/${tc}/${id}`;
 
-// Việc thuộc dự án nào: ưu tiên tên AI đưa ra (khớp tên dự án), nếu không thì dò từ khóa trong chữ cho trước.
-// duAn: [{ id, ten, tu_khoa: string[] | json }]. Trả id hoặc null.
-export function chonDuAn(duAn, tenAi, chu) {
-  const ds = (duAn || []).map((d) => ({ ...d, kw: docTuKhoa(d.tu_khoa) }));
-  const ai = chuanHoa(tenAi);
-  if (ai) {
-    const khop = ds.find((d) => chuanHoa(d.ten) === ai);
-    if (khop) return khop.id;
+// Tên đủ riêng để nhận ra trong tin: từ 3 tiếng, hoặc có chữ viết tắt hay số ("NCS-K5"). Tên ngắn toàn chữ thường gặp ("Cá nhân") có trong nhiều câu
+// không liên quan ("giấy tờ cá nhân"), nên chỉ khớp qua từ khóa.
+const laTenRieng = (ten) => String(ten).trim().split(/\s+/).length >= 3 || /\p{Lu}{2}|\d/u.test(ten);
+const cumCua = (d) => [...(laTenRieng(d.ten) ? [d.ten] : []), ...docTuKhoa(d.tu_khoa)];
+
+// Tách chữ thành từng tiếng: goc như trong chữ, dau viết thường còn dấu, tron đã bỏ dấu. Dấu thanh đưa về cuối tiếng để "Hoà" và "Hòa" là một.
+const DAU_THANH = /[\u0300\u0301\u0303\u0309\u0323]/g;
+const tachTieng = (chu) => (String(chu || '').match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu) || []).map((goc) => {
+  const t = goc.toLowerCase().normalize('NFD');
+  return { goc, dau: t.replace(DAU_THANH, '') + (t.match(DAU_THANH) || []).join(''), tron: chuanHoa(goc) };
+});
+const khongDau = (cacTieng) => cacTieng.every((t) => t.dau === t.tron);
+
+// Cụm từ để nhận ra dự án id. hoa: chữ viết tắt từ 3 chữ cái trở xuống ("AI"), chỉ khớp chữ viết hoa, nếu không "có ai rảnh" cũng khớp.
+// goTat: người dùng gõ từ khóa không dấu ("hoa lac") thì khớp cả chữ có dấu; một tiếng thì không, vì "hoa" trùng với "hóa đơn".
+const taoCum = (id, chu) => {
+  const tieng = tachTieng(chu);
+  return { id, tieng, hoa: !/[\p{Ll}\p{N}]/u.test(chu) && chu.match(/\p{L}/gu)?.length <= 3, goTat: tieng.length > 1 && khongDau(tieng) };
+};
+
+// Mọi cụm của một danh sách dự án, tra theo tiếng đầu cho nhanh: có thể có vài trăm cụm. Một lô tách việc dùng một danh sách cho mọi việc nên nhớ lại.
+const CUM_CUA_DS = new WeakMap();
+function cumTheoTiengDau(duAn) {
+  if (!CUM_CUA_DS.has(duAn)) {
+    const ra = new Map();
+    for (const cum of duAn.flatMap((d) => cumCua(d).filter((k) => chuanHoa(k).length >= 2).map((k) => taoCum(d.id, k)))) ra.set(cum.tieng[0].tron, [...(ra.get(cum.tieng[0].tron) || []), cum]);
+    CUM_CUA_DS.set(duAn, ra);
   }
+  return CUM_CUA_DS.get(duAn);
+}
+
+// Cắt tin thành đoạn: đoạn có dấu thì so có dấu ("học viên" khác "học viện"), đoạn viết không dấu thì so chữ đã bỏ dấu.
+// Tên tệp là một đoạn riêng, vì hay viết không dấu trong tin có dấu. nho: Map giữ chữ đã tách, để các việc của một lô khỏi tách lại cả lô.
+const CAT_DOAN = /\n\s*\n|(?<=Gửi tệp: )(.+)|(?<!\S)(\S*_\S*)/;
+function tachDoan(chu, nho) {
+  if (!nho.has(chu)) nho.set(chu, chu.split(CAT_DOAN).filter(Boolean).map((doan) => { const van = tachTieng(doan); return { van, coDau: !khongDau(van) }; }));
+  return nho.get(chu);
+}
+
+// Mã các dự án có cụm (theoTiengDau, thêm các cụm trong them) nằm nguyên trong chu. Cụm nằm trong một cụm dài hơn thì bỏ ở chỗ đó: "hồ sơ thầu" không nêu dự
+// án có từ khóa "hồ sơ". Cụm từ hai tiếng mà đúng chỗ đó gõ không dấu thì so chữ bỏ dấu, dù chỗ khác trong đoạn có dấu ("... kho sach moi nhé").
+function duAnDuocNeu(theoTiengDau, chu, them, nho) {
+  const ra = new Set();
+  for (const { van, coDau } of [chu].flat().filter(Boolean).flatMap((x) => tachDoan(String(x), nho))) {
+    const nam = (cum, i) => {
+      const o = van.slice(i, i + cum.tieng.length);
+      const soDau = coDau && !cum.goTat && !(o.length > 1 && khongDau(o));
+      return o.length === cum.tieng.length && o.every((a, j) => (soDau ? a.dau === cum.tieng[j].dau : a.tron === cum.tieng[j].tron) && (!cum.hoa || a.goc === a.goc.toUpperCase()));
+    };
+    const khop = van.flatMap((a, i) => [...(theoTiengDau.get(a.tron) || []), ...them.filter((c) => c.tieng[0].tron === a.tron)].filter((cum) => nam(cum, i)).map((cum) => ({ id: cum.id, dau: i, cuoi: i + cum.tieng.length })));
+    for (const k of khop) if (!khop.some((x) => x.dau <= k.dau && x.cuoi >= k.cuoi && x.cuoi - x.dau > k.cuoi - k.dau)) ra.add(k.id);
+  }
+  return [...ra];
+}
+
+// Việc thuộc dự án nào, xét theo thứ tự (PM quyết 26/12/2026: tin, rồi cuộc trò chuyện, cuối cùng mới tới AI):
+// 1. Tin nguồn (chu) nêu tên riêng hoặc nguyên cụm từ khóa của đúng một dự án. Tin nêu từ hai dự án, chỉ nêu một tên ngắn, hoặc dự án nêu ở tin khác cùng lô
+//    (tinKhac), thì phải trùng với tên AI đưa.
+// 2. Dự án người dùng đã xếp cho cuộc trò chuyện (macDinh, xem duAnCuaCuoc ở viec.js).
+// 3. Tên nhóm, tên người gửi (nhom) nêu đúng một dự án. Không gộp vào bước 1: đó không phải lời của tin, gộp vào thì đè cả lần người dùng tự xếp.
+// 4. Tên AI đưa.
+// Dự án đã ngừng không nhận việc, nhưng vẫn dò tên: tin nêu "Kho sách mới" (đã ngừng) không phải tin nêu "Kho sách".
+// duAn: [{ id, ten, tu_khoa: string[] | json, ngung_luc }]. chu, tinKhac, nhom: một đoạn chữ hoặc mảng. nho: Map dùng chung cho các việc của một lô (xem tachDoan).
+// Trả { id, cach }, cach: 'ten' | 'cuoc' | 'nhom' | 'ai', hoặc null.
+export function chonDuAn(duAn, tenAi, chu, macDinh = null, { tinKhac = [], nhom = [], nho = new Map() } = {}) {
+  const dung = (duAn || []).filter((d) => !d.ngung_luc);
+  const cacCum = cumTheoTiengDau(duAn || []);
+  const neu = (cho, them = []) => duAnDuocNeu(cacCum, cho, them, nho).filter((id) => dung.some((d) => d.id === id));
+  const tenAiTron = chuanHoa(tenAi);
+  const ai = tenAiTron ? dung.find((d) => chuanHoa(d.ten) === tenAiTron) : null;
+
+  const trongTin = neu(chu);
+  if (trongTin.length === 1) return { id: trongTin[0], cach: 'ten' };
+  // AI đã đưa tên này nên không so chặt kiểu chữ: "lớp ncb", "Khảo sát ban đọc" (thiếu một dấu) vẫn là tin nêu tên.
+  if (ai && (trongTin.length ? trongTin : neu([chu, tinKhac].flat(), [{ ...taoCum(ai.id, ai.ten), goTat: true, hoa: false }])).includes(ai.id)) return { id: ai.id, cach: 'ten' };
+  if (dung.some((d) => d.id === macDinh)) return { id: macDinh, cach: 'cuoc' };
+  const trongNhom = neu(nhom);
+  if (trongNhom.length === 1) return { id: trongNhom[0], cach: 'nhom' };
+  return { id: ai?.id ?? null, cach: ai ? 'ai' : null };
+}
+
+// Tệp: tên nhóm, thư mục hoặc tên tệp nêu đúng một dự án đang dùng. Tên tệp hay viết không dấu và không giữ chữ hoa nên so chữ đã bỏ dấu.
+function duAnTrongTenTep(duAn, chu) {
   const van = ` ${chuanHoa(chu)} `;
-  let tot = null;
-  for (const d of ds) {
-    const diem = [d.ten, ...d.kw].map(chuanHoa).filter((k) => k.length >= 2 && van.includes(` ${k} `)).length;
-    if (diem && (!tot || diem > tot.diem)) tot = { id: d.id, diem };
-  }
-  if (tot) return tot.id;
-  // Không khớp cả tên: dò từ riêng của tên dự án ("CPG" trong "CPG - TLU"). Từ có ở tên hoặc từ khóa của từ 2 dự án trở lên ("TLU") thì bỏ.
-  const tuCua = (d) => new Set([d.ten, ...d.kw].flatMap((k) => chuanHoa(k).split(' ')).filter((t) => t.length >= 3));
-  const bo = ds.map((d) => ({ id: d.id, tu: tuCua(d) }));
-  const dem = new Map();
-  for (const b of bo) for (const t of b.tu) dem.set(t, (dem.get(t) || 0) + 1);
-  let rieng = null;
-  let nhieu = false;
-  for (const b of bo) {
-    const diem = [...b.tu].filter((t) => dem.get(t) === 1 && van.includes(` ${t} `)).length;
-    if (!diem) continue;
-    if (!rieng || diem > rieng.diem) { rieng = { id: b.id, diem }; nhieu = false; } else if (diem === rieng.diem) nhieu = true;
-  }
-  return rieng && !nhieu ? rieng.id : null;
+  const neu = duAn.filter((d) => !d.ngung_luc && cumCua(d).map(chuanHoa).some((k) => k.length >= 2 && van.includes(` ${k} `)));
+  return neu.length === 1 ? neu[0].id : null;
 }
 
 // Gán dự án cho tệp chưa có dự án: theo từ khóa trong tên nhóm, thư mục và tên tệp; rồi theo dự án của việc
@@ -69,7 +126,7 @@ export async function phanDuAnChoTep(env, tc) {
   const cau = [];
   for (const r of results) {
     if (r.du_an_id || r.du_an_nguon === 'tay') continue;
-    let id = chonDuAn(duAn, null, `${r.nhom || ''} ${r.thu_muc || ''} ${r.ten}`) || r.du_an_viec;
+    let id = duAnTrongTenTep(duAn, `${r.nhom || ''} ${r.thu_muc || ''} ${r.ten}`) || r.du_an_viec;
     if (!id) {
       const m = dem.get(khoaNhom(r));
       if (m) id = [...m.entries()].sort((a, b) => b[1] - a[1])[0][0];
@@ -92,7 +149,7 @@ export function docTuKhoa(v) {
 
 export async function docDuAn(env, tc) {
   const { results } = await env.CSDL.prepare(
-    'SELECT id, ten, tu_khoa, thu_tu, mau, sao, icon, anh_khoa, drive_link, drive_duong_dan, drive_kho_id FROM du_an WHERE to_chuc_id = ?1 ORDER BY sao DESC, thu_tu, id',
+    'SELECT id, ten, tu_khoa, thu_tu, mau, sao, icon, anh_khoa, drive_link, drive_duong_dan, drive_kho_id, ngung_luc FROM du_an WHERE to_chuc_id = ?1 ORDER BY sao DESC, thu_tu, id',
   ).bind(tc).all();
   return results.map((d) => ({ ...d, tu_khoa: docTuKhoa(d.tu_khoa) }));
 }
@@ -129,6 +186,7 @@ export function kiemDuAn(than, { batBuoc }) {
     ra.mau = m;
   }
   if ('sao' in than) ra.sao = than.sao ? 1 : 0;
+  if ('ngung' in than) ra.ngung = Boolean(than.ngung);
   if ('icon' in than) {
     if (than.icon === null || than.icon === '') ra.icon = null;
     else if (ICON_DU_AN.includes(than.icon)) ra.icon = than.icon;
@@ -188,12 +246,23 @@ export async function dsDuAnKemSo(env, tc) {
     dang_mo: dem(d, 'mo'),
     de_sau: dem(d, 'de_sau'),
     da_xong: dem(d, 'xong'),
+    can_tu_khoa: !cumCua(d).length, // tên ngắn, chưa có từ khóa: máy không tự nhận ra dự án này trong tin
   }));
+}
+
+// Tên chỉ khác chữ hoa, khoảng trắng cũng là trùng: để hai dự án như vậy thì tin nêu tên nào cũng thấy cả hai nên máy không xếp được.
+// id: dự án đang sửa. Giữ nguyên tên cũ thì không tính, để dự án đã trùng từ trước vẫn sửa được phần khác.
+const TRUNG_TEN = { loi: 'Đã có dự án tên này.' };
+const tenSo = (ten) => ten.normalize('NFC').toLowerCase().replace(/\s+/g, ' ');
+async function trungTen(env, tc, ten, id = null) {
+  const { results } = await env.CSDL.prepare('SELECT id, ten FROM du_an WHERE to_chuc_id = ?1').bind(tc).all();
+  return !results.some((d) => d.id === id && d.ten === ten) && results.some((d) => d.id !== id && tenSo(d.ten) === tenSo(ten));
 }
 
 export async function taoDuAn(env, tc, than) {
   const k = kiemDuAn(than, { batBuoc: true });
   if (k.loi) return { loi: k.loi };
+  if (await trungTen(env, tc, k.duAn.ten)) return TRUNG_TEN;
   const dem = await env.CSDL.prepare('SELECT COUNT(*) AS so, COALESCE(MAX(thu_tu), 0) AS cuoi FROM du_an WHERE to_chuc_id = ?1').bind(tc).first();
   if (dem.so >= DU_AN_TOI_DA) return { loi: `Tối đa ${DU_AN_TOI_DA} dự án.` };
   // Không chọn màu thì lấy màu chưa dùng đầu tiên, hết thì quay vòng.
@@ -209,7 +278,7 @@ export async function taoDuAn(env, tc, than) {
     ).bind(tc, k.duAn.ten, JSON.stringify(k.duAn.tu_khoa || []), dem.cuoi + 1, new Date().toISOString(), mau, k.duAn.drive_link ?? null, k.duAn.drive_duong_dan ?? null).first();
     return { id: d.id };
   } catch (e) {
-    if (/UNIQUE/i.test(String(e.message))) return { loi: 'Đã có dự án tên này.' };
+    if (/UNIQUE/i.test(String(e.message))) return TRUNG_TEN;
     throw e;
   }
 }
@@ -217,6 +286,7 @@ export async function taoDuAn(env, tc, than) {
 export async function suaDuAn(env, tc, id, than) {
   const k = kiemDuAn(than, { batBuoc: false });
   if (k.loi) return { loi: k.loi };
+  if ('ten' in k.duAn && await trungTen(env, tc, k.duAn.ten, id)) return TRUNG_TEN;
   const gan = [];
   const gt = [];
   if ('ten' in k.duAn) { gt.push(k.duAn.ten); gan.push(`ten = ?${gt.length + 2}`); }
@@ -226,14 +296,25 @@ export async function suaDuAn(env, tc, id, than) {
   if ('icon' in k.duAn) { gt.push(k.duAn.icon); gan.push(`icon = ?${gt.length + 2}`); }
   if ('drive_link' in k.duAn) { gt.push(k.duAn.drive_link); gan.push(`drive_link = ?${gt.length + 2}`); }
   if ('drive_duong_dan' in k.duAn) { gt.push(k.duAn.drive_duong_dan); gan.push(`drive_duong_dan = ?${gt.length + 2}`); }
+  // Ngừng: giữ việc và lịch sử, chỉ thôi nhận việc mới. Bấm lại khi đã ngừng thì giữ mốc cũ.
+  if (k.duAn.ngung) { gt.push(new Date().toISOString()); gan.push(`ngung_luc = COALESCE(ngung_luc, ?${gt.length + 2})`); } else if (k.duAn.ngung === false) gan.push('ngung_luc = NULL');
   if (!gan.length) return { loi: 'Không có gì để sửa.' };
   try {
+    const cu = 'ten' in k.duAn ? await env.CSDL.prepare('SELECT ten FROM du_an WHERE id = ?1 AND to_chuc_id = ?2').bind(id, tc).first() : null;
     const kq = await env.CSDL.prepare(`UPDATE du_an SET ${gan.join(', ')} WHERE id = ?1 AND to_chuc_id = ?2`).bind(id, tc, ...gt).run();
+    // Ô hỏi đang chờ ghi lựa chọn bằng tên: đổi theo, không thì bấm nút xong máy báo dự án không còn nhận việc.
+    if (kq.meta.changes && cu && cu.ten !== k.duAn.ten) {
+      try {
+        await env.CSDL.prepare("UPDATE cau_hoi_ai SET lua_chon = replace(lua_chon, ?2, ?3) WHERE to_chuc_id = ?1 AND loai = 'du_an' AND trang_thai IN ('moi', 'cho')").bind(tc, JSON.stringify(cu.ten), JSON.stringify(k.duAn.ten)).run();
+      } catch (e) {
+        console.error('Đổi tên dự án trong ô hỏi lỗi', e); // tên đã đổi xong, không báo hỏng vì bước phụ này
+      }
+    }
     // Đổi màu dự án thì các sự kiện Lịch của việc theo màu này cần đổi màu theo.
     if (kq.meta.changes && 'mau' in k.duAn) await env.CSDL.prepare("UPDATE viec SET can_dong_bo = 1 WHERE to_chuc_id = ?1 AND du_an_id = ?2 AND mau IS NULL AND lich_event_id IS NOT NULL AND trang_thai = 'mo'").bind(tc, id).run();
     return kq.meta.changes ? {} : { loi: 'Không tìm thấy dự án.', ma: 404 };
   } catch (e) {
-    if (/UNIQUE/i.test(String(e.message))) return { loi: 'Đã có dự án tên này.' };
+    if (/UNIQUE/i.test(String(e.message))) return TRUNG_TEN;
     throw e;
   }
 }
@@ -248,7 +329,7 @@ export async function xoaDuAn(env, tc, id) {
 
 // Dòng thời gian của dự án: sự kiện của mọi việc đang thuộc dự án, cùng các tệp đi kèm tin của những việc đó.
 export async function lichSuDuAn(env, tc, id) {
-  const d = await env.CSDL.prepare('SELECT id, ten, tu_khoa, mau, icon, anh_khoa, drive_link, drive_duong_dan FROM du_an WHERE id = ?1 AND to_chuc_id = ?2').bind(id, tc).first();
+  const d = await env.CSDL.prepare('SELECT id, ten, tu_khoa, mau, icon, anh_khoa, drive_link, drive_duong_dan, ngung_luc FROM du_an WHERE id = ?1 AND to_chuc_id = ?2').bind(id, tc).first();
   if (!d) return null;
   const [sk, tep, viec] = await Promise.all([
     env.CSDL.prepare(

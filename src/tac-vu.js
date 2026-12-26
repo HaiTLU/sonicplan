@@ -14,10 +14,11 @@ import { docCaiDat, ghiCaiDat, ghiTinHieu } from './hop-tin.js';
 import { dongBoKho } from './kho.js';
 import { quetHop } from './ghi-am-hop.js';
 import { nhacViec } from './nhac-viec.js';
-import { bamNutDuocChua, baoToChuc } from './telegram.js';
+import { LA_MAY, TACH_TU_GOP, VI_SAO_DU_AN } from './may-tu-lam.js';
+import { bamNutDuocChua, baoToChuc, baoToChucNut } from './telegram.js';
 import { docTichHop } from './tich-hop.js';
 import { bam, cat, congNgay, gioVN, ngayVN } from './tien-ich.js';
-import { tachViecChoToChuc } from './viec.js';
+import { CO_NGHI_TRUNG, tachViecChoToChuc } from './viec.js';
 import { COT_HEN, donViecQua, henDaQua, KHONG_DE_SAU, TU_VIEC } from './viec-qua-gio.js';
 
 
@@ -28,6 +29,41 @@ export function dongViecMoi(v) {
   const nhom = /\[Gợi ý\] Nhóm ([123])/.exec(v.ghi_chu || '')?.[1];
   const buoc = nhom && /^1\. (.+)$/m.exec(v.ghi_chu || '')?.[1];
   return `- ${v.tieu_de}${han}${nhom ? `: ${NHOM_NGAN[nhom]}` : ''}${buoc ? `. Bước tiếp: ${cat(buoc, 120)}` : ''}`;
+}
+
+// Tin báo mỗi giờ: việc mới, rồi việc máy đã tự gộp, tự đóng. Dự án máy xếp nằm ngay ở dòng của việc mới. Mỗi việc máy làm có một nút Hoàn tác mang số của
+// dòng đó; cả lượt không có nút nào thì dòng mở đầu bằng gạch. Tối đa 10 dòng một tin, số chạy liền sang tin sau. Trả [{ chu, nut, ma }], ma là mã các dòng
+// trong tin, để lượt sau không gửi lại dòng đã tới nơi.
+const HOAN_TAC_LA = { may_xep_du_an: 'gỡ việc khỏi dự án', may_gop: 'tách thành việc riêng', may_dong: 'mở lại việc' };
+export function tinViecMoi(dau, viec, may) {
+  const xep = new Map(may.filter((m) => m.loai === 'may_xep_du_an').map((m) => [`${m.du_lieu.viec_id}:${m.du_lieu.du_an_id}`, m]));
+  const dong = [
+    ...viec.map((v) => {
+      const m = xep.get(`${v.id}:${v.du_an_id}`);
+      const co = v.nghi_trung?.replace(/ #\d+/, '').replace(/ \(giống \d+%\)$/, '');
+      return { khoi: dau, ma: `v${v.id}`, m, chu: [dongViecMoi(v).slice(2), m && `Dự án ${m.du_lieu.du_an} (${VI_SAO_DU_AN[m.du_lieu.cach]})`, co].filter(Boolean).join('. ') };
+    }),
+    ...may.filter((m) => m.loai !== 'may_xep_du_an').map((m) => ({ khoi: 'Máy đã tự làm:', ma: `m${m.id}`, m, chu: m.tieu_de })),
+  ].map((d, i) => ({ ...d, so: i + 1 }));
+  const coNut = dong.some((d) => d.m);
+  const tin = [];
+  for (const d of dong) {
+    let t = tin.at(-1);
+    if (!t || t.dong.length === 10 || t.chu.length > 3000) tin.push(t = { chu: '', dong: [] });
+    const dauKhoi = t.dong.some((x) => x.khoi === d.khoi) ? '' : tin.some((x) => x.dong.some((y) => y.khoi === d.khoi)) ? d.khoi.replace(/:$/, ' (tiếp):') : d.khoi;
+    if (dauKhoi) t.chu += `${t.chu ? '\n\n' : ''}${dauKhoi}`;
+    t.chu += `\n${coNut ? `${d.so}.` : '-'} ${d.chu}`;
+    t.dong.push(d);
+  }
+  return tin.map((t) => {
+    const nut = t.dong.filter((d) => d.m).map((d) => ({ text: `Hoàn tác ${d.so}`, callback_data: `dx:${d.m.id}:ht` }));
+    const la = Object.keys(HOAN_TAC_LA).filter((loai) => t.dong.some((d) => d.m?.loai === loai)).map((loai) => HOAN_TAC_LA[loai]);
+    return {
+      chu: la.length ? `${t.chu}\n\nBấm Hoàn tác để ${la.join(', ').replace(/, (?=[^,]*$)/, ' hoặc ')}.` : t.chu,
+      nut: Array.from({ length: Math.ceil(nut.length / 3) }, (_, i) => nut.slice(i * 3, i * 3 + 3)),
+      ma: t.dong.map((d) => d.ma),
+    };
+  });
 }
 
 // Tác vụ chạy mỗi giờ và lệch nhau vài phần nghìn giây, nên lấy 23,5 giờ để lượt cùng giờ hôm sau vẫn tính là đủ một ngày.
@@ -207,24 +243,51 @@ export const CAC_TAC_VU = {
 
   'bao-viec-moi': async (env, bayGio) => {
     const gio = gioVN(bayGio);
+    // Tắt mục này lâu ngày rồi bật lại thì chỉ báo việc của 2 ngày gần nhất, khỏi dội một loạt tin cũ.
+    const xaNhat = new Date(Date.parse(bayGio) - 2 * 86400000).toISOString();
     let soBao = 0;
+    const loi = [];
     for (const tc of await cacToChuc(env)) {
       const lg = await docLuong(env, tc.id);
       // Giờ yên lặng: không báo, mốc không tiến nên buổi sáng gộp thành một tin.
       if (!lg.bat['bao-viec-moi'] || dangYenLang(gio, lg.nguong)) continue;
-      const moc = (await docCaiDat(env, tc.id, 'bao_viec_luc')) || new Date(Date.now() - 3600000).toISOString();
-      const { results } = await env.CSDL.prepare(
-        `SELECT ${COT_HEN}, v.ghi_chu FROM ${TU_VIEC} WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'mo' AND ${KHONG_DE_SAU} AND v.tao_luc > ?2 ORDER BY v.id`,
-      ).bind(tc.id, moc).all();
-      const moi = results.filter((v) => !henDaQua(v, bayGio)).slice(0, 15); // tin về muộn: cuộc hẹn đã qua giờ thì không còn gì để làm
-      if (!moi.length) continue;
-      const dong = moi.map(dongViecMoi);
-      const dau = gio === lg.nguong.yen_den ? `Trong đêm có ${moi.length} việc mới từ tin nhắn:` : `${moi.length} việc mới từ tin nhắn:`;
-      if (await baoToChuc(env, tc.id, `${dau}\n${dong.join('\n')}`)) soBao++;
-      await ghiCaiDat(env, tc.id, 'bao_viec_luc', bayGio);
+      try {
+        const lanTruoc = (await docCaiDat(env, tc.id, 'bao_viec_luc')) || new Date(Date.now() - 3600000).toISOString();
+        const moc = lanTruoc < xaNhat ? xaNhat : lanTruoc;
+        // Lượt trước gửi dở thì mốc chưa tiến; các dòng đã tới nơi nằm ở đây để không gửi lặp mỗi giờ.
+        const daToi = new Set(JSON.parse((await docCaiDat(env, tc.id, 'bao_viec_da_gui')) || '[]'));
+        // Chỉ lấy tới giờ chạy: dòng ghi trong lúc tác vụ đang chạy để lượt sau báo, khỏi báo hai lần.
+        const [{ results }, { results: may }] = await env.CSDL.batch([
+          env.CSDL.prepare(`SELECT ${COT_HEN}, v.ghi_chu, v.du_an_id, ${CO_NGHI_TRUNG} AS nghi_trung FROM ${TU_VIEC} WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'mo' AND ${KHONG_DE_SAU} AND v.tao_luc > ?2 AND v.tao_luc <= ?3 AND NOT ${TACH_TU_GOP} ORDER BY v.id`).bind(tc.id, moc, bayGio),
+          env.CSDL.prepare(`SELECT id, loai, tieu_de, du_lieu FROM de_xuat_tro_ly WHERE to_chuc_id = ?1 AND ${LA_MAY} AND trang_thai = 'duyet' AND tao_luc > ?2 AND tao_luc <= ?3 ORDER BY id`).bind(tc.id, moc, bayGio),
+        ]);
+        const moi = results.filter((v) => !daToi.has(`v${v.id}`) && !henDaQua(v, bayGio)); // tin về muộn: cuộc hẹn đã qua giờ thì không còn gì để làm
+        const dau = gio === lg.nguong.yen_den ? `Trong đêm có ${moi.length} việc mới từ tin nhắn:` : `${moi.length} việc mới từ tin nhắn:`;
+        const tin = tinViecMoi(dau, moi, may.filter((m) => !daToi.has(`m${m.id}`)).map((m) => ({ ...m, du_lieu: JSON.parse(m.du_lieu) })));
+        if (!tin.length) continue;
+        let daGui = false;
+        let hong = null;
+        for (const t of tin) {
+          try {
+            daGui = await (t.nut.length ? baoToChucNut(env, tc.id, t.chu, t.nut) : baoToChuc(env, tc.id, t.chu));
+            t.ma.forEach((ma) => daToi.add(ma));
+            await ghiCaiDat(env, tc.id, 'bao_viec_da_gui', JSON.stringify([...daToi]));
+          } catch (e) {
+            hong = e;
+            if (e.trangThai !== 400) break; // 400 là chê riêng tin này; bot bị chặn hay Telegram đang hỏng thì các tin sau cũng không tới
+          }
+        }
+        if (daGui) soBao++;
+        if (hong) throw hong;
+        await ghiCaiDat(env, tc.id, 'bao_viec_luc', bayGio);
+        await ghiCaiDat(env, tc.id, 'bao_viec_da_gui', '[]');
+      } catch (e) {
+        loi.push(`${tc.id}: ${String(e.message).slice(0, 100)}`);
+      }
     }
+    if (loi.length && !soBao) throw new Error(`Báo việc mới: ${loi.join('; ')}`);
     if (!soBao) return { bo_qua: true };
-    return { so_muc: soBao, ghi_chu: `Báo ${soBao} tổ chức` };
+    return { so_muc: soBao, ghi_chu: `Báo ${soBao} tổ chức${loi.length ? `, ${loi.length} lỗi: ${loi.join('; ')}` : ''}` };
   },
 
   'canh-zalo': async (env, bayGio) => {

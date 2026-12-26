@@ -234,6 +234,9 @@ export const laHanChot = (v) => Boolean(v.han_chot) || HAN_HOAC_KHONG_RO.has(ngh
 // Hạn chót hay nằm ngoài tin gốc: ở tin gửi ngay sau, hoặc ở câu nhắn thẳng cho bot (tin này không lưu). Lúc tạo việc thấy thì ghi dòng này vào ghi chú để nhớ.
 // Tin không rõ là giờ gì cũng được ghi, nên lời ghi không khẳng định tin có nêu hạn.
 export const GHI_HAN_CHOT = '[Hạn chót] Tin nhắn không nói rõ đây là giờ hẹn nên coi là hạn phải xong.';
+export const ghiHanChot = (env, tc, id) => env.CSDL.prepare(
+  "UPDATE viec SET ghi_chu = COALESCE(ghi_chu || char(10), '') || ?3 WHERE id = ?1 AND to_chuc_id = ?2 AND COALESCE(ghi_chu, '') NOT LIKE '%[Hạn chót]%'",
+).bind(id, tc, GHI_HAN_CHOT).run();
 const CAU_MAY_GHI = [GHI_HAN_CHOT, '[Hạn chót] Tin nhắn nêu hạn phải xong, không phải giờ hẹn.']; // câu sau: bản trước từng ghi
 // Tin sau nói rõ giờ hẹn thì gỡ đúng câu máy đã ghi, không đụng tới chữ người dùng tự ghi, kể cả chữ gõ tiếp trên cùng dòng.
 export async function boGhiHanChot(env, tc, id) {
