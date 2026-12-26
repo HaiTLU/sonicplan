@@ -177,7 +177,7 @@ test('nhắn bot dời giờ một cuộc họp đã có: câu đáp nêu tên v
   const db = dungCsdl();
   db.exec("INSERT INTO to_chuc (id, ten, tao_luc) VALUES ('t', 'T', '2026-01-01')");
   db.prepare("INSERT INTO viec (to_chuc_id, tieu_de, trang_thai, han_ngay, gio_hen, tao_luc, cap_nhat_luc) VALUES ('t', 'Họp giao ban khoa', 'mo', '2099-12-30', '09:00', ?, 'x')").run(new Date().toISOString());
-  const env = { CSDL: d1(db), AI: { run: async () => ({ response: '{"viec":[{"tieu_de":"Họp giao ban khoa","gio_hen":"14:00"}]}' }) } };
-  const kq = await xuLyVanBanTrucTiep(env, 't', { nguon: 'telegram', noi_dung: 'Họp giao ban khoa chuyển sang 14h' });
-  assert.equal(cauBaoViec(kq.viec), 'Đã đổi ngày giờ của việc có sẵn:\n- 14:00 30/12 Họp giao ban khoa');
+  const nhan = async (viec, noi_dung) => cauBaoViec((await xuLyVanBanTrucTiep({ CSDL: d1(db), AI: { run: async () => ({ response: JSON.stringify({ viec: [viec] }) }) } }, 't', { nguon: 'telegram', noi_dung })).viec);
+  assert.equal(await nhan({ tieu_de: 'Họp giao ban Khoa', gio_hen: '14:00' }, 'Họp giao ban khoa chuyển sang 14h'), 'Đã đổi ngày giờ của việc có sẵn:\n- 14:00 30/12 Họp giao ban khoa');
+  assert.equal(await nhan({ tieu_de: 'Họp giao ban Khoa', han_ngay: '2099-12-31' }, 'Họp giao ban khoa dời sang ngày 31/12/2099'), 'Đã đổi ngày giờ của việc có sẵn:\n- 14:00 31/12 Họp giao ban khoa', 'tin không nói giờ thì nêu giờ đang có');
 });

@@ -430,7 +430,7 @@ const KIA = congNgay(ngayVN(), 3);
 async function thuTin(cu, moi, { thoiDiem = bay(), hanRo = true } = {}) {
   const { db, env } = moiTruong();
   db.prepare("INSERT INTO tin_nhan (id, to_chuc_id, nguon, ma_goc, nhom, noi_dung, thoi_diem, tao_luc) VALUES (1, 'tc1', 'zalo', 'a', 'Phòng', 'x', ?, 'x'), (2, 'tc1', 'zalo', 'b', 'Phòng', 'x', ?, 'x')").run(ngayTruoc(5), thoiDiem);
-  const id = themSan(db, cu.tieu_de, { taoLuc: ngayTruoc(4) });
+  const id = themSan(db, cu.tieu_de, { taoLuc: ngayTruoc(4), trangThai: cu.trang_thai, xongLuc: cu.xong_luc });
   db.prepare('UPDATE viec SET han_ngay = ?, gio_hen = ?, tin_nhan_id = 1 WHERE id = ?').run(cu.han_ngay || null, cu.gio_hen || null, id);
   const r = await themViec(env, 'tc1', moi, { tinNhanId: 2, hanRo });
   return { db, env, id, r, cu: { ...db.prepare('SELECT han_ngay, gio_hen, trang_thai FROM viec WHERE id = ?').get(id) }, so: dem(db) };
@@ -473,9 +473,30 @@ test('tin gửi sau khi cuộc họp đã diễn ra, cùng ngày mà không nói
   assert.deepEqual([noiBuoi.r.trung, noiBuoi.so], [true, 1]);
 });
 
+test('tin nhắc chuyện của một ngày đã qua: giờ trong tin không thành giờ mới của cuộc đang chờ', async () => {
+  const homQua = congNgay(ngayVN(), -1);
+  const cu = { tieu_de: 'Họp khoa', han_ngay: MAI, gio_hen: '09:00' };
+  const qua = await thuTin(cu, { tieu_de: 'Họp khoa', han_ngay: homQua, gio_hen: '14:00' });
+  assert.deepEqual([qua.cu.han_ngay, qua.cu.gio_hen, qua.so], [MAI, '09:00', 1]);
+  const chuaCoHan = await thuTin({ tieu_de: 'Họp khoa' }, { tieu_de: 'Họp khoa', han_ngay: homQua, gio_hen: '14:00' });
+  assert.deepEqual([chuaCoHan.cu.han_ngay, chuaCoHan.cu.gio_hen], [null, null]);
+  // Ngày do AI tự đặt (tin không nêu ngày) thì giờ trong tin vẫn là giờ mới.
+  const tuDat = await thuTin(cu, { tieu_de: 'Họp khoa', han_ngay: homQua, gio_hen: '14:00' }, { hanRo: false });
+  assert.deepEqual([tuDat.cu.han_ngay, tuDat.cu.gio_hen], [MAI, '14:00']);
+});
+
 test('chữ của cờ nghi trùng nêu ngày giờ và tình trạng của việc kia', async () => {
   const t = await thuTin({ tieu_de: 'Gửi hợp đồng cho đối tác', han_ngay: '2099-12-30', gio_hen: '09:00' }, { tieu_de: 'Gửi bản hợp đồng đã ký cho phòng kế toán' });
   assert.match(t.db.prepare("SELECT noi_dung FROM viec_su_kien WHERE loai = 'nghi_trung'").get().noi_dung, /^Có thể trùng việc #1 "Gửi hợp đồng cho đối tác", 09:00 30\/12 \(giống \d+%\)$/);
+  // Cuộc vừa xong hôm qua, còn tin nói về lần sau của một cuộc khác giống hơn, đã xong từ 20 ngày trước.
+  const { db, env } = moiTruong();
+  const homQua = congNgay(ngayVN(), -1);
+  const dat = db.prepare("UPDATE viec SET han_ngay = ?, gio_hen = '15:00' WHERE id = ?");
+  dat.run(homQua, themSan(db, 'Gặp cô Hoa ở phòng Đào tạo', { trangThai: 'xong', xongLuc: bay(), taoLuc: ngayTruoc(4) }));
+  dat.run(congNgay(ngayVN(), -20), themSan(db, 'Gặp cô Hoa phòng Đào tạo', { trangThai: 'xong', xongLuc: ngayTruoc(20), taoLuc: ngayTruoc(25) }));
+  await themViec(env, 'tc1', { tieu_de: 'Gặp cô Hoa phòng Đào tạo', han_ngay: homQua, gio_hen: '14:00' });
+  const [, d, th] = /-(\d+)-(\d+)$/.exec(homQua);
+  assert.match(db.prepare("SELECT noi_dung FROM viec_su_kien WHERE loai = 'nghi_trung'").get().noi_dung, new RegExp(`^Có thể trùng việc đã xong #1 "Gặp cô Hoa ở phòng Đào tạo", 15:00 ${th}/${d} \\(giống \\d+%\\)$`));
 });
 
 test('việc của tổ chức khác không bao giờ được so trùng, kể cả khi trùng hệt tên và ngày giờ', async () => {
@@ -504,6 +525,8 @@ test('bấm Gộp: ngày giờ mới chuyển sang việc cũ đang mở, việc
   assert.equal(mo.db.prepare("SELECT noi_dung FROM viec_su_kien WHERE loai = 'tin_trung' AND viec_id = ?").get(mo.id)?.noi_dung, `Gộp việc #${mo.r.id} vào việc này: Gửi bản hợp đồng đã ký cho phòng kế toán`);
   const xong = await dung('xong');
   assert.deepEqual([xong.kq.ma, xong.kq.du.truoc, xong.viecCu, xong.viecMoi.trang_thai], [200, null, { trang_thai: 'xong', han_ngay: MAI, gio_hen: '09:00' }, 'huy']);
+  const huy = await dung('huy'); // việc kia đã bị hủy: gộp vào là mất cả hai
+  assert.deepEqual([huy.kq.ma, huy.viecMoi.trang_thai], [409, 'mo']);
   // Không có cờ, đã đóng, hoặc của tổ chức khác thì không làm gì.
   assert.equal((await goiApi(mo.env, `/api/viec/${mo.id}/gop`, { method: 'POST' })).ma, 409);
   assert.equal((await goiApi(mo.env, `/api/viec/${mo.r.id}/gop`, { method: 'POST' })).ma, 404);

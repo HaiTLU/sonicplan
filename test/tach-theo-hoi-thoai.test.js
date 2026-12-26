@@ -145,6 +145,32 @@ test('hạn chót nêu ở tin khác trong cuộc trò chuyện hay ở câu nh�
   assert.equal(await conLai(hen, ['17h ngày mai anh gặp cô Hoa ở phòng Đào tạo nhé', 'Báo cáo tuần hạn 17h ngày mai ạ']), 0, 'hạn của việc khác, không có chữ trước');
   assert.equal(await conLai({ ...hen, tin_so: 2 }, ['Cô Hoa rảnh 17h ngày mai', 'Anh gặp cô Hoa ở phòng Đào tạo nhé', 'Tờ trình phải nộp trước 17h ngày mai ạ']), 0, 'giờ hẹn nằm ở tin khác');
   assert.equal(await conLai({ ...hen, gio_hen: null, buoi: 'chieu' }, ['Chiều mai anh gặp cô Hoa ở phòng Đào tạo nhé', 'Hạn nộp minh chứng là chiều mai ạ']), 0, 'hạn theo buổi của việc khác');
+  assert.equal(await conLai(hen, ['17h ngày mai em bận họp với cô Hoa', 'Anh gặp cô Hoa ở phòng Đào tạo trước 17h ngày mai nhé'].reverse()), 1, 'tin gốc nêu hạn thì theo tin gốc');
+  assert.equal(await conLai({ ...hen, tin_so: 2 }, ['Cô Hoa rảnh 17h ngày mai', 'Anh gặp cô Hoa ở phòng Đào tạo nhé', 'Anh gặp chị Lan trước 17h ngày mai luôn ạ']), 0, 'hạn gặp người khác');
+  assert.equal(await conLai(hen, ['9h ngày mai họp khoa, 17h anh gặp cô Hoa ở phòng Đào tạo nhé', 'Anh gặp chị Lan trước 17h ngày mai luôn ạ']), 0, 'tin gốc nêu nhiều giờ');
+});
+
+test('tin sau nói rõ giờ hẹn thì dòng ghi hạn chót được gỡ; tin không nói giờ, hoặc chữ người dùng tự ghi, thì giữ', async () => {
+  const mai = congNgay(ngayVN(), 1);
+  const chay = async (tinSau, gio, ghiChu = '') => {
+    const { db, env } = moiTruong();
+    const nhan = async (noi_dung, gio_hen) => {
+      env.AI.run = async () => ({ response: JSON.stringify({ viec: [{ tieu_de: 'Gặp cô Hoa ở phòng Đào tạo', han_ngay: mai, gio_hen }] }) });
+      await xuLyVanBanTrucTiep(env, 'tc1', { nguon: 'telegram', noi_dung });
+    };
+    await nhan('Trước 17h ngày mai gặp cô Hoa ở phòng Đào tạo', '17:00');
+    assert.match(db.prepare('SELECT ghi_chu FROM viec').get().ghi_chu, /^\[Hạn chót\] /);
+    if (ghiChu) db.prepare('UPDATE viec SET ghi_chu = ghi_chu || char(10) || ?').run(ghiChu);
+    await nhan(tinSau, gio);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM viec').get().n, 1);
+    return [db.prepare('SELECT ghi_chu FROM viec').get().ghi_chu, (await docViecMo(env, 'tc1', `${congNgay(mai, 1)}T01:00:00.000Z`)).length];
+  };
+  assert.deepEqual(await chay('Ngày mai 15h gặp cô Hoa ở phòng Đào tạo nhé', '15:00'), [null, 0]);
+  assert.deepEqual(await chay('Ngày mai 17h gặp cô Hoa ở phòng Đào tạo nhé', '17:00', 'Mang theo con dấu'), ['Mang theo con dấu', 0]);
+  const [giu, con] = await chay('Nhớ gặp cô Hoa ở phòng Đào tạo nhé', '17:00');
+  assert.match(giu, /^\[Hạn chót\] /);
+  assert.equal(con, 1);
+  assert.deepEqual(await chay('Ngày mai 15h gặp cô Hoa ở phòng Đào tạo nhé', '15:00', '[Hạn chót] nộp kèm bản cứng'), ['[Hạn chót] nộp kèm bản cứng', 1]);
 });
 
 test('cuộc họp đã qua giờ không đưa cho AI để gắn tin sau buổi họp vào: gắn vào đó là mất việc', async () => {

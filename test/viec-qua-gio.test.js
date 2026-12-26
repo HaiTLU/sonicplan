@@ -255,6 +255,7 @@ test('giờ gắn với chữ hẹn hoặc chữ đi tới thì vẫn là giờ 
     // Lối nhắn Zalo: lời gọi, lời báo đứng trước giờ; viết tắt a, e, c.
     ['Anh ơi 15h mình họp nhé', '15:00'], ['Thông báo 9h cả khoa họp nhé', '09:00'], ['15h a qua phòng cô Hoa nhé', '15:00'], ['15h nhé a', '15:00'],
     ['Có gì báo em,  phỏng  vấn  ứng  viên  lúc  10  giờ', '10:00'],
+    ['Em xác nhận cuộc họp lúc 9h mai ạ', '09:00'], ['Anh xác nhận giúp em lịch họp 9h sáng mai nhé', '09:00'],
   ]), []);
 });
 

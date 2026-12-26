@@ -114,8 +114,9 @@ const CHU_HEN = tu(`(?<!(?:phòng|không|ko|chưa) )(?:(?:họp|gặp|${DU}|(?:c
   + `|bảo vệ (?:luận|đồ án|đề tài)|có mặt|tập trung|rảnh|có bận|đi công tác|xe chạy|xuất phát|hạ cánh|buổi(?! (?:${BUOI}))|(?:chờ|đợi) (?:${XUNG}|ở|tại)|(?:đến|tới)(?! (?:hạn|kỳ|khi|hết|nay|giờ|khoảng|tầm|\\d))`
   + `|(?:(?<!(?:kín|hết|kẹt|vướng|trùng|đầy) )(?:lịch trống|(?<!có )lịch)|thời gian|(?:dời|đổi|chuyển|lùi|hoãn)(?: (?:lịch|giờ|lại|sang|xuống|lên|qua|về|thành))*)(?=(?:[^\\p{L}\\p{N}]|${CHU_GIO})*$))|${DI_TOI})`);
 // Chữ hẹn không tính khi nằm trong câu nói về việc khác: "16h em lập danh sách dự họp", "danh sách dự lễ nộp lúc 16h", "họp xong gửi biên bản lúc 16h".
-const LOI_NOI = 'báo|nhắn|gọi|hỏi|nhờ|xin|nhắc|mời|thông báo|đổi|chuyển|lùi|dời|đặt lịch'; // nói về chính cuộc hẹn: "nhắc anh họp lúc 9h", "dời họp sang 9h"
-const VIEC_KHAC = `(?<!(?:tổng|nhà) )(?!(?:${LOI_NOI})(?!${CHU}))(?:${DONG_TU_VIEC.source}|${DONG_TU_THEM.source})`;
+// Nói về chính cuộc hẹn: "nhắc anh họp lúc 9h", "dời họp sang 9h", "xác nhận lịch họp 9h".
+const LOI_NOI = 'báo|nhắn|gọi|hỏi|nhờ|xin|nhắc|mời|thông báo|đổi|chuyển|lùi|dời|đặt lịch|xác nhận(?=(?: giúp (?:anh|chị|em|mình))? (?:lịch|cuộc|buổi|giờ|có mặt))';
+const VIEC_KHAC = `(?<!(?:tổng|nhà|xác) )(?!(?:${LOI_NOI})(?!${CHU}))(?:${DONG_TU_VIEC.source}|${DONG_TU_THEM.source})`;
 const TEN_VIEC = `${SAN_PHAM}|số liệu|báo cáo|kết luận|kết quả|phiếu|bài|nội dung|bảng|file|tệp`;
 const CHAN_TRUOC = new RegExp(`${VIEC_KHAC}|${tu(`${TEN_VIEC}|cần(?! (?:${XUNG}|$))`).source}`, 'u');
 const CHAN_GIUA = new RegExp(`${VIEC_KHAC}(?:\\s+${CHU_GIO})*\\s*$|${tu(`gửi|nộp|trả|đóng|xong|(?<!giờ )nghỉ|phải có(?! mặt)|cần(?! (?:có mặt|họp|gặp|đi|đến|qua|lên|${XUNG}))`).source}|${GIO}`, 'u');
@@ -178,6 +179,12 @@ export const laHanChot = (v) => Boolean(v.han_chot) || (v.gio_hen ? gioLaHanChot
 // Hạn chót hay nằm ngoài tin gốc: ở tin gửi ngay sau, hoặc ở câu nhắn thẳng cho bot (tin này không lưu). Lúc tạo việc thấy thì ghi dòng này vào ghi chú để nhớ.
 // Tin không rõ là giờ gì cũng được ghi, nên lời ghi không khẳng định tin có nêu hạn.
 export const GHI_HAN_CHOT = '[Hạn chót] Tin nhắn không nói rõ đây là giờ hẹn nên coi là hạn phải xong.';
+// Tin sau nói rõ giờ hẹn thì gỡ dòng máy đã ghi, không đụng tới chữ người dùng tự ghi.
+export async function boGhiHanChot(env, tc, id) {
+  const { ghi_chu } = await env.CSDL.prepare('SELECT ghi_chu FROM viec WHERE id = ?1 AND to_chuc_id = ?2').bind(id, tc).first() || {};
+  const moi = String(ghi_chu || '').split('\n').filter((d) => !d.startsWith('[Hạn chót] Tin nhắn ')).join('\n');
+  if (moi !== (ghi_chu || '')) await env.CSDL.prepare('UPDATE viec SET ghi_chu = ?3 WHERE id = ?1 AND to_chuc_id = ?2').bind(id, tc, moi || null).run();
+}
 
 const LA_LICH = new Set(['lich', 'lich_tlu']);
 const AI_LO = new Set(['claude_tu_lam', 'claude_chuan_bi']); // AI đã xếp là việc soạn thảo: không phải cuộc hẹn, dù tên trông giống
