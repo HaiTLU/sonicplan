@@ -21,6 +21,7 @@ import { lenhViec } from '../src/telegram.js';
 import { congNgay, ngayVN } from '../src/tien-ich.js';
 import { dangLam } from '../src/tro-ly-dang-lam.js';
 import { nhacViecGiao } from '../src/viec-giao.js';
+import { tachViecChoToChuc } from '../src/viec.js';
 import { catDeSau } from '../src/viec-qua-gio.js';
 
 const NAY = ngayVN();
@@ -75,6 +76,16 @@ test('trợ lý, Telegram và tổng quan của MCP không nêu việc trong Đ�
   const vao = await gomDauVao(env, 't', new Date().toISOString(), DEM);
   assert.deepEqual([vao.viec.map((v) => v.tieu_de), vao.lich.map((v) => v.tieu_de)], [['Còn làm'], ['Còn làm']]);
   assert.deepEqual((await dangLam(env, 't')).giao.map((v) => v.tieu_de), ['Còn làm']);
+});
+
+test('tin mới nói tới việc đang ở Để sau: AI vẫn thấy việc đó để gắn tin, và việc rời Để sau', async () => {
+  const { env, db } = moi({ tieu_de: 'Báo giá máy chiếu', han_ngay: congNgay(NAY, -20), de_sau_luc: DEM });
+  db.exec("INSERT INTO tin_nhan (id, to_chuc_id, nguon, ma_goc, nguoi_gui, tieu_de, noi_dung, thoi_diem, tao_luc) VALUES (1, 't', 'email', 'a', 'Cong ty A', 'Re: Báo giá máy chiếu', 'Em gửi anh báo giá máy chiếu ạ', '" + new Date().toISOString() + "', '" + new Date().toISOString() + "')");
+  let hoi = '';
+  env.AI = { run: async (_mo, o) => { hoi += o.messages.at(-1).content; return { response: JSON.stringify({ viec: [], lien_ket: [{ viec: 'V1', tin_so: 1, tien_do: 'Đã có báo giá' }] }) }; } };
+  await tachViecChoToChuc(env, 't');
+  assert.match(hoi, /\[V1\] Báo giá máy chiếu/);
+  assert.equal(db.prepare('SELECT de_sau_luc FROM viec').get().de_sau_luc, null);
 });
 
 test('không nhắc giờ, không nhắc hỏi lại, không nâng ưu tiên việc trong Để sau', async () => {

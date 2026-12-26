@@ -130,6 +130,13 @@ test('giờ hẹn đã qua lúc gửi: quá 3 giờ và không ai nêu ngày th�
   assert.equal(ngayChoGio('19:30', luc), '2026-10-13');
 });
 
+test('giờ trong tin trái với buổi AI đã đọc ra là giờ cũ của lịch bị dời: không điền', () => {
+  const gio = (buoi, chu) => boSungHan({ tieu_de: 'Họp giao ban khoa', han_ngay: '2026-10-13', buoi }, chu, T2).gio_hen || null;
+  assert.equal(gio('chieu', 'Cuộc họp 9h sáng mai dời sang chiều mai nhé'), null);
+  assert.equal(gio('sang', 'Cuộc họp 14h hôm nay dời sang sáng mai nhé'), null);
+  assert.deepEqual([gio('chieu', '3h chiều mai họp nhé'), gio('sang', '9h mai họp nhé'), gio('ca_ngay', '9h mai họp nhé')], ['15:00', '09:00', '09:00']);
+});
+
 test('AI tự điền ngày gửi mà không ai nêu thời gian thì để trống hạn', () => {
   const v = { tieu_de: 'Xác nhận thư về thanh toán', han_ngay: '2026-10-12' };
   assert.equal(boSungHan(v, 'Anh xem rồi xác nhận giúp em thư về thanh toán nhé', T2).han_ngay, null);

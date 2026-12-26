@@ -9,12 +9,20 @@ Memory của PM chuyển từ ThangLong_KB sang kho second-brain (18/10/2026). C
 ### Đổi lớn
 - Giữ nguyên hạn việc (PM dặn 26/12/2026): tác vụ 23h thôi dời việc chưa xong sang mai và thôi tự ghi xong việc đã dời 3 lần, chỉ còn đóng sự kiện Lịch đã qua và nâng ưu tiên việc sắp đến hạn. Bản tin nêu tối đa 5 việc quá hạn, việc gắn sao trước rồi tới việc mới trễ.
 - Cuộc hẹn đã qua giờ (họp, gặp, dự, khám) không còn hiện ở bản tin 8h, 17h, tin báo việc mới, kế hoạch ngày, báo cáo tuần, bản tổng hợp, trang Hiệu suất, các lệnh `/viec`, `/chat`, `/hoi` và đề xuất của trợ lý, không tính vào cảnh báo quá tải. Luật nhận cuộc hẹn ở `src/viec-qua-gio.js`: giấu nhầm việc phải làm hại hơn bỏ sót cuộc hẹn, nên không chắc thì vẫn nêu.
-- Các danh sách có giới hạn dòng (lệnh Telegram, thẻ Việc sắp tới, Dashboard, danh sách Claude đọc qua MCP) xếp việc hôm nay trước, rồi mới tới việc trễ. Kế hoạch ngày chỉ nhận các việc trễ bản tin đã nêu.
+- Các danh sách có giới hạn dòng (lệnh Telegram, thẻ Việc sắp tới, Dashboard, danh sách Claude đọc qua MCP) xếp việc hôm nay trước, rồi mới tới việc trễ. Kế hoạch ngày chỉ nhận các việc trễ bản tin đã nêu. Danh sách đưa cho AI ở `/chat`, `/hoi` và bản tổng hợp dành cho việc trễ tối đa một nửa số dòng khi phải cắt, để câu "mai có việc gì" vẫn thấy việc ngày mai; `/chat`, `/hoi` báo thêm cho AI còn bao nhiêu việc không liệt kê.
 - Trợ lý không còn đề xuất dời hạn việc trễ, và biết tin nào đã thành việc nên không đề xuất tạo lại. Tin có cả cuộc hẹn và việc phải làm thì việc thứ hai vẫn được đề xuất.
-- Tin mới trùng một việc có hạn đã qua mà hẹn ngày khác: việc nhận ngày mới, không mang giờ cũ sang. Cuộc hẹn đã qua hoặc vừa xong chỉ nhận tin nhắc lại đúng ngày giờ đó; lần hẹn sau và việc phải làm quanh cuộc hẹn ("Gửi biên bản họp") thành việc mới.
+- Tin mới trùng một việc có hạn đã qua mà hẹn ngày khác: việc nhận ngày mới, không mang giờ cũ sang. Cuộc hẹn đã qua hoặc vừa xong chỉ nhận tin nhắc lại đúng ngày giờ đó; lần hẹn sau thành việc mới.
+- Cuộc hẹn và việc phải làm quanh nó ("Họp giao ban", "Gửi biên bản họp giao ban") không gộp vào nhau, theo cả hai chiều, kể cả khi cuộc hẹn chưa tới giờ. Đã có cuộc họp 9h mà tin mới nói "chiều nay họp" thì thành cuộc thứ hai.
+- Hạn chót của một cuộc gặp nằm ở tin khác trong cùng cuộc trò chuyện hoặc ở câu nhắn bot ("gặp cô Hoa trước 17h") được ghi một dòng "[Hạn chót]" vào ghi chú của việc, nên qua giờ đó việc vẫn được nêu.
 - Thư nhắc sự kiện của Lịch Google (tiêu đề mở đầu "Thông báo:") bị ẩn ngay khi về, không thành việc mới. Thư mời và thư báo đổi lịch vẫn đọc.
 - Việc đã giao chỉ được nhắc vào ngày hỏi lại và một lần hôm sau.
 - Lần sửa việc có lý do mở đầu "[Sửa dữ liệu]" không vào lịch sử học và các chỉ số học của AI.
+- Tin nhắc lại một việc mà không ai nêu ngày ("anh gửi chưa ạ") không còn đẩy hạn việc đó; lịch sử việc có thêm dòng "Tin mới nhắc lại việc này". Hai việc trùng hệt tên, cùng ngày thì gộp dù AI xếp vào hai dự án, trừ việc gắn sao, đã giao, việc con và sự kiện từ Lịch.
+- Đọc ngày trong tin đúng hơn: "một" không còn thành "mốt", tên Mai không thành ngày mai, bỏ ngày nằm trong đường dẫn, gõ nhầm năm quanh Tết dương thì lấy năm sau theo thứ trong tuần. Tin không nói tới thời gian thì việc để trống hạn, không lấy ngày gửi. AI nhận giờ gửi theo giờ Việt Nam kèm thứ; trước đây là giờ UTC nên "mai" có lúc lệch một ngày.
+- Tin dời lịch sang buổi khác mà không nói giờ mới ("9h sáng nay dời sang chiều nay", "dời sang tối nay") thì việc bỏ giờ cũ.
+- Lịch Google: sửa tên hay đổi dự án của việc không còn rút cuộc họp dài xuống 30 phút; dời giờ, dời ngày thì giữ nguyên độ dài. Sự kiện vừa bị xóa trên Lịch thì không ghi đè.
+- Việc người dùng mở lại không bị đóng lần nữa: Google Tasks được mở lại theo, và bước dọn 23h bỏ qua sự kiện đã mở lại từ giờ hẹn trở đi. Bấm Dời trên Telegram khi việc đã đóng thì mở lại rồi mới đặt ngày.
+- Sửa hạn của việc mà máy đọc nhầm năm thì hạn gốc theo hạn vừa sửa.
 - MCP: `sonicplan_ds_tin` trả kèm tệp của từng tin, thêm `co_tep` và `truoc_id` (lật trang). Đường mới `GET /nhan/mcp/tep/<id>` để hoalac và mr tải tệp đính kèm: mã chỉ nhận ở header Bearer, chỉ tệp của đúng tổ chức và tin chưa ẩn, có ghi nhật ký truy cập (PM duyệt 22/12/2026).
 - Trạm 1.5.3: lượt hỏi trạm Claude dừng theo hạn phòng chờ (trừ 5 giây, trần 5 phút) như Codex, để máy chủ bỏ lượt thì trạm nhả khe Claude, không chặn hỏi đáp và quét đề xuất.
 - Tách việc có dự phòng trạm Claude (thầy chọn 21/12/2026): Codex hỏng nhanh hoặc đang tạm dừng thì hỏi trạm Claude trước khi xuống khóa API và Workers AI.
