@@ -147,17 +147,23 @@ const coSoNgay = (t, ngay, dau = '') => new RegExp(` ${dau}0?${Number(ngay.slice
 
 // Phần người gửi viết lần này của một thư. Thư trả lời kéo theo thư cũ: ngày ở đó đã đọc từ thư trước, còn dòng đầu đoạn trích ghi lúc gửi thư cũ ("Vào Th 5,
 // 24 thg 12, 2026 vào lúc 14:05 ... đã viết:"), đọc vào thì ra giờ hẹn sai. Thư chuyển tiếp, hoặc thư chỉ có đoạn trích, thì nội dung nằm ở đoạn trích đầu tiên:
-// giữ đoạn đó, bỏ dòng ghi lúc gửi. Tin không có đoạn trích thì trả nguyên văn.
-const DAU_TRICH = /(?:^|\n)(?:_{5,40}[ \t]*\n|[ \t>]*-{5,20} ?Forwarded message ?-{5,20}[ \t]*\n)?[ \t>*]*(?:(?:Vào|Ngày|On) [^\n]{0,200}(?:\n[^\n]{0,200}){0,2}?(?:đã viết|wrote)\s*:[ \t]*(?=\n|$)|(?:From|Từ)\s*:[^\n]{0,300}(?:\n[ \t>*]*(?:Sent|Đã gửi)|@[^\n]{0,300}\n[ \t>*]*(?:Date|Ngày))\s*:[^\n]*)/iu;
-export function chuMoi({ tieu_de: tieuDe = '', noi_dung: noiDung = '' } = {}) {
+// giữ đoạn đó, bỏ dòng ghi lúc gửi. Đoạn trích đánh dấu ">" ở đầu dòng (Gmail) mà có dòng không đánh dấu thì đó là câu trả lời viết xen vào, cũng là chữ mới;
+// Outlook không đánh dấu nên không phân biệt được. Tin không có đoạn trích, và tin không phải thư, thì trả nguyên văn.
+// Người ta cũng hay trả lời bằng câu mở đầu y như dòng đầu đoạn trích ("Ngày 29/12 em nhé."), nên dòng đó phải ghi năm, kèm giờ gửi hoặc địa chỉ thư; tên và địa
+// chỉ dài thì xuống tối đa hai dòng nữa, không qua dòng trống hay một dòng khác cũng mở đầu như vậy.
+const DAU_TRICH = /(?:^|\n)(?:_{5,40}[ \t]*\n|[ \t>]*-{5,20} ?Forwarded message ?-{5,20}[ \t]*\n)?[ \t>*]*(?:(?:Vào|Ngày|On) (?=[^\n]{0,80}(?:\d{4}|\d\/\d\d?\/\d\d))(?=[^\n]{0,200}(?:@|\d:\d\d))[^\n]{0,200}(?:\n(?![ \t>*]*(?:Vào|Ngày|On) )[^\n]{1,200}){0,2}?(?:đã viết|wrote)\s*:[ \t]*(?=\n|$)|(?:From|Từ)\s*:[^\n]{0,300}(?:\n[ \t>*]*(?:Sent|Đã gửi)|@[^\n]{0,300}\n[ \t>*]*(?:Date|Ngày))\s*:(?=[^\n]{0,80}\d{4})[^\n]*)/iu;
+export function chuMoi({ nguon = 'gmail', tieu_de: tieuDe = '', noi_dung: noiDung = '' } = {}) {
   const chu = String(noiDung || '').replace(/\r\n?/g, '\n');
-  const dau = DAU_TRICH.exec(chu);
+  const dau = nguon === 'gmail' ? DAU_TRICH.exec(chu) : null;
   if (!dau) return String(noiDung || '');
-  const moi = chu.slice(0, dau.index).trim();
-  const chuyenTiep = /Forwarded message/i.test(dau[0]) || /^\s*(?:fwd?|chuyển tiếp)\s*:/iu.test(tieuDe || '');
-  if (!chuyenTiep && /\p{L}/u.test(moi)) return moi;
+  const dauThu = chu.slice(0, dau.index).trim();
   const trich = chu.slice(dau.index + dau[0].length);
-  return `${moi}\n${trich.slice(0, DAU_TRICH.exec(trich)?.index)}`.trim();
+  if (!/Forwarded message/i.test(dau[0]) && !/^\s*(?:fwd?|chuyển tiếp)\s*:/iu.test(tieuDe || '')) {
+    const xen = /^\s*>/.test(trich) ? trich.split('\n').filter((d) => d.trim() && !/^[ \t]*>/.test(d)) : [];
+    const moi = [dauThu, ...xen].join('\n').trim();
+    if (/\p{L}/u.test(moi)) return moi;
+  }
+  return `${dauThu}\n${trich.slice(0, DAU_TRICH.exec(trich)?.index)}`.trim();
 }
 
 // Nhiều đoạn chữ (tên việc, các tin) thì đọc riêng từng đoạn: tên việc AI viết luôn có dấu còn tin có khi không dấu, ghép lại thì chữ không dấu không nhận ra.
