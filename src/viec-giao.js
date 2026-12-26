@@ -8,9 +8,6 @@ import { cat, congNgay, ngayCoThat, ngayVN } from './tien-ich.js';
 const KHOA_ZALO = /^(nhom|ca-nhan):\d{1,30}$/;
 const TOI_DA_MOI_SANG = 8;
 const CHUA_TOI_NOI = new Set(['ENOTFOUND', 'ECONNREFUSED', 'EAI_AGAIN']);
-// Điều kiện SQL: việc đã giao còn được chờ, máy không tự đóng: ngày hỏi lại ở phía trước, tới ngày mà chưa nhắc được,
-// hoặc mới nhắc đúng ngày hẹn. Nhắc thêm hôm sau mà vẫn không bấm gì thì hết chờ, theo quy tắc chung.
-export const CON_HEN_HOI = "(giao_cho IS NOT NULL AND hoi_lai_ngay IS NOT NULL AND COALESCE(hoi_lai_nhac, '') <= hoi_lai_ngay)";
 // Chỉ coi là chưa gửi khi Telegram từ chối hẳn hoặc chưa nối được tới nơi. Hết giờ, đứt giữa chừng, lỗi 5xx thì có thể tin đã tới.
 const chacChuaGui = (e) => (e.trangThai >= 400 && e.trangThai < 500) || CHUA_TOI_NOI.has(e.cause?.code || e.code);
 const ngayNgan = (ngay) => `${ngay.slice(8, 10)}/${ngay.slice(5, 7)}`;
