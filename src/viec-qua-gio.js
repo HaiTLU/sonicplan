@@ -241,10 +241,12 @@ export const COT_HEN = `v.id, v.tieu_de, v.han_ngay, v.gio_hen, v.buoi, v.nguon,
   COALESCE(v.ghi_chu, '') LIKE '%[Hạn chót]%' AS han_chot, CASE WHEN v.gio_hen IS NOT NULL OR v.buoi IN ('sang', 'chieu') THEN substr(COALESCE(t.noi_dung, ''), 1, 4000) || char(10) || substr(COALESCE(td.noi_dung, ''), 1, 4000) END AS tin_goc,
   ml.luc AS mo_lai_luc`;
 // Lịch sử gom một lượt cho mọi việc: viec_su_kien không có chỉ mục theo việc, hỏi riêng từng việc là đọc cả bảng mỗi lần. Chỉ lần kéo hạn về sau
-// ("2026-12-24 -> 2026-12-26") mới là còn việc phải làm; sửa lại cho đúng ngày giờ đã diễn ra thì không.
+// ("2026-12-24 -> 2026-12-26") mới là còn việc phải làm; sửa lại cho đúng ngày giờ đã diễn ra thì không. Loại doi_han có hai nguồn: người dùng chọn hạn
+// bằng nút (doiHanViec, không kèm tin) thì tính như trên; tin mới dời cuộc hẹn ("Tin mới đổi hạn: ...") thì không, vì đó là giờ mới của chính cuộc hẹn.
+const KEO_VE_SAU = 'substr(e.noi_dung, 1, 10) < substr(e.noi_dung, -10)';
 export const TU_VIEC = `viec v LEFT JOIN tin_nhan t ON t.id = v.tin_nhan_id AND t.to_chuc_id = v.to_chuc_id
-  LEFT JOIN (SELECT e.to_chuc_id AS tc, e.viec_id, MAX(CASE WHEN e.loai <> 'doi_han' THEN e.luc END) AS luc, MAX(CASE WHEN e.loai = 'doi_han' THEN e.tin_nhan_id END) AS tin_doi
-    FROM viec_su_kien e WHERE e.loai IN ('mo_lai', 'doi_han') OR (e.loai = 'sua_han' AND ${KHONG_PHAI_SUA_DU_LIEU} AND substr(e.noi_dung, 1, 10) < substr(e.noi_dung, -10))
+  LEFT JOIN (SELECT e.to_chuc_id AS tc, e.viec_id, MAX(CASE WHEN e.loai <> 'doi_han' OR (e.tin_nhan_id IS NULL AND ${KEO_VE_SAU}) THEN e.luc END) AS luc, MAX(CASE WHEN e.loai = 'doi_han' THEN e.tin_nhan_id END) AS tin_doi
+    FROM viec_su_kien e WHERE e.loai IN ('mo_lai', 'doi_han') OR (e.loai = 'sua_han' AND ${KHONG_PHAI_SUA_DU_LIEU} AND ${KEO_VE_SAU})
     GROUP BY e.to_chuc_id, e.viec_id) ml ON ml.tc = v.to_chuc_id AND ml.viec_id = v.id
   LEFT JOIN tin_nhan td ON td.id = ml.tin_doi AND td.to_chuc_id = v.to_chuc_id`;
 

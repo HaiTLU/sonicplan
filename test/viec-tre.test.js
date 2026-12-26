@@ -2,13 +2,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { d1, dungCsdl } from './csdl-thu.js';
+import { suaViec } from '../src/api/viec.js';
 import { banTinNgay, baoCaoTuan } from '../src/ban-tin.js';
+import { tinhChatLuongTachViec } from '../src/danh-gia-tach-viec.js';
 import { ghiCaiDat } from '../src/hop-tin.js';
 import { maHoa } from '../src/ma-hoa.js';
 import { apDungNutViec, biMatWebhook, lenhViec, nhanWebhook, phanTichNut } from '../src/telegram.js';
 import { congNgay, ngayVN } from '../src/tien-ich.js';
 import { nhacViecGiao } from '../src/viec-giao.js';
-import { catDeSau } from '../src/viec-qua-gio.js';
+import { themViec } from '../src/viec.js';
+import { catDeSau, docViecMo, dongHenDaQua, MAY_DONG_HEN } from '../src/viec-qua-gio.js';
 import { chonViecTre, deNghiNgay } from '../src/viec-tre.js';
 
 const KHOA = Buffer.alloc(32, 7).toString('base64');
@@ -124,12 +127,12 @@ test('nút chọn ngày: chỉ nhận ngày có thật; đặt hạn mới, đ�
   assert.deepEqual(phanTichNut('v:42:xong'), { viec_id: 42, hanh_dong: 'xong' });
   for (const x of ['v:42:han', 'v:42:han:', 'v:42:han:2026-02-30', 'v:42:han:28/12', 'v:42:xong:2026-12-28', 'v:42:giu']) assert.equal(phanTichNut(x), null, x);
 
-  const { db, env, doc } = await moiTruong({ han_ngay: '2026-12-10' }, { han_ngay: '2026-12-10', trang_thai: 'xong', xong_luc: 'x' });
+  const { db, env, doc } = await moiTruong({ han_ngay: '2026-12-10' }, { han_ngay: '2026-12-10', trang_thai: 'xong', xong_luc: 'x' }, { han_ngay: '2026-12-10' });
   const bam = (id, ngay, luc = SANG) => apDungNutViec(env, 't', { viec_id: id, hanh_dong: 'han', ngay }, luc);
   assert.equal(await bam(1, '2026-12-17'), 'Đã đặt hạn 17/12.');
   assert.equal(doc("trang_thai || ' ' || han_ngay || ' ' || can_dong_bo", 1), 'mo 2026-12-17 1');
   assert.deepEqual({ ...db.prepare('SELECT nguon, loai, truoc, sau FROM nhat_ky_hanh_dong').get() }, { nguon: 'telegram', loai: 'nut_dat_han', truoc: '2026-12-10', sau: '2026-12-17' });
-  assert.equal(await bam(1, '2026-12-16'), 'Đã đặt hạn 16/12.', 'đúng hôm nay thì vẫn nhận');
+  assert.equal(await bam(3, '2026-12-16'), 'Đã đặt hạn 16/12.', 'đúng hôm nay thì vẫn nhận');
   // Bấm trên tin cũ, ngày đề nghị đã qua: tính lại và nói rõ.
   assert.equal(await bam(1, '2026-12-17', vn('2026-12-19', '10:00')), 'Ngày 17/12 đã qua nên đặt hạn 21/12.');
   assert.equal(doc('han_ngay', 1), '2026-12-21');
@@ -138,6 +141,90 @@ test('nút chọn ngày: chỉ nhận ngày có thật; đặt hạn mới, đ�
   assert.equal(await apDungNutViec(env, 't', { viec_id: 1, hanh_dong: 'la' }, SANG), null, 'hành động lạ thì không làm gì');
   assert.equal(doc('han_ngay', 1), '2026-12-21');
   assert.equal(await apDungNutViec(env, 't2', { viec_id: 1, hanh_dong: 'han', ngay: '2026-12-17' }, SANG), null, 'việc của tổ chức khác');
+});
+
+test('bấm Đồng ý trên tin cũ: người dùng đã tự đặt hạn khác còn ở phía trước thì giữ hạn đó, chỉ đưa việc ra khỏi Để sau', async () => {
+  const { db, env, doc } = await moiTruong({ han_ngay: '2027-01-15', de_sau_luc: SANG }, { han_ngay: '2026-12-24' }, { han_ngay: '2026-12-23' }, { han_ngay: '2027-01-15', trang_thai: 'xong', xong_luc: 'x' });
+  const bam = (id, ngay) => apDungNutViec(env, 't', { viec_id: id, hanh_dong: 'han', ngay }, vn('2026-12-24', '09:00'));
+  assert.equal(await bam(1, '2026-12-17'), 'Việc này đang có hạn 15/01 nên giữ nguyên.', 'ngày trên nút đã qua');
+  assert.equal(await bam(1, '2026-12-28'), 'Việc này đang có hạn 15/01 nên giữ nguyên.', 'ngày trên nút còn ở phía trước');
+  assert.deepEqual([doc('han_ngay', 1), doc('de_sau_luc', 1)], ['2027-01-15', null]);
+  assert.equal(await bam(2, '2026-12-28'), 'Việc này đang có hạn 24/12 nên giữ nguyên.', 'hạn đúng hôm nay cũng là hạn còn dùng');
+  assert.equal(await bam(3, '2026-12-28'), 'Đã đặt hạn 28/12.', 'hạn đã qua thì đặt theo nút');
+  assert.equal(await bam(4, '2026-12-28'), 'Đã mở lại và đặt hạn 28/12.', 'việc đã đóng: bấm là muốn làm lại vào ngày đó');
+  assert.deepEqual({ ...db.prepare('SELECT loai, viec_id, truoc, sau FROM nhat_ky_hanh_dong').get() }, { loai: 'nut_giu_han', viec_id: 1, truoc: '2027-01-15', sau: '2027-01-15' });
+});
+
+test('bấm hết nút của một tin cũ mà ngày đã qua: việc rải ra ngày ít việc nhất trong 5 ngày kế tiếp, không dồn vào một ngày', async () => {
+  const tre = (n) => ({ han_ngay: `2026-12-${n}` });
+  // Bấm sáng 24/12: các ngày có thể đặt là 25, 26, 28, 29, 30. Ngày 25 đang có hai việc, ngày 26 một; việc trong Để sau, việc đã xong và việc của tổ chức khác không tính.
+  const { env, doc } = await moiTruong(tre(15), tre(14), tre(13), tre(12), tre(11), tre(25), tre(25), tre(26),
+    { ...tre(28), de_sau_luc: SANG }, { ...tre(28), trang_thai: 'xong', xong_luc: 'x' }, { ...tre(28), to_chuc_id: 't2' });
+  const chu = [];
+  for (const [i, ngay] of ['17', '18', '19', '21', '22'].entries()) chu.push(await apDungNutViec(env, 't', { viec_id: i + 1, hanh_dong: 'han', ngay: `2026-12-${ngay}` }, vn('2026-12-24', '09:00')));
+  assert.deepEqual([1, 2, 3, 4, 5].map((id) => doc('han_ngay', id).slice(-2)), ['28', '29', '30', '26', '28']);
+  assert.equal(chu[0], 'Ngày 17/12 đã qua nên đặt hạn 28/12.');
+});
+
+test('chọn hạn bằng nút sau giờ hẹn cùng ngày thì việc vẫn còn; chọn trước giờ hẹn thì hết giờ máy vẫn tự đóng', async () => {
+  const hen = { tieu_de: 'Họp giao ban', gio_hen: '14:00', tao_luc: vn('2026-12-01', '00:00') };
+  const thu = async (cot, hanh, luc, ngay = '2026-12-17') => {
+    const { db, env, doc } = await moiTruong({ ...hen, ...cot });
+    await apDungNutViec(env, 't', { viec_id: 1, ...hanh }, luc);
+    const con = (await docViecMo(env, 't', vn(ngay, '15:05'))).length;
+    await dongHenDaQua(env, 't', vn(ngay, '23:00'));
+    return [con, doc('trang_thai', 1), db.prepare("SELECT group_concat(noi_dung) AS x FROM viec_su_kien WHERE loai = 'doi_han'").get().x];
+  };
+  const dongY = { hanh_dong: 'han', ngay: '2026-12-17' };
+  assert.deepEqual(await thu({ han_ngay: '2026-12-15' }, dongY, vn('2026-12-17', '15:00')), [1, 'mo', '2026-12-15 -> 2026-12-17']);
+  assert.deepEqual(await thu({ han_ngay: '2026-12-15' }, dongY, vn('2026-12-17', '10:00')), [0, 'xong', '2026-12-15 -> 2026-12-17']);
+  assert.deepEqual(await thu({ han_ngay: '2026-12-17' }, dongY, vn('2026-12-17', '10:00')), [0, 'xong', null], 'hạn không đổi thì không ghi lần đổi');
+  assert.deepEqual(await thu({ han_ngay: '2026-12-16' }, { hanh_dong: 'mai' }, vn('2026-12-16', '15:00')), [0, 'xong', '2026-12-16 -> 2026-12-17'], 'dời sang hôm sau thì hết giờ hôm sau lại đóng');
+
+  // Tin nhắn thẳng cho bot cũng ghi loại doi_han mà không kèm tin gốc: đó là giờ mới của cuộc hẹn, không phải người dùng kéo hạn vì còn việc.
+  const { db, env, doc } = await moiTruong({ ...hen, han_ngay: congNgay(ngayVN(), 1) });
+  await themViec(env, 't', { tieu_de: hen.tieu_de, han_ngay: congNgay(ngayVN(), 1), gio_hen: '15:00' });
+  assert.deepEqual({ ...db.prepare('SELECT loai, tin_nhan_id FROM viec_su_kien').get() }, { loai: 'doi_han', tin_nhan_id: null });
+  db.prepare('UPDATE viec_su_kien SET luc = ?').run(vn(doc('han_ngay', 1), '15:10'));
+  await dongHenDaQua(env, 't', vn(doc('han_ngay', 1), '23:00'));
+  assert.equal(doc('trang_thai', 1), 'xong');
+});
+
+test('Xong, Bỏ trên Telegram ghi vào lịch sử việc như trên web, bấm lại không ghi thêm; chỉ số tách việc tính mỗi việc bỏ một lần', async () => {
+  const { db, env, doc } = await moiTruong({ tieu_de: 'Họp giao ban', han_ngay: '2026-12-15', gio_hen: '09:00', tao_luc: vn('2026-12-01', '00:00') }, ...Array(4).fill({}));
+  const bam = async (id, ...ds) => { for (const x of ds) await apDungNutViec(env, 't', { viec_id: id, hanh_dong: x }, SANG); };
+  const mayDong = () => db.prepare(`SELECT ${MAY_DONG_HEN} AS x FROM viec WHERE id = 1`).get().x;
+  const suKien = (id) => db.prepare('SELECT loai, noi_dung FROM viec_su_kien WHERE viec_id = ? ORDER BY id').all(id).map((r) => `${r.loai}: ${r.noi_dung}`);
+  await dongHenDaQua(env, 't', SANG);
+  assert.equal(mayDong(), 1);
+  await bam(1, 'xong');
+  assert.equal(mayDong(), 1, 'việc máy đã đóng thì bấm Xong không đổi gì');
+  await suaViec(env, 't', 1, { trang_thai: 'mo' });
+  await bam(1, 'xong');
+  assert.equal(mayDong(), 0, 'người dùng mở lại rồi tự bấm Xong');
+
+  await bam(2, 'xong', 'xong', 'bo', 'bo');
+  await suaViec(env, 't', 3, { trang_thai: 'huy' });
+  await bam(4, 'bo');
+  assert.deepEqual([suKien(2), suKien(3), suKien(4)], [['xong: Nộp báo cáo 2', 'huy: Nộp báo cáo 2'], ['huy: Nộp báo cáo 3'], ['huy: Nộp báo cáo 4']]);
+  assert.deepEqual([2, 3, 4].map((id) => doc('trang_thai', id)), ['huy', 'huy', 'huy']);
+  const { tu_so: bo, mau_so: tong } = (await tinhChatLuongTachViec(env, 't', { tu: '2026-01-01', den: '9999' })).chi_so.find((c) => c.ma === 'dung_viec');
+  assert.deepEqual([bo, tong], [3, 5]);
+});
+
+test('bấm Xong, Bỏ, Đồng ý trên việc đã gộp vào việc khác còn mở: không đổi gì, chỉ sang việc đang giữ', async () => {
+  const dai = `Nộp hồ sơ thầu ${'gói số hai '.repeat(30)}`;
+  const { db, env, doc } = await moiTruong({ trang_thai: 'huy' }, { tieu_de: 'Nộp hồ sơ thầu', han_ngay: '2026-12-20' }, { trang_thai: 'huy' }, { tieu_de: dai });
+  db.exec("INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, luc, ly_do) VALUES ('t', 1, 'huy', 'x', 'x', 'Trùng với việc #2'), ('t', 3, 'huy', 'x', 'x', 'Trùng với việc #4')");
+  const bam = (id, hanhDong) => apDungNutViec(env, 't', { viec_id: id, hanh_dong: hanhDong, ngay: '2026-12-17' }, SANG);
+  assert.equal(await bam(1, 'xong'), 'Việc này đã gộp vào việc #2 "Nộp hồ sơ thầu". Bạn đánh dấu xong ở việc đó.');
+  assert.equal(await bam(1, 'bo'), 'Việc này đã gộp vào việc #2 "Nộp hồ sơ thầu". Bạn bỏ ở việc đó.');
+  assert.equal(await bam(1, 'han'), 'Việc này đã gộp vào việc #2 "Nộp hồ sơ thầu". Bạn dời ở việc đó.');
+  assert.ok((await bam(3, 'xong')).length <= 200, 'câu trả lời nhanh của Telegram tối đa 200 ký tự');
+  assert.deepEqual([1, 2].map((id) => doc("trang_thai || ' ' || COALESCE(han_ngay, '-') || ' ' || COALESCE(xong_luc, '-')", id)), ['huy - -', 'mo 2026-12-20 -']);
+  assert.equal(db.prepare('SELECT (SELECT COUNT(*) FROM viec_su_kien) + (SELECT COUNT(*) FROM nhat_ky_hanh_dong) AS n').get().n, 2);
+  await suaViec(env, 't', 2, { trang_thai: 'xong' });
+  assert.equal(await bam(1, 'xong'), 'Đã đánh dấu xong.', 'việc kia cũng đã đóng thì nút chạy như thường');
 });
 
 // Gửi một lượt bấm nút (data) hoặc một tin trả lời (tin) qua đúng đường Telegram gọi vào.

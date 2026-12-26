@@ -2,6 +2,7 @@
 // mỗi việc một ngày đề nghị và ba nút Đồng ý, Xong, Bỏ. Không bấm thì hạn giữ nguyên, sáng sau hỏi các việc khác trước.
 
 import { congNgay } from './tien-ich.js';
+import { KHONG_DE_SAU } from './viec-qua-gio.js';
 
 export const TOI_DA_HOI_TRE = 5;
 const DA_HOI = 'hoi_tre'; // dấu trong nhac_da_gui; đổi hạn thì dấu bị xóa cùng các dấu nhắc khác
@@ -17,6 +18,16 @@ export function deNghiNgay(homNay, i = 0) {
     if (new Date(`${ngay}T00:00:00Z`).getUTCDay() !== 0) con--;
   }
   return ngay;
+}
+
+// Ngày đang có ít việc mở nhất trong các ngày đề nghị kế tiếp, bằng nhau thì ngày sớm hơn. Bấm liền nhiều nút của một tin cũ thì việc rải ra như lúc
+// đề nghị, không dồn vào một ngày.
+export async function ngayItViec(env, tc, homNay) {
+  const ngay = Array.from({ length: TOI_DA_HOI_TRE }, (_, i) => deNghiNgay(homNay, i));
+  const { results } = await env.CSDL.prepare(`SELECT han_ngay, COUNT(*) AS so FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND ${KHONG_DE_SAU} AND han_ngay BETWEEN ?2 AND ?3 GROUP BY han_ngay`)
+    .bind(tc, ngay[0], ngay.at(-1)).all();
+  const so = new Map(results.map((r) => [r.han_ngay, r.so]));
+  return ngay.reduce((chon, n) => ((so.get(n) || 0) < (so.get(chon) || 0) ? n : chon));
 }
 
 // viec: đã xếp theo thứ tự đọc (việc trễ có sao trước, rồi mới trễ trước). daHoi: Map mã việc -> lần hỏi gần nhất.
