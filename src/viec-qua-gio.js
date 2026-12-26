@@ -161,9 +161,9 @@ export function xepDeDoc(viec, homNay) {
     || (nhom(a) === 1 ? Number(Boolean(b.sao)) - Number(Boolean(a.sao)) || b.han_ngay.localeCompare(a.han_ngay) : (a.han_ngay || '').localeCompare(b.han_ngay || ''))
     || (a.gio_hen || '99').localeCompare(b.gio_hen || '99') || b.id - a.id);
 }
-// Việc đang mở của một tổ chức theo thứ tự đọc, đã bỏ cuộc hẹn đã qua giờ. them: cột cần thêm, ví dụ "v.uu_tien".
+// Việc đang mở của một tổ chức theo thứ tự đọc, đã bỏ cuộc hẹn đã qua giờ và việc trong Để sau. them: cột cần thêm, ví dụ "v.uu_tien".
 export async function docViecMo(env, tc, bayGio, them = '') {
-  const { results } = await env.CSDL.prepare(`SELECT ${COT_HEN}, v.sao${them && `, ${them}`} FROM ${TU_VIEC} WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'mo'`).bind(tc).all();
+  const { results } = await env.CSDL.prepare(`SELECT ${COT_HEN}, v.sao${them && `, ${them}`} FROM ${TU_VIEC} WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'mo' AND ${KHONG_DE_SAU}`).bind(tc).all();
   return xepDeDoc(results.filter((v) => !henDaQua(v, bayGio)), ngayVN(bayGio));
 }
 // Cùng thứ tự đó cho câu SQL có LIMIT. ngay: tham số ngày hôm nay ("?2"), v: tên bảng kèm dấu chấm nếu có.
@@ -194,16 +194,19 @@ export async function dongHenDaQua(env, tc, bayGio) {
 export const KHONG_DE_SAU = 'de_sau_luc IS NULL';
 const NGAY_CAT = 7;
 
-// Cất vào Để sau việc trễ quá 7 ngày mà trong 7 ngày đó không ai động tới: người dùng không bấm hay sửa gì, không có tin nào nhắc tới.
-// Việc vẫn mở, không tính là xong. Đổi hạn, gắn sao hoặc mở lại thì tự rời Để sau (trigger viec_roi_de_sau, migration 0061).
+// Điều kiện SQL: trong 7 ngày qua không ai động tới việc, tức người dùng không bấm hay sửa gì, không có tin nào nhắc tới, việc cũng không mới
+// tạo hay đang làm dở. Việc có sao và việc đã giao còn hẹn hỏi không tính là bỏ quên. ?1 là tổ chức, moc là tham số giờ của 7 ngày trước.
+const khongAiDong = (moc) => `COALESCE(sao, 0) = 0 AND NOT ${CON_HEN_HOI} AND tao_luc < ${moc} AND COALESCE(bat_dau_luc, '') < ${moc}
+  AND id NOT IN (SELECT h.viec_id FROM nhat_ky_hanh_dong h WHERE h.to_chuc_id = ?1 AND h.luc >= ${moc} AND h.viec_id IS NOT NULL AND h.nguon IN ('telegram', 'web') AND ${khongPhaiSuaDuLieu('h')})
+  AND id NOT IN (SELECT e.viec_id FROM viec_su_kien e WHERE e.to_chuc_id = ?1 AND e.luc >= ${moc} AND e.loai NOT IN ('tao', 'nghi_trung', 'de_sau') AND ${KHONG_PHAI_SUA_DU_LIEU})`;
+const mocCat = (bayGio) => new Date(Date.parse(bayGio) - NGAY_CAT * 86400000).toISOString();
+
+// Cất vào Để sau việc trễ quá 7 ngày mà trong 7 ngày đó không ai động tới. Việc vẫn mở, không tính là xong.
+// Có người động tới thì việc tự rời Để sau (hai trigger viec_roi_de_sau, migration 0061).
 export async function catDeSau(env, tc, bayGio) {
-  const moc = new Date(Date.parse(bayGio) - NGAY_CAT * 86400000).toISOString();
   const { results } = await env.CSDL.prepare(
-    `SELECT id FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND ${KHONG_DE_SAU} AND han_ngay < ?2 AND COALESCE(sao, 0) = 0 AND NOT ${CON_HEN_HOI}
-       AND tao_luc < ?3 AND COALESCE(bat_dau_luc, '') < ?3
-       AND id NOT IN (SELECT h.viec_id FROM nhat_ky_hanh_dong h WHERE h.to_chuc_id = ?1 AND h.luc >= ?3 AND h.viec_id IS NOT NULL AND h.nguon IN ('telegram', 'web') AND ${khongPhaiSuaDuLieu('h')})
-       AND id NOT IN (SELECT e.viec_id FROM viec_su_kien e WHERE e.to_chuc_id = ?1 AND e.luc >= ?3 AND e.loai NOT IN ('tao', 'nghi_trung', 'de_sau') AND ${KHONG_PHAI_SUA_DU_LIEU})`,
-  ).bind(tc, congNgay(ngayVN(bayGio), -NGAY_CAT), moc).all();
+    `SELECT id FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND ${KHONG_DE_SAU} AND han_ngay < ?2 AND ${khongAiDong('?3')}`,
+  ).bind(tc, congNgay(ngayVN(bayGio), -NGAY_CAT), mocCat(bayGio)).all();
   if (!results.length) return 0;
   await env.CSDL.batch(results.flatMap(({ id }) => [
     env.CSDL.prepare("INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, luc) SELECT to_chuc_id, id, 'de_sau', tieu_de, ?3 FROM viec WHERE id = ?1 AND to_chuc_id = ?2").bind(id, tc, bayGio),
@@ -211,5 +214,10 @@ export async function catDeSau(env, tc, bayGio) {
   ]));
   return results.length;
 }
+
+// Số việc chưa có hạn bị bỏ quên: không trễ nên không vào Để sau, báo cáo tuần chỉ nêu số lượng.
+export const demChuaCoHan = (env, tc, bayGio) => env.CSDL.prepare(
+  `SELECT COUNT(*) AS n FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND ${KHONG_DE_SAU} AND han_ngay IS NULL AND ${khongAiDong('?2')}`,
+).bind(tc, mocCat(bayGio)).first().then((r) => r.n);
 
 export const donViecQua = async (env, tc, bayGio) => ({ hen: await dongHenDaQua(env, tc, bayGio), cat: await catDeSau(env, tc, bayGio) });

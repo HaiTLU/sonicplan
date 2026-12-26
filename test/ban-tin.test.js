@@ -18,7 +18,8 @@ const viec = [
 test('bản tin sáng gồm quá hạn, hôm nay, 3 ngày tới', () => {
   const t = dungBanTin(viec, '2026-10-11', true);
   assert.match(t, /^Bản tin sáng 11\/10/);
-  assert.match(t, /Quá hạn \(1\):\n- Nộp báo cáo \(hạn 09\/10\)/);
+  assert.match(t, /\n\nQuá hạn: 1 việc, nêu ở tin ngay sau\.\n\n/);
+  assert.doesNotMatch(t, /Nộp báo cáo/, 'việc trễ nêu tên ở tin riêng có nút');
   assert.match(t, /Hạn hôm nay \(1\):\n- Gọi đối tác \(hạn 11\/10 14:00\)/);
   assert.match(t, /Đến hạn trong 3 ngày tới \(1\):\n- Duyệt kế hoạch/);
   assert.doesNotMatch(t, /Việc xa/);
@@ -32,14 +33,13 @@ test('nhắc 17h bỏ khối 3 ngày tới; không có gì thì không gửi', (
   assert.equal(dungBanTin([], '2026-10-11', false), '');
 });
 
-test('quá hạn: nêu tối đa 5 việc, có sao đứng trước, rồi việc mới trễ; số còn lại chỉ đếm', () => {
-  const ds = Array.from({ length: 8 }, (_, i) => ({ tieu_de: `Việc ${i + 1}`, han_ngay: `2026-10-0${i + 1}`, gio_hen: null, sao: i === 1 ? 1 : 0 }));
-  for (const sang of [true, false]) {
-    const t = dungBanTin(ds, '2026-10-11', sang);
-    assert.deepEqual(t.split('\n').filter((d) => d.startsWith('- ')).map((d) => d.replace(/ \(hạn.*/, '')), ['- Việc 2', '- Việc 8', '- Việc 7', '- Việc 6', '- Việc 5', '- và 3 việc khác, xem trang Việc']);
-    assert.match(t, /Quá hạn \(8\):/);
-  }
-  assert.doesNotMatch(dungBanTin(ds.slice(0, 5), '2026-10-11', true), /việc khác/);
+test('quá hạn chỉ ghi số việc: sáng thì trỏ tới tin có nút, chiều thì hẹn sáng mai; không có việc trễ thì không có dòng này', () => {
+  const tre = (n) => Array.from({ length: n }, (_, i) => ({ tieu_de: `Việc ${i + 1}`, han_ngay: '2026-10-01', gio_hen: null }));
+  const nay = { tieu_de: 'Gọi đối tác', han_ngay: '2026-10-11', gio_hen: null };
+  assert.match(dungBanTin([...tre(8), nay], '2026-10-11', true), /\nQuá hạn: 8 việc, nêu 5 việc ở tin ngay sau\.\n/);
+  assert.match(dungBanTin([...tre(5), nay], '2026-10-11', true), /\nQuá hạn: 5 việc, nêu ở tin ngay sau\.\n/);
+  assert.match(dungBanTin([...tre(8), nay], '2026-10-11', false), /\nQuá hạn: 8 việc, sáng mai nêu tiếp\.$/);
+  for (const sang of [true, false]) assert.doesNotMatch(dungBanTin([nay], '2026-10-11', sang), /Quá hạn/);
 });
 
 // Bản tin chạy thật trên cơ sở dữ liệu thử; AI và Telegram là bản giả. Trả { tin: chữ đã gửi Telegram, ai: chữ đã đưa AI lập kế hoạch ngày }.
@@ -114,7 +114,8 @@ test('8h: việc hôm nay và việc 3 ngày tới nêu đủ; việc gắn sao 
   ]);
   assert.equal(tin.match(/^- Việc hôm nay \d/gm).length, 7);
   assert.equal(tin.match(/^- Việc sắp tới \d/gm).length, 7);
-  assert.match(tin, /Quá hạn \(8\):\n- Việc gắn sao/);
+  assert.match(tin, /Quá hạn: 8 việc/);
+  assert.match(tin, /\n1\. Việc gắn sao /);
   assert.match(ai, /Việc hôm nay 1 \| hạn 2026-12-14 \| ưu tiên cao/);
   assert.match(ai, /Việc chưa có hạn/);
 });
@@ -192,11 +193,11 @@ test('8h: cuộc hẹn hôm trước không nằm ở Quá hạn, không vào k�
     { ten: 'Ký hợp đồng', han: '2026-12-16' },
   ]);
   assert.doesNotMatch(tin + ai, /Tập gym/);
-  assert.match(tin, /Quá hạn \(45\):/);
+  assert.match(tin, /Quá hạn: 45 việc/);
   assert.match(tin, /Kế hoạch hôm nay:\n- Làm việc này trước/);
   const dong = ai.split('\n').filter((d) => /^- .* \| hạn /.test(d)).map((d) => d.split(' |')[0]);
   assert.deepEqual(dong.slice(0, 2).sort(), ['- Họp khoa', '- Soạn đề cương']);
-  const tre = tin.split('\n').filter((d) => /^- Việc trễ \d+/.test(d)).map((d) => d.split(' (hạn')[0]);
+  const tre = [...tin.matchAll(/^\d\. (Việc trễ \d+) \(hạn/gm)].map((m) => `- ${m[1]}`);
   assert.equal(tre.length, 5);
   assert.deepEqual(dong.filter((d) => /Việc trễ/.test(d)), tre, 'kế hoạch ngày không nêu thêm việc trễ ngoài 5 việc bản tin đã nêu');
   assert.ok(dong.includes('- Ký hợp đồng') && dong.includes('- Việc chưa có hạn'));

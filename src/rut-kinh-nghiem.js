@@ -13,7 +13,7 @@ export const NGAY_IM_LANG = 7; // việc AI tạo, mở, không ai đụng tới
 const KHOA_BAT_DAU = 'rut_kinh_nghiem_bat_dau';
 export const KHOA_THOI_QUEN = 'thoi_quen';
 
-const LOAI_DOI = ['nut_doi_mai', 'nut_doi_tuan', 'web_sua_han'];
+const LOAI_DOI = ['nut_doi_mai', 'nut_doi_tuan', 'nut_dat_han', 'web_sua_han'];
 const LOAI_BO = ['nut_bo', 'web_huy'];
 const LOAI_XONG = ['nut_xong', 'web_xong'];
 const LOAI_IM_LANG = ['im_lang'];

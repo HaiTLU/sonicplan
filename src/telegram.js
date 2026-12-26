@@ -18,8 +18,9 @@ import { henHoiLai, phanTichNutGiao } from './viec-giao.js';
 import { boQuaDangCho, phanTichNutCho } from './dang-cho.js';
 import { boDeXuat, duyetDeXuat, phanTichNutDeXuat } from './de-xuat-tro-ly.js';
 import { docTichHop } from './tich-hop.js';
-import { bam, congNgay, maNgauNhien, ngayVN, sangUTC } from './tien-ich.js';
+import { bam, congNgay, maNgauNhien, ngayCoThat, ngayVN, sangUTC } from './tien-ich.js';
 import { docViecMo } from './viec-qua-gio.js';
+import { deNghiNgay, ngayNgan } from './viec-tre.js';
 import { xuLyVanBanTrucTiep } from './viec.js';
 
 // Thiết lập chung của hệ thống nằm ở cai_dat với to_chuc_id rỗng.
@@ -110,31 +111,39 @@ export function nutNhacViec(viecId) {
 }
 
 export function phanTichNut(du) {
-  const m = String(du || '').match(/^v:(\d+):(xong|mai|tuan|bo)$/);
-  return m ? { viec_id: Number(m[1]), hanh_dong: m[2] } : null;
+  const m = String(du || '').match(/^v:(\d+):(?:(xong|mai|tuan|bo)|han:(\d{4}-\d{2}-\d{2}))$/);
+  if (!m || (m[3] && !ngayCoThat(m[3]))) return null;
+  return { viec_id: Number(m[1]), ...(m[3] ? { hanh_dong: 'han', ngay: m[3] } : { hanh_dong: m[2] }) };
 }
 
+const KET_QUA_NUT = { nut_xong: () => 'Đã đánh dấu xong.', nut_bo: () => 'Đã bỏ việc này.', nut_dat_han: (ngay) => `Đã đặt hạn ${ngayNgan(ngay)}.` };
+
 // Áp một lựa chọn nút lên việc của tổ chức. Trả câu ghi lại dưới tin nhắn, hoặc null nếu không tìm thấy việc.
-export async function apDungNutViec(env, tc, { viec_id: id, hanh_dong: hanhDong }, bayGio = new Date().toISOString()) {
+export async function apDungNutViec(env, tc, { viec_id: id, hanh_dong: hanhDong, ngay = null }, bayGio = new Date().toISOString()) {
   const v = await env.CSDL.prepare('SELECT id, tieu_de, han_ngay, trang_thai FROM viec WHERE id = ?1 AND to_chuc_id = ?2').bind(id, tc).first();
   if (!v) return null;
   if (hanhDong === 'xong' || hanhDong === 'bo') {
     await env.CSDL.prepare(`UPDATE viec SET trang_thai = ?3, xong_luc = ?4, cap_nhat_luc = ?5 WHERE id = ?1 AND to_chuc_id = ?2`)
       .bind(id, tc, hanhDong === 'xong' ? 'xong' : 'huy', hanhDong === 'xong' ? bayGio : null, bayGio).run();
     if (v.trang_thai === 'mo') await ghiHanhDong(env, tc, { nguon: 'telegram', loai: hanhDong === 'xong' ? 'nut_xong' : 'nut_bo', viecId: id, truoc: 'mo', sau: hanhDong === 'xong' ? 'xong' : 'huy', luc: bayGio });
-    return hanhDong === 'xong' ? 'Đã đánh dấu xong.' : 'Đã bỏ việc này.';
+    return KET_QUA_NUT[hanhDong === 'xong' ? 'nut_xong' : 'nut_bo']();
   }
-  const goc = v.han_ngay && v.han_ngay > ngayVN(bayGio) ? v.han_ngay : ngayVN(bayGio);
-  const moi = congNgay(goc, hanhDong === 'mai' ? 1 : 7);
-  // Bấm Dời trên tin cũ của việc đã đóng là muốn làm tiếp: mở lại trước, nếu không việc đóng chỉ đổi ngày mà không ai thấy.
+  const homNay = ngayVN(bayGio);
+  const goc = v.han_ngay && v.han_ngay > homNay ? v.han_ngay : homNay;
+  // Bấm trên tin cũ thì ngày đề nghị có thể đã qua: tính lại, không đặt một hạn trễ sẵn.
+  const ngayQua = hanhDong === 'han' && ngay < homNay;
+  const moi = { mai: congNgay(goc, 1), tuan: congNgay(goc, 7), han: ngayQua ? deNghiNgay(homNay) : ngay }[hanhDong];
+  if (!moi) return null;
+  // Đặt ngày trên tin cũ của việc đã đóng là muốn làm tiếp: mở lại trước, nếu không việc đóng chỉ đổi ngày mà không ai thấy.
   const daDong = Boolean(v.trang_thai) && v.trang_thai !== 'mo';
   if (daDong) {
     await env.CSDL.prepare("UPDATE viec SET trang_thai = 'mo', xong_luc = NULL, cap_nhat_luc = ?3 WHERE id = ?1 AND to_chuc_id = ?2").bind(id, tc, bayGio).run();
     await ghiSuKien(env, tc, id, 'mo_lai', v.tieu_de).catch(() => {});
     await ghiHanhDong(env, tc, { nguon: 'telegram', loai: 'nut_mo_lai', viecId: id, truoc: v.trang_thai, sau: 'mo', luc: bayGio });
   }
-  await doiHanViec(env, tc, { ...v, trang_thai: 'mo' }, moi, bayGio, { nguon: 'telegram', loai: hanhDong === 'mai' ? 'nut_doi_mai' : 'nut_doi_tuan' });
-  return `${daDong ? 'Đã mở lại và dời' : 'Đã dời'} sang ${moi.slice(8, 10)}/${moi.slice(5, 7)}.`;
+  await doiHanViec(env, tc, { ...v, trang_thai: 'mo' }, moi, bayGio, { nguon: 'telegram', loai: { mai: 'nut_doi_mai', tuan: 'nut_doi_tuan', han: 'nut_dat_han' }[hanhDong] });
+  if (ngayQua) return `${daDong ? 'Đã mở lại. ' : ''}Ngày ${ngayNgan(ngay)} đã qua nên đặt hạn ${ngayNgan(moi)}.`;
+  return `${daDong ? 'Đã mở lại và' : 'Đã'} ${hanhDong === 'han' ? 'đặt hạn' : 'dời sang'} ${ngayNgan(moi)}.`;
 }
 
 // Đặt hạn mới cho một việc (nút dời hạn, đề xuất của trợ lý). v: { id, han_ngay, trang_thai } đã đọc theo to_chuc_id.
@@ -325,10 +334,26 @@ async function luotBamNut(env, ctx, cb) {
   const ketQua = nutG ? await henHoiLai(env, toChuc.to_chuc_id, nutG) : await apDungNutViec(env, toChuc.to_chuc_id, nut);
   tra(ketQua || 'Không tìm thấy việc này nữa.');
   if (ketQua) {
-    // Bỏ hàng nút và ghi kết quả vào tin để khỏi bấm lần hai.
-    ctx.waitUntil(goiTelegram(bot.token, 'editMessageText', { chat_id: chat, message_id: cb.message.message_id, text: `${cb.message.text}\n${ketQua}` }).catch(() => {}));
+    const sua = await tinSauKhiBam(env, toChuc.to_chuc_id, cb, (nutG || nut).viec_id, ketQua);
+    ctx.waitUntil(goiTelegram(bot.token, 'editMessageText', { chat_id: chat, message_id: cb.message.message_id, ...sua }).catch(() => {}));
   }
   return new Response('ok');
+}
+
+// Ghi kết quả vào tin và gỡ nút của việc vừa bấm để khỏi bấm lần hai. Tin nêu nhiều việc (nút mở đầu bằng số thứ tự) thì giữ nút của các việc còn lại.
+// Bấm nhanh nhiều việc thì lượt sau có thể tới khi tin chưa kịp sửa, nên các việc đã chọn từ lúc gửi tin lấy ở nhật ký, không lấy ở chữ của tin.
+async function tinSauKhiBam(env, tc, cb, viecId, ketQua) {
+  const cacNut = (cb.message.reply_markup?.inline_keyboard || []).flat().map((n) => ({ ...n, viec: Number(/^[vg]:(\d+):/.exec(n.callback_data || '')?.[1]) || null, so: Number(/^(\d+)\. /.exec(n.text)?.[1]) || null }));
+  const daChon = new Map([[viecId, ketQua]]);
+  if (cb.message.date && cacNut.some((n) => n.so && n.viec !== viecId)) {
+    const { results } = await env.CSDL.prepare("SELECT viec_id, loai, sau FROM nhat_ky_hanh_dong WHERE to_chuc_id = ?1 AND nguon = 'telegram' AND luc >= ?2 AND viec_id IN (SELECT value FROM json_each(?3)) ORDER BY id")
+      .bind(tc, new Date(cb.message.date * 1000).toISOString(), JSON.stringify(cacNut.map((n) => n.viec).filter(Boolean))).all().catch(() => ({ results: [] }));
+    for (const r of results) if (r.viec_id !== viecId && KET_QUA_NUT[r.loai]) daChon.set(r.viec_id, KET_QUA_NUT[r.loai](r.sau));
+  }
+  const so = new Map(cacNut.filter((n) => n.viec).map((n) => [n.viec, n.so]));
+  const dong = [...daChon].sort(([a], [b]) => (so.get(a) || 0) - (so.get(b) || 0)).map(([id, chu]) => `${so.get(id) ? `${so.get(id)}. ` : ''}${chu}`);
+  const con = (cb.message.reply_markup?.inline_keyboard || []).filter((h) => h.some((n) => /^[vg]:/.test(n.callback_data || '') && !daChon.has(Number(n.callback_data.split(':')[1]))));
+  return { text: [cb.message.text, ...dong].join('\n').slice(-4000), reply_markup: { inline_keyboard: con } };
 }
 
 export async function nhanWebhook(yeuCau, env, ctx) {

@@ -18,19 +18,17 @@ import { khoiClaudeDem } from './giao-claude.js';
 import { khoiLich, lichHomNay } from './lich-hom-nay.js';
 import { baoToChuc, baoToChucNut } from './telegram.js';
 import { congNgay, doGiong, gioVN, ngayVN } from './tien-ich.js';
-import { docViecMo, xepDeDoc } from './viec-qua-gio.js';
+import { demChuaCoHan, docViecMo, donViecQua, xepDeDoc } from './viec-qua-gio.js';
+import { chonViecTre, docDaHoi, docDeSauMoi, ghiDaHoi, ghiDaLietKe, ngayNgan, tenVaHan, tinDeSau, tinViecTre, TOI_DA_HOI_TRE } from './viec-tre.js';
 
 export async function cacToChuc(env) {
   const { results } = await env.CSDL.prepare('SELECT id, ten FROM to_chuc').all();
   return results;
 }
 
-const ngayNgan = (ngay) => `${ngay.slice(8, 10)}/${ngay.slice(5, 7)}`;
-const dongViec = (v) => `- ${v.tieu_de}${v.han_ngay ? ` (hạn ${ngayNgan(v.han_ngay)}${v.gio_hen ? ` ${v.gio_hen}` : ''})` : ''}`;
-const khoi = (tieuDe, ds, toiDa = Infinity) => (ds.length
-  ? [`${tieuDe} (${ds.length}):`, ...ds.slice(0, toiDa).map(dongViec), ...(ds.length > toiDa ? [`- và ${ds.length - toiDa} việc khác, xem trang Việc`] : [])].join('\n')
-  : '');
-const TOI_DA_QUA_HAN = 5; // PM dặn 26/12/2026: mỗi sáng chỉ nêu vài việc trễ, việc có sao và việc mới trễ trước
+const khoi = (tieuDe, ds) => (ds.length ? [`${tieuDe} (${ds.length}):`, ...ds.map((v) => `- ${tenVaHan(v)}`)].join('\n') : '');
+// Việc quá hạn chỉ ghi số lượng: 8h nêu tên ở tin riêng có nút chọn (viec-tre.js), 17h không hỏi thêm.
+const dongTre = (so, buoiSang) => (so ? `Quá hạn: ${so} việc, ${!buoiSang ? 'sáng mai nêu tiếp' : so > TOI_DA_HOI_TRE ? `nêu ${TOI_DA_HOI_TRE} việc ở tin ngay sau` : 'nêu ở tin ngay sau'}.` : '');
 
 // "HH:mm dd/MM" theo giờ Việt Nam.
 export function gioDayDuVN(iso) {
@@ -38,20 +36,20 @@ export function gioDayDuVN(iso) {
   return `${d.slice(11, 16)} ${d.slice(8, 10)}/${d.slice(5, 7)}`;
 }
 
-// Dựng nội dung bản tin. 8h: quá hạn, hạn hôm nay, hạn trong 3 ngày tới. 17h: chỉ quá hạn và hạn hôm nay.
+// Dựng nội dung bản tin. 8h: số việc quá hạn, hạn hôm nay, hạn trong 3 ngày tới. 17h: hạn hôm nay và số việc quá hạn, hết việc hôm nay thì không gửi.
 // Không có khối nào thì trả chuỗi rỗng (không gửi).
 // lich: sự kiện đọc thẳng từ Lịch Google (null nếu không đọc được). Việc lấy từ lịch đã có ở khối lịch thì không lặp ở khối hạn.
 export function dungBanTin(viec, homNay, buoiSang, luuY = '', lich = null) {
   const tenLich = new Set((buoiSang && lich ? lich : []).map((d) => d.ten.toLowerCase()));
   viec = viec.filter((v) => !(v.han_ngay === homNay && String(v.nguon || '').startsWith('lich') && tenLich.has(String(v.tieu_de).replace(/\s+/g, ' ').trim().toLowerCase())));
   const co = xepDeDoc(viec.filter((v) => v.han_ngay), homNay);
-  const qua = co.filter((v) => v.han_ngay < homNay);
-  const nay = co.filter((v) => v.han_ngay === homNay);
-  const sap = co.filter((v) => v.han_ngay > homNay && v.han_ngay <= congNgay(homNay, 3));
-  const cacKhoi = [buoiSang ? khoiLich(lich) : '', khoi('Quá hạn', qua, TOI_DA_QUA_HAN), khoi('Hạn hôm nay', nay), buoiSang ? khoi('Đến hạn trong 3 ngày tới', sap) : ''].filter(Boolean);
+  const tre = dongTre(co.filter((v) => v.han_ngay < homNay).length, buoiSang);
+  const nay = khoi('Hạn hôm nay', co.filter((v) => v.han_ngay === homNay));
+  if (!buoiSang) return nay && `Việc còn mở cuối ngày\n\n${[nay, tre].filter(Boolean).join('\n\n')}`;
+  const cacKhoi = [khoiLich(lich), tre, nay, khoi('Đến hạn trong 3 ngày tới', co.filter((v) => v.han_ngay > homNay && v.han_ngay <= congNgay(homNay, 3)))].filter(Boolean);
   if (!cacKhoi.length) return '';
-  if (buoiSang && luuY) cacKhoi.push(`Lưu ý từ tin mới:\n${luuY}`);
-  return `${buoiSang ? `Bản tin sáng ${ngayNgan(homNay)}` : 'Việc còn mở cuối ngày'}\n\n${cacKhoi.join('\n\n')}`;
+  if (luuY) cacKhoi.push(`Lưu ý từ tin mới:\n${luuY}`);
+  return `Bản tin sáng ${ngayNgan(homNay)}\n\n${cacKhoi.join('\n\n')}`;
 }
 
 export async function banTinNgay(env, bayGio, { ep = false } = {}) {
@@ -64,7 +62,11 @@ export async function banTinNgay(env, bayGio, { ep = false } = {}) {
     const sang = ep || gio === lg.nguong.gio_ban_tin;
     if (!lg.bat['ban-tin'] || (!sang && gio !== lg.nguong.gio_nhac_chieu)) continue;
     coGio = true;
+    // Dọn trước khi đọc: lượt 23h đêm qua có lỡ thì bản tin vẫn không nêu cuộc hẹn đã qua hay việc đáng cất. Dọn lỗi thì bản tin vẫn gửi.
+    if (lg.bat['don-cuoi-ngay']) await donViecQua(env, tc.id, bayGio).catch((e) => console.error('Dọn việc trước bản tin lỗi', e));
     const viecMo = await docViecMo(env, tc.id, bayGio, 'v.uu_tien');
+    const tre = viecMo.filter((v) => v.han_ngay && v.han_ngay < homNay);
+    const hoiTre = sang && tre.length ? chonViecTre(tre, await docDaHoi(env, tc.id), homNay) : [];
     let luuY = '';
     if (sang) {
       try {
@@ -87,15 +89,23 @@ export async function banTinNgay(env, bayGio, { ep = false } = {}) {
         const gn = await ghiNhoChoAi(env, tc.id, viecMo.filter((v) => v.han_ngay).map((v) => v.tieu_de).join(' '));
         const homQua = ngayVN(new Date(Date.parse(bayGio) - 86400000).toISOString());
         const nhatKy = [...(await nguCanhNgay(env, tc.id, homQua, 1200)), ...(await nguCanhNgay(env, tc.id, homNay, 600))];
-        // Việc trễ đưa AI chỉ gồm các việc bản tin vừa nêu, để kế hoạch ngày không nêu thêm việc trễ khác.
-        const treBo = new Set(viecMo.filter((v) => v.han_ngay && v.han_ngay < homNay).slice(TOI_DA_QUA_HAN));
-        const keHoach = await keHoachNgayAi(env, viecMo.filter((v) => !treBo.has(v)).slice(0, 40), [...gn, ...nhatKy], homNay, { ngoai: await docTichHop(env, tc.id, 'ai'), tram: tramCodex(tc.id), hoSo: await docHoSo(env, tc.id) });
+        // Việc trễ đưa AI chỉ gồm các việc sắp hỏi, để kế hoạch ngày không nêu thêm việc trễ khác.
+        const keHoach = await keHoachNgayAi(env, viecMo.filter((v) => !tre.includes(v) || hoiTre.includes(v)).slice(0, 40), [...gn, ...nhatKy], homNay, { ngoai: await docTichHop(env, tc.id, 'ai'), tram: tramCodex(tc.id), hoSo: await docHoSo(env, tc.id) });
         if (keHoach) noiDung += `\n\nKế hoạch hôm nay:\n${keHoach}`;
       } catch (e) {
         console.error('Lập kế hoạch ngày lỗi', e);
       }
     }
     let daBao = Boolean(noiDung && (await baoToChuc(env, tc.id, noiDung)));
+    // Việc quá hạn cần chọn: tin riêng vì có nút. Gửi được rồi mới ghi là đã hỏi.
+    if (hoiTre.length) {
+      try {
+        const tin = tinViecTre(hoiTre, tre.length, homNay);
+        if (await baoToChucNut(env, tc.id, tin.chu, tin.nut)) { daBao = true; await ghiDaHoi(env, hoiTre, bayGio); }
+      } catch (e) {
+        console.error('Tin việc quá hạn lỗi', e);
+      }
+    }
     // Người đang chờ trả lời: tin riêng vì có nút. Lỗi thì bỏ, bản tin đã gửi rồi.
     if (sang) {
       try {
@@ -133,9 +143,11 @@ export async function baoCaoTuan(env, bayGio, { ep = false } = {}) {
     const hongGoiY = viecMo.filter((v) => v.hong_goi_y).slice(0, 5);
     const treNhatTruoc = viecMo.filter((v) => v.han_ngay && v.han_ngay < homNay).sort((a, b) => a.han_ngay.localeCompare(b.han_ngay));
     const [mo, qua] = [viecMo.length, treNhatTruoc.length];
-    const [xong, tuTin] = await Promise.all([
+    const [xong, tuTin, deSau, chuaCoHan] = await Promise.all([
       dem(`trang_thai = 'xong' AND xong_luc >= ?2`, tuan),
       dem(`tin_nhan_id IS NOT NULL AND tao_luc >= ?2`, tuan),
+      dem(`trang_thai = 'mo' AND de_sau_luc IS NOT NULL`),
+      demChuaCoHan(env, tc.id, bayGio),
     ]);
     const zalo = await env.CSDL.prepare(`SELECT lan_cuoi FROM tin_hieu WHERE to_chuc_id = ?1 AND nguon = 'zalo'`).bind(tc.id).first();
     let tinHieu = 'chưa có dữ liệu';
@@ -149,7 +161,9 @@ export async function baoCaoTuan(env, bayGio, { ep = false } = {}) {
       'Việc:',
       `- Xong trong tuần: ${xong}`,
       `- Còn mở: ${mo}, trong đó quá hạn: ${qua}`,
+      ...(deSau ? [`- Trong Để sau: ${deSau} việc, không tính vào số còn mở`] : []),
       `- Việc mới tách từ tin trong tuần: ${tuTin}`,
+      ...(chuaCoHan ? ['', `Chưa có hạn và quá 7 ngày không ai động tới: ${chuaCoHan} việc, xem ${env.PUBLIC_ORIGIN ? `${env.PUBLIC_ORIGIN}/#viec` : 'trang Việc'}`] : []),
       '',
       `Zalo: tín hiệu lần cuối ${tinHieu}`,
     ];
@@ -181,6 +195,14 @@ export async function baoCaoTuan(env, bayGio, { ep = false } = {}) {
       console.error('Đề xuất lời dặn lỗi', e);
     }
     if (await baoToChuc(env, tc.id, dong.join('\n'))) soBao++;
+    // Việc mới vào Để sau: gửi xong tin nào ghi dấu tin đó, nên hỏng giữa chừng thì tuần sau liệt kê tiếp phần còn lại.
+    try {
+      for (const tin of tinDeSau(await docDeSauMoi(env, tc.id), homNay)) {
+        if (await baoToChucNut(env, tc.id, tin.chu, tin.nut)) await ghiDaLietKe(env, tin.viec, bayGio);
+      }
+    } catch (e) {
+      console.error('Danh sách Để sau lỗi', e);
+    }
   }
   if (!coGio) return { bo_qua: true };
   return { so_muc: soBao, ghi_chu: `Gửi báo cáo tuần cho ${soBao} tổ chức` };
