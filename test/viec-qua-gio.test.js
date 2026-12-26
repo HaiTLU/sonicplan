@@ -2,7 +2,7 @@
 // Mọi tên việc ở đây là tên giả. Chạy: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gioLaHanChot, henDaQua, laCuocHen } from '../src/viec-qua-gio.js';
+import { coTheLaHen, gioLaHanChot, henDaQua, laCuocHen, laHanChot } from '../src/viec-qua-gio.js';
 
 const HEN = [
   'Họp giao ban đầu tuần', 'Họp với khoa Tin về lịch học kỳ 2', 'Dự lễ bế giảng khóa 34', 'Tham dự hội thảo chuyển đổi số', 'Gặp anh Bình ở quán Cộng',
@@ -92,7 +92,7 @@ const DONG_TU_NHOM_GAP = tach(`viết|ghi|làm|xem|quyết toán|hoàn ứng|t�
 tóm tắt|book|chụp ảnh|thu tiền|thu học phí|thu phí|thu nợ|thu lại|thu hồi|trình hồ sơ|trình văn bản|trình ký|trình duyệt|mở tài khoản|mở lớp|mở thẻ|mở khóa|kiểm kê|kiểm đếm|tải|tạo|đòi|giục|kê|phát|trình`);
 const DONG_TU_SAU_DAU = tach(`viết|ghi|làm|xem|đọc|hoàn ứng|tạm ứng|tạo|tải|scan|thu tiền|thu học phí|thu phí|thu quỹ|bố trí|sắp xếp|dựng|tính|xử lý|dọn|thuê|book|chọn|quay|up|liên hệ|góp ý|tóm tắt|cài|chỉnh|dịch|cung cấp|so sánh|thiết kế
 phân ca|phân công|nhập|thay|thêm|đánh giá|tra cứu|review|trình`);
-const CHU_HAN = tach('trước|trc|truoc|hạn|hạn chót|hạn cuối|muộn nhất|chậm nhất|không quá|deadline|đến kỳ|chưa');
+const CHU_HAN = tach('trước|trc|truoc|hạn|hạn chót|hạn cuối|muộn nhất|chậm nhất|trễ nhất|không quá|không muộn hơn|không trễ hơn|deadline|đến kỳ|chưa|cho kịp|trong ngày');
 
 const SAN_PHAM = tach(`danh sách|kịch bản|slide|tài liệu|biên bản|hồ sơ|giấy mời|thư mời|backdrop|maket|poster|banner|giáo trình|kỷ yếu|minh chứng|bản cuối|bản nháp|bản cứng|bản dịch`);
 const SAN_PHAM_NHOM_GAP = tach(`số liệu|báo cáo|kế hoạch|dự toán|kinh phí|nội dung|phương án|dự thảo|phân công|tiết mục|phông|quà|vé`);
@@ -117,6 +117,25 @@ test('mỗi động từ việc, mỗi chữ hạn chót, mỗi tên sản phẩ
 test('đoạn dài hơn 4 từ ngay sau chữ hẹn, hoặc hơn 5 từ sau một từ nối, thì là việc phải làm', () => {
   for (const [t, hen] of [['Gặp a b c d', true], ['Gặp a b c d e', false], ['Gặp a b c d lúc 9h', true], ['Gặp cô Hoa tại a b c d e', true], ['Gặp cô Hoa tại a b c d e g', false], ['Gặp cô Hoa về a b c d e g h i', true],
     ['Làm việc với a b c d', true], ['Làm việc với a b c d e', false], ['Qua a b c lúc 9h', true], ['Qua a b c d lúc 9h', false], ['Lên phòng a b c họp', true], ['Lên phòng a b c d họp', false]]) assert.equal(laCuocHen(t), hen, t);
+});
+
+test('chữ viết hoa là tên riêng, không phải từ nối: cô Mai, anh Sáng, anh Nhân, phòng Nhân sự', () => {
+  const viec = ['Gặp cô Mai thống nhất lịch dạy bù', 'Gặp chị Mai khảo sát phòng học', 'Gặp anh Sáng nghiệm thu nhà xe', 'Gặp anh Nhân đàm phán giá điều hòa', 'Gặp chị Hoa phòng Nhân sự xếp lại bậc lương',
+    'Làm việc với phòng Nhân sự tính lại lương', 'gặp cô mai thống nhất lịch dạy bù', 'GẶP CÔ MAI THỐNG NHẤT LỊCH DẠY BÙ', 'Gặp cô Hoa phòng nhân sự xếp lại lương', 'Gặp cô Hoa xếp thứ tự thi', 'Gặp cô Hoa xếp buổi thi'];
+  assert.deepEqual(viec.filter((t) => laCuocHen(t)), []);
+  const hen = ['Gặp cô Mai', 'Gặp cô Mai sáng mai', 'Gặp cô Hoa mai nhé', 'Gặp anh Sáng ở phòng 302', 'Gặp anh Nhân lúc 9h', 'Gặp chị Hoa phòng Nhân sự', 'Gặp chị Hoa phòng Nhân sự về lương', 'GẶP CÔ MAI LÚC 9H', 'gặp cô mai lúc 9h',
+    'Ăn trưa nhân sinh nhật cô Hoa', 'Gặp cô Hoa tuần sau', 'Gặp cô Hoa đầu giờ chiều', 'Gặp cô Hoa ngày mai'];
+  assert.deepEqual(hen.filter((t) => !laCuocHen(t)), []);
+});
+
+test('đơn vị chỉ tách ra khi đứng ngay sau tên; sau tên người mà còn chữ thường thì đó là việc phải làm', () => {
+  const viec = ['Gặp anh Hùng nghiệm thu phòng lab', 'Gặp chị Hoa giữ phòng họp', 'Gặp cô Hoa giáo vụ khớp điểm', 'Gặp cô Hoa giáo vụ xếp phòng thi', 'Gặp cô Hoa khớp điểm', 'Gặp cô Hoa khoa Toán ra đề', 'Gặp anh Bình phòng CNTT nghiệm thu',
+    'Gặp chị Nguyễn Thị Hoa đàm phán giá', 'Làm việc với công ty Minh Long nghiệm thu', 'Ăn trưa với cô Hoa tính tiền', 'Gặp cô Hoa nhập vào sổ', 'Gặp anh Bình treo ở hội trường', 'Gặp cô Hoa dự trù', 'Gặp anh Hùng nghiệm thu phòng lab'.toUpperCase(),
+    'Gặp Cô Hoa Khớp Điểm Cuối Kỳ', 'Gặp  cô Hoa  khớp điểm', 'Gặp nhà thầu tính tiền tháng 12', 'Ăn trưa với công ty Minh Long khớp điểm', 'Gặp TCKT và CNTT thống nhất lịch'];
+  assert.deepEqual(viec.filter((t) => laCuocHen(t)), []);
+  const hen = ['Gặp Cô Hoa Phòng Tài chính', 'Gặp cô Hoa phòng Tài chính lúc 9h', 'Gặp chị Nguyễn Thị Mai phòng Đào tạo', 'Gặp anh Bình bên công ty Minh Long', 'Gặp cô Hiệu trưởng lúc 9h', 'Gặp thầy Phó hiệu trưởng', 'Ăn trưa với cô Hoa và anh Bình',
+    'Gặp cô Hoa giáo vụ', 'Gặp cô Hoa ăn trưa', 'Đón đoàn Hàn Quốc thăm trường', 'Hội thảo AI quốc tế', 'Tập huấn LMS cho giảng viên', 'Gặp  cô Hoa', 'Giao ban Trung tâm tuần 52'];
+  assert.deepEqual(hen.filter((t) => !laCuocHen(t)), []);
 });
 
 test('tin gốc ghi "trước" ngay trước giờ hẹn thì giờ đó là hạn chót', () => {
@@ -199,6 +218,123 @@ test('việc chỉ ghi buổi: câu đòi kết quả trong buổi đó cũng l�
   for (const [b, t] of [['chieu', 'Chiều nay họp giao ban nhé'], ['sang', 'Sáng nay họp giao ban, anh cần slide'], ['chieu', 'Chiều nay cần mọi người họp giao ban']]) assert.equal(buoi(b, t), true, t);
 });
 
+test('hạn kèm nơi nhận ("trước 17h qua email", "trước 9h lên nhóm này") và câu đòi một thứ cho cuộc họp thì không phải giờ họp', () => {
+  for (const [t, luc] of [
+    ['Em gửi báo cáo họp trước 17h qua email nhé', '17:00'], ['Thầy xác nhận dự hội nghị giúp em trước 9h sáng mai qua Zalo này nhé', '09:00'], ['Khám xong báo em trước 17h ngày 29/12 qua Zalo nhé', '17:00'], ['Các phòng gửi báo cáo trước 8h sáng mai lên nhóm này nhé', '08:00'],
+    ['Đề nghị các đơn vị gửi danh sách trước 16h30 ngày 27/12 đến phòng Tổ chức', '16:30'], ['Các khoa chuyển minh chứng trước 17h ngày 28/12 xuống phòng Khảo thí', '17:00'], ['Phỏng vấn xong gửi kết quả trước 17h thứ 2 sang tuần nhé em', '17:00'],
+    ['8h phải có dự toán họp trên bàn anh', '08:00'], ['9h mai anh cần kế hoạch hội thảo AI', '09:00'], ['Anh cần công văn họp giao ban lúc 10h', '10:00'], ['Anh cần chương trình hội thảo lúc 10h', '10:00'], ['9h mai em nhắc giúp anh cả phòng đi khám sức khỏe', '09:00'],
+    ['Hạn nộp hồ sơ: 17h ngày 28/12 - họp giao ban', '17:00'], ['Nộp hồ sơ trước 17h hôm nay họp giao ban khoa', '17:00'], ['17h khóa form họp giao ban nhé', '17:00'],
+  ]) assert.equal(gioLaHanChot(t, luc), true, t);
+  assert.equal(laHanChot({ buoi: 'chieu', tin_goc: 'Xác nhận giúp em trước chiều nay qua email' }), true);
+  for (const [t, luc] of [['8h phải có mặt ở hội trường', '08:00'], ['Anh nộp hồ sơ trước 14h họp luôn nhé', '14:00'], ['9h mai anh cần họp với em', '09:00'], ['9h mai anh cần mọi người dự hội thảo', '09:00']]) assert.equal(gioLaHanChot(t, luc), false, t);
+});
+
+test('"chốt lịch họp 15h", "chốt họp 9h", "họp 15h chốt nhé" là giờ họp; "15h chốt lịch họp giúp anh", "chốt lịch họp trước 15h" thì không', () => {
+  for (const [t, luc] of [['Chốt lịch họp dự án với nhà thầu 15h chiều nay nhé', '15:00'], ['Ok em chốt họp dự án 9h sáng thứ 3 nhé', '09:00'], ['Chốt giờ gặp cô Hoa là 10h anh nhé', '10:00'], ['Lịch họp chốt 15h nhé', '15:00'], ['Họp dự án 15h chốt nhé cả nhà', '15:00']]) assert.equal(gioLaHanChot(t, luc), false, t);
+  for (const [t, luc] of [['15h anh chốt lịch họp giúp em', '15:00'], ['Anh chốt lịch họp trước 15h nhé', '15:00'], ['Họp xong chốt danh sách lúc 15h nhé', '15:00'], ['17h là chốt anh nhé', '17:00'], ['17h chốt danh sách họp', '17:00'], ['Phòng Đào tạo chốt lịch lúc 16h, anh qua gặp họ trước nhé', '16:00'], ['Họp xong em chốt lúc 15h nhé', '15:00']]) assert.equal(gioLaHanChot(t, luc), true, t);
+});
+
+// Tin về buổi họp tối hay kèm hạn trả lời vào chiều. Đọc hạn đó thành giờ họp thì cuộc họp biến mất trước khi diễn ra.
+test('"15h chốt", "- 15h nộp báo cáo", "(15h phải có danh sách)" trong tin về buổi họp là hạn, không phải giờ họp', () => {
+  for (const [t, luc] of [['Ai đi họp phụ huynh tối nay thì nhắn cô nhé, 15h chốt ạ', '15:00'], ['Tối nay họp chi bộ - 15h chốt danh sách vắng nhé các đồng chí', '15:00'], ['Tối nay gặp đối tác Nhật: 15h chốt nội dung trao đổi nhé em', '15:00'],
+    ['Tập huấn AI thứ 4, 17h nay chốt danh sách ạ', '17:00'], ['Tọa đàm hướng nghiệp chiều nay, khách mời 10h chốt nhé', '10:00'], ['Tối nay họp chi bộ: 15h nộp báo cáo', '15:00'], ['Họp phụ huynh tối nay (15h phải có danh sách)', '15:00'],
+    ['Phỏng vấn ứng viên chiều nay - 10h duyệt câu hỏi', '10:00'], ['Họp với Sở chiều nay - 10h in tài liệu', '10:00'], ['Thực đơn ăn trưa chốt lúc 9h', '09:00'], ['Ai đi họp lớp chốt 15h nhé', '15:00'], ['Nội dung họp chốt lúc 11h', '11:00'],
+    ['Họp BGH chiều nay cần công văn vào lúc 10h sáng', '10:00'], ['Họp phụ huynh tối nay - 15h cô chốt sĩ số', '15:00'], ['Tối nay họp chi bộ 15h chốt danh sách vắng nhé các đồng chí', '15:00'], ['Tối nay họp chi bộ với Đảng ủy: 15h chốt nhé', '15:00'], ['Hạn nộp hồ sơ họp khoa dời sang 15h nhé', '15:00'], ['Họp chi bộ tối nay - 15h chị Lan chốt danh sách', '15:00']]) assert.equal(gioLaHanChot(t, luc), true, t);
+  for (const [t, luc] of [['Họp giao ban 15h chốt nhé cả nhà', '15:00'], ['Họp giao ban khoa chiều nay - 15h ở phòng 302 nhé', '15:00'], ['Họp khoa Kinh tế mai: 9h, phòng 302', '09:00'], ['Lịch họp chốt lúc 15h nhé', '15:00'],
+    ['Họp khoa Kinh tế mai 9h đổi thành 14h thầy nhé', '14:00'], ['Ca phỏng vấn 11h mai chuyển sang 15h thầy nhé', '15:00'], ['Họp khoa: 15h cô Hoa trình bày', '15:00'], ['Họp khoa - 15h các thầy cô có mặt nhé', '15:00']]) assert.equal(gioLaHanChot(t, luc), false, t);
+});
+
+test('một tin nêu hai buổi, hay mở đầu bằng "hôm qua em nhắn": vẫn là giờ họp', () => {
+  for (const [t, luc] of [['Mai họp khoa 2 buổi: 9h và 14h thầy nhé', '09:00'], ['Mai họp khoa 2 buổi: 9h và 14h thầy nhé', '14:00'], ['9h sáng và 14h chiều mai họp khoa nhé', '09:00'], ['Hôm qua em nhắn thầy rồi ạ, họp khoa chuyển sang 14h mai nhé thầy', '14:00']]) assert.equal(gioLaHanChot(t, luc), false, `${luc} ${t}`);
+  for (const [t, luc] of [['Gặp cô Hoa trước 9h hoặc 14h', '09:00'], ['9h thầy họp, anh qua thầy sớm nhé', '09:00'], ['Em nộp hồ sơ 9h và 14h họp nhé', '09:00'], ['15h hôm qua phòng Đào tạo báo rồi, anh gặp họ nhé', '15:00'],
+    ['Họp khoa 9h nhé\n'.repeat(60), '09:00']]) assert.equal(gioLaHanChot(t, luc), true, t); // câu cuối: tin lặp bất thường thì không đoán
+});
+
+test('"từ 14h sang 15h30", danh sách ca chỉ có giờ và tên: giờ mới, giờ ca sau vẫn là giờ hẹn', () => {
+  for (const [t, luc] of [['Họp bộ môn chuyển từ 14h sang 15h30 nhé', '15:30'], ['Dời lịch họp khoa từ 9h sang 15h nhé', '15:00'], ['Đổi giờ họp khoa từ 9h thứ 3 thành 15h thứ 5 nhé', '15:00'], ['Họp khoa dời từ 9h xuống 15h nhé', '15:00'],
+    ['Phỏng vấn mai: 9h bạn An, 10h bạn Bình, 15h bạn Chi', '15:00'], ['Họp khoa 2 ca: 9h khối A, 15h khối B', '15:00'], ['Khám sức khỏe: 8h khoa Kinh tế, 15h khoa Toán', '15:00'], ['Họp khoa 15h chốt luôn nhé', '15:00']]) assert.equal(gioLaHanChot(t, luc), false, t);
+  for (const [t, luc] of [['Hạn nộp hồ sơ họp khoa dời từ 9h sang 15h nhé', '15:00'], ['Họp khoa 9h, 15h cô Hoa phải có danh sách', '15:00'], ['Họp khoa 9h, 15h phòng Đào tạo nộp báo cáo', '15:00'], ['Hạn nộp: 9h khối A, 15h khối B', '15:00'], ['Họp khoa mai nhé, 15h phòng Tài vụ', '15:00'],
+    ['Số người dự họp chốt 15h nhé các phòng', '15:00'], ['Họp khoa 15h chốt danh sách nhé', '15:00'], ['Phỏng vấn mai: 9h bạn An, 15h bạn Chi phải về', '15:00'],
+    ['Họp khoa 9h, 15h thầy bay Huế', '15:00'], ['Họp khoa 9h, 15h em cần báo cáo', '15:00'], ['Họp khoa 9h, 15h anh chị gửi báo cáo', '15:00'], ['Vé dự hội thảo 15h chốt luôn nhé', '15:00'], ['Thành phần họp khoa 15h chốt nhé', '15:00']]) assert.equal(gioLaHanChot(t, luc), true, t);
+});
+
+test('"phải", "cần" chen giữa chữ hẹn và giờ là đòi một thứ; "10h thầy phải lên lớp" là giờ người kia đi', () => {
+  for (const [t, luc] of [['Em qua gặp thầy sớm nhé, 10h thầy phải lên lớp', '10:00'], ['Em xuống gặp chị Hoa nhé, 15h chị ấy phải sang kho bạc', '15:00'], ['Em gặp thầy trước nhé, 9h30 thầy phải sang Hòa Lạc', '09:30'],
+    ['Em qua gặp thầy sớm nhé, 10h thầy phải gặp đoàn kiểm định', '10:00'], ['Em lên gặp thầy sớm nhé, 15h thầy phải hẹn khách', '15:00'],
+    ['Cuộc họp hội đồng trường: tài liệu phải lên hệ thống lúc 15h chiều nay', '15:00'], ['Họp khoa thứ 5 cô cần 15h nay có danh sách', '15:00'], ['Chiều nay họp BGH em phải in tài liệu cho thầy lúc 13h30', '13:30']]) assert.equal(gioLaHanChot(t, luc), true, t);
+  for (const [t, luc] of [['15h anh phải qua phòng cô Hoa họp nhé', '15:00'], ['Họp khoa các thầy cô phải có mặt lúc 9h nhé', '09:00'], ['Họp khoa các thầy cô cần có mặt lúc 9h nhé', '09:00'], ['Mai em gặp cô Hoa nhé, 15h em sang phòng cô', '15:00']]) assert.equal(gioLaHanChot(t, luc), false, t);
+});
+
+test('tin gõ không dấu: có chữ hẹn thì là giờ hẹn, có chữ hạn hay việc phải làm thì không', () => {
+  for (const [t, luc] of [['Mai 8h hop giao ban nhe', '08:00'], ['Hop khoa doi sang 14h nhe', '14:00'], ['Mai hop khoa tu 9h den 11h nhe', '09:00'], ['Hop khoa 9h co mat truoc 15 phut nhe', '09:00'], ['Mai hop khoa, moi nguoi co mat truoc 8h nhe', '08:00'], ['chot 15h gap khach nhe em', '15:00'], ['14h a nhe, hop to kho sach', '14:00'], ['Chieu nay 16h30 sinh hoat chi bo cac dong chi nhe', '16:30']]) assert.equal(gioLaHanChot(t, luc), false, t);
+  for (const [t, luc] of [['Toi nay hop chi bo, 15h nop bao cao nhe', '15:00'], ['Hop phu huynh toi nay, 15h chot nhe', '15:00'], ['Gap co Hoa truoc 15h nhe', '15:00'], ['a gap co Hoa trc 15h nhe', '15:00'], ['Gap co Hoa ko qua 15h nhe', '15:00'], ['Gap co Hoa cham nhat la 15h nhe', '15:00'],
+    ['a gap co Hoa truoc 15h nhe, 15h co hop', '15:00'], ['e gap thay truoc 15h nhe, 15h thay di hop BGH', '15:00'], ['Gap co Hoa dl 15h chieu nay, 15h co tiep doan', '15:00'],
+    ['15h chot danh sach hop khoa nhe', '15:00'], ['Em qua gap thay som nhe, 10h thay phai len lop', '10:00'],
+    ['a gap anh Tuan truoc 15h nhe', '15:00'], ['Gap chi Lan trc 15h nhe', '15:00'], ['a gap Lan truoc 15h nhe, 15h co hop', '15:00'], ['a gap anh Tuan ky giay truoc 15h nhe', '15:00']]) assert.equal(gioLaHanChot(t, luc), true, t);
+  for (const [t, luc] of [['Hop khoa nhu lan truoc 15h nhe', '15:00'], ['Hop khoa giong bua truoc 15h nhe', '15:00'], ['15h mai gap lai doi tac lan truoc nhe', '15:00'], ['hom truoc a hen 15h gap nhe', '15:00']]) assert.equal(gioLaHanChot(t, luc), false, t);
+});
+
+test('một giờ nhắc hai lần: "gặp xong trước 15h" là hạn của cuộc gặp, lần sau có chữ họp cũng không đổi nghĩa', () => {
+  for (const [t, luc] of [['Anh gặp cô Hoa xong trước 15h nhé, 15h cô có họp', '15:00'], ['Họp xong trước 11h nhé, 11h đón đoàn', '11:00']]) assert.equal(gioLaHanChot(t, luc), true, t);
+  for (const [t, luc] of [['Họp khoa xong em lên phòng trước 15h nhé, 15h gặp thầy', '15:00'], ['Các thầy cô nộp phiếu trước 15h nhé, 15h họp khoa', '15:00'], ['Gửi danh sách dự họp trước 15h nhé, 15h họp khoa', '15:00'], ['Mai họp khoa 15h, các bạn nộp phiếu trước 15h nhé', '15:00'], ['Mai họp khoa 15h các bạn nộp phiếu trước 15h nhé', '15:00']]) assert.equal(gioLaHanChot(t, luc), false, t);
+});
+
+// Khi quyết định gộp tin vào việc cũ thì "không rõ" phải hiểu ngược lại: coi là cuộc hẹn, để tin về buổi khác không bị nuốt.
+test('giờ không rõ nghĩa: nêu việc thì coi là hạn chót, gộp tin thì coi là cuộc hẹn; hạn nói rõ thì hai bên như nhau', () => {
+  const v = (tin_goc, o = {}) => ({ tieu_de: 'Gặp đối tác Nhật', gio_hen: '15:00', tin_goc, ...o });
+  assert.deepEqual([laHanChot, coTheLaHen].map((f) => f(v('Phòng họp 2 mở cửa đến 15h'))), [true, true]);
+  assert.deepEqual([laHanChot, coTheLaHen].map((f) => f(v('Gặp đối tác Nhật trước 15h'))), [true, false]);
+  assert.deepEqual([laHanChot, coTheLaHen].map((f) => f(v('15h gặp đối tác Nhật'))), [false, true]);
+  assert.equal(coTheLaHen(v('15h', { tieu_de: 'Gửi hồ sơ cho đối tác Nhật' })), false);
+});
+
+// Giờ hoặc buổi được nhắc trong tin mà không gắn với chữ hẹn thì không rõ là giờ gì: vẫn nêu việc, không coi là cuộc hẹn đã qua.
+const khongGiau = (ds) => ds.filter(([t, luc]) => !laHanChot(luc.includes(':') ? { gio_hen: luc, tin_goc: t } : { buoi: luc, tin_goc: t }));
+const conGiau = (ds) => ds.filter(([t, luc]) => laHanChot(luc.includes(':') ? { gio_hen: luc, tin_goc: t } : { buoi: luc, tin_goc: t }));
+
+test('hạn viết ngoài mẫu: trễ nhất, cho kịp, trong chiều nay, trước giờ họp, là muộn nhất, không trễ hơn', () => {
+  assert.deepEqual(khongGiau([
+    ['Anh gặp cô Hoa trễ nhất 10h nhé', '10:00'], ['Anh gặp cô Hoa cho kịp 15h nhé', '15:00'], ['Anh gặp cô Hoa trước 9 rưỡi nhé', '09:30'], ['Anh gặp cô Hoa trước giờ họp 14h nhé', '14:00'],
+    ['Anh gặp chị Hoa trước khi chị ấy đi ngân hàng lúc 14h nhé', '14:00'], ['Gặp cô Hoa 11h30 là muộn nhất anh nhé', '11:30'], ['Gặp anh Bình không trễ hơn 11h nhé', '11:00'], ['Gặp cô Hoa trong vòng 16h chiều nay nhé', '16:00'],
+    ['Anh gặp cô Hoa cham nhat 17h nhé', '17:00'], ['Anh gặp cô Hoa han chot là 17h nhé', '17:00'], ['Anh gặp cô Hoa cho kip 17h', '17:00'], // gõ lẫn không dấu
+    ['Anh gặp cô Hoa trong chiều nay nhé', 'chieu'], ['Gặp anh Bình trong sáng nay giúp em', 'sang'], ['Gặp cô Hoa muộn nhất là chiều nay', 'chieu'], ['Họp nhóm chiều nay phải xong', 'chieu'], ['Họp nhóm anh cần phụ lục lúc 17h', '17:00'],
+  ]), []);
+});
+
+test('giờ đóng cửa, giờ người kia đi, giờ người kia bận: không phải giờ hẹn', () => {
+  assert.deepEqual(khongGiau([
+    ['Anh gặp cô Hoa nhé, phòng Tài vụ đóng cửa lúc 16h30', '16:30'], ['Anh gặp thầy giúp em, thầy ở phòng đến 11h', '11:00'], ['Anh gặp thầy nhé, 11h thầy đi rồi', '11:00'], ['Anh gặp cô Hoa nhé, sau 16h không giải quyết nữa', '16:00'],
+    ['15h chị Lan ra sân bay, anh gặp chị ấy nhé', '15:00'], ['Văn phòng khoa nghỉ trưa lúc 11h30, anh gặp anh Bình nhé', '11:30'], ['Cô Hoa có tiết lúc 9h anh gặp cô nhé', '09:00'], ['14h anh Bình sang Hòa Lạc, anh gặp anh ấy nhé', '14:00'],
+    ['Chiều nay phòng Tài vụ nghỉ, anh gặp cô Hoa nhé', 'chieu'],
+    // Việc của người kia cũng có chữ hẹn (họp, tiếp khách, đi công tác), còn câu nhờ gặp thì không kèm giờ.
+    ['9h thầy họp, anh gặp thầy nhé', '09:00'], ['Chị Lan đi công tác lúc 14h, anh qua phòng chị ấy nhé', '14:00'], ['Cô Hoa tiếp khách lúc 10h anh gặp cô nhé', '10:00'], ['16h chị Lan đi đón con rồi, anh qua sớm nhé', '16:00'],
+    ['Thầy tiếp sinh viên từ 14h đến 16h', '16:00'],
+    // Thư hay có dấu cách cứng và tự ngắt dòng dài ở giữa câu; hai tin Zalo liền nhau thì xuống dòng là hết ý.
+    ['Anh ghé phòng cô Hoa nhé. Cô Hoa có cuộc họp lúc 10 giờ'.replace(/ /g, '\u00a0'), '10:00'], ['Trời mấy hôm nay lạnh quá, cả nhà giữ sức khỏe. 15h cô Hoa đi ăn anh ghé\nphòng cô Hoa nhé.', '15:00'],
+    ['Anh rảnh thì gặp chị Lan hỏi giúp em chuyện lịch phòng máy 302 tuần này\n15h chị Lan tiếp khách', '15:00'],
+    ['14h c Hoa họp, a ghé phòng c nhé', '14:00'], ['Anh ơi 15h thầy họp, anh gặp thầy sớm nhé', '15:00'],
+    ['Cô Hoa kín lịch từ 10h, mình gặp sớm hơn nhé', '10:00'], ['Cô Hoa rảnh từ 10h trở đi, anh gặp cô nhé', '10:00'], ['Cô Hoa nghỉ lễ từ 15h nhé', '15:00'], ['Phòng Tài vụ làm việc từ 8h nhé', '08:00'], ['15h thi công điện ở phòng cô Hoa', '15:00'], ['Hạn nộp dời sang 15h nhé', '15:00'],
+  ]), []);
+});
+
+test('giờ gắn với chữ hẹn hoặc chữ đi tới thì vẫn là giờ diễn ra; tin không nhắc giờ đó cũng vậy', () => {
+  assert.deepEqual(conGiau([
+    ['Anh gặp cô Hoa lúc 10h nhé, phòng đóng cửa lúc 16h30', '10:00'], ['Anh gặp cô Hoa nhé, phòng đóng cửa lúc 16h30', '10:00'], ['15h anh qua phòng cô Hoa nhé', '15:00'], ['Thầy rảnh lúc 14h, anh gặp thầy nhé', '14:00'],
+    ['14h khai mạc ở hội trường A, anh có mặt sớm nhé', '14:00'], ['Dời họp sang 9h nhé', '09:00'], ['Dời sang 15h anh nhé', '15:00'], ['Công ty Minh Long qua lúc 15h nhé', '15:00'], ['Em đón đoàn ở sân bay lúc 17h', '17:00'], ['Cô Hoa hẹn anh 9h sáng mai', '09:00'],
+    ['Họp từ 14h đến 16h nhé', '14:00'], ['14h - 16h họp hội đồng', '14:00'], ['Thời gian: 14h00 - 16h00, ngày 16/12', '14:00'], ['Gặp cô Hoa\nThứ Hai, 14/12, 14:00 - 14:30', '14:00'], ['15h nhé anh', '15:00'], ['Chiều nay anh qua gặp cô Hoa nhé', 'chieu'],
+    // Lối nhắn Zalo: lời gọi, lời báo đứng trước giờ; viết tắt a, e, c.
+    ['Anh ơi 15h mình họp nhé', '15:00'], ['Thông báo 9h cả khoa họp nhé', '09:00'], ['15h a qua phòng cô Hoa nhé', '15:00'], ['15h nhé a', '15:00'],
+    ['Có gì báo em,  phỏng  vấn  ứng  viên  lúc  10  giờ', '10:00'],
+    ['Em xác nhận cuộc họp lúc 9h mai ạ', '09:00'], ['Anh xác nhận giúp em lịch họp 9h sáng mai nhé', '09:00'],
+  ]), []);
+});
+
+test('"phải", "cần" đứng ngay trước chữ hẹn thì vẫn là cuộc hẹn', () => {
+  assert.deepEqual(conGiau([
+    ['Chiều mai anh phải họp hội đồng', 'chieu'], ['Anh cần họp gấp lúc 9h', '09:00'], ['Sáng mai 9h em phải gặp thầy hướng dẫn', '09:00'], ['14h cần họp nhóm nhé', '14:00'], ['Sáng nay cần gặp cô Hoa', 'sang'], ['Em phải đón đoàn lúc 15h', '15:00'],
+  ]), []);
+});
+
 // 17:00 giờ Việt Nam ngày 14/12.
 const CHIEU = '2026-12-14T10:00:00.000Z';
 const viec = (o = {}) => ({ tieu_de: 'Họp giao ban', han_ngay: '2026-12-14', gio_hen: '09:00', buoi: null, nguon: 'zalo', tao_luc: '2026-12-13T02:00:00.000Z', ...o });
@@ -247,6 +383,9 @@ test('không giấu: việc con, việc đã giao còn hẹn hỏi lại, việc
   assert.equal(henDaQua(viec({ tao_luc: '2026-12-14T03:00:00.000Z' }), CHIEU), true, 'tin tới muộn một giờ vẫn là cuộc hẹn thật');
   assert.equal(henDaQua(viec({ mo_lai_luc: '2026-12-14T05:00:00.000Z' }), CHIEU), false);
   assert.equal(henDaQua(viec({ mo_lai_luc: '2026-12-13T05:00:00.000Z' }), CHIEU), true);
+  assert.equal(henDaQua(viec({ mo_lai_luc: '2026-12-14T02:10:00.000Z' }), CHIEU), false, 'mở lại ngay trong lúc họp (9:10) cũng là còn việc');
+  // Sự kiện cả ngày: mở lại lúc 23:30 cùng ngày, sau khi máy vừa đóng, thì hôm sau vẫn phải hiện.
+  assert.equal(henDaQua(viec({ nguon: 'lich', gio_hen: null, mo_lai_luc: '2026-12-14T16:30:00.000Z' }), '2026-12-15T01:00:00.000Z'), false);
 });
 
 test('sự kiện lấy từ Lịch: không cần nhận theo tên, không ghi giờ thì tính hết ngày', () => {
@@ -264,4 +403,14 @@ test('tin dài lặp chữ không làm luật chạy chậm', () => {
   const luc = performance.now();
   gioLaHanChot('gặp '.repeat(1500) + '1 trước 14h '.repeat(400), '14:00');
   assert.ok(performance.now() - luc < 2000, `mất ${Math.round(performance.now() - luc)} ms`);
+  const lap = ['14h ', 'hop khoa truoc 9h ', 'họp lúc 14h ', 'gặp cô Hoa ', 'mai, ', '11 11/11 ', 'Hoa ', '14h - 16h ', 'trước chiều nay '].map((mau) => `họp ${mau.repeat(80000 / mau.length)}14h`);
+  lap.push(`họp ${'9h bạn An\n'.repeat(8000)}14h bạn Bình`); // ca nào cũng chỉ có giờ và tên: lùi về ca trước có giới hạn, không thì tràn ngăn xếp
+  for (const t of [...lap, `${'1/12 2/12 '.repeat(20)}trực 14h`]) { // một dãy ngày ngắn cũng đủ làm biểu thức viết ẩu chạy mãi không xong
+    for (const chay of [() => gioLaHanChot(t, '14:00'), () => laHanChot({ buoi: 'chieu', tin_goc: t }), () => laCuocHen(`Gặp ${t}`)]) {
+      // Lấy lần nhanh nhất trong ba lần: máy chạy nhiều tệp thử cùng lúc thì một lần đo có thể chậm vì phải chờ.
+      const mat = [];
+      do { const dau = performance.now(); chay(); mat.push(performance.now() - dau); } while (mat.length < 3 && mat.at(-1) >= 200);
+      assert.ok(Math.min(...mat) < 200, `"${t.slice(0, 30)}..." dài ${t.length} ký tự mất ${Math.round(Math.min(...mat))} ms`);
+    }
+  }
 });

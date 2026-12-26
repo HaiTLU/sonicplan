@@ -182,6 +182,25 @@ export function thanSuaSuKien(viec) {
   return { colorId: null, ...sk, start: doiMoc(sk.start), end: doiMoc(sk.end) };
 }
 
+// Thân PATCH cho sự kiện đang có (cu). Ngày, giờ, buổi của việc còn khớp sự kiện thì không gửi start, end; đổi mốc mà trước và sau
+// cùng kiểu (đều có giờ, hoặc đều cả ngày) thì giữ độ dài. Trước 26/12/2026 lần sửa nào cũng gửi khung 30 phút, nên cuộc họp 2 giờ
+// bị rút ngắn dù chỉ đổi tên hay đổi dự án.
+export function thanCapNhatSuKien(viec, cu) {
+  const { start, end, ...chu } = thanSuaSuKien(viec);
+  const truoc = viecTuSuKien(cu, viec);
+  if (!truoc) return { ...chu, start, end };
+  const buoi = viec.gio_hen ? null : viec.buoi || null;
+  if (truoc.han_ngay === viec.han_ngay && truoc.gio_hen === (viec.gio_hen || null) && truoc.buoi === buoi) return chu;
+  if (truoc.gio_hen && viec.gio_hen) {
+    const dai = Date.parse(cu.end?.dateTime) - Date.parse(cu.start.dateTime);
+    if (dai >= 0) end.dateTime = new Date(Date.parse(`${start.dateTime}Z`) + dai).toISOString().slice(0, 19);
+  } else if (start.date && cu.start.date) {
+    const dai = Date.parse(cu.end?.date) - Date.parse(cu.start.date);
+    if (dai > 0) end.date = congNgay(start.date, dai / 86400000);
+  }
+  return { ...chu, start, end };
+}
+
 // ---- Đăng nhập và mã truy cập ----
 
 export async function doiMa(client, thamSo) {
@@ -466,19 +485,31 @@ export async function dongBoViec(env, tc, token) {
     await env.CSDL.prepare('UPDATE viec SET google_task_xong = 1 WHERE id = ?1').bind(v.id).run();
   }
 
+  // Việc mở lại ở đây mà bên Tasks còn ghi xong (cờ google_task_xong = 1): mở lại bên đó. Cờ chỉ về 0 sau lượt kéo dưới đây,
+  // vì lượt kéo bỏ qua việc còn cờ, nếu không nó đóng lại đúng việc người dùng vừa mở.
+  const moLai = (await env.CSDL.prepare(
+    `SELECT id, google_task_id FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND google_task_id IS NOT NULL AND google_task_xong = 1 LIMIT 25`,
+  ).bind(tc).all()).results;
+  const daMo = [];
+  for (const v of moLai) await thu(v, async () => {
+    await goiGoogle(token, `tasks.googleapis.com/tasks/v1/lists/@default/tasks/${v.google_task_id}`, { method: 'PATCH', body: { status: 'needsAction', completed: null } }).catch((e) => { if (e.trangThai !== 404) throw e; });
+    daMo.push(v.id);
+  });
+
   // Việc bấm xong bên Google Tasks thì xong ở đây. Chỉ đọc trạng thái, không đọc tiêu đề nên nhãn không lẫn vào tên việc.
   const moc = await docCaiDat(env, tc, 'google_tasks_moc');
   const q = new URLSearchParams({ showCompleted: 'true', showHidden: 'true', maxResults: '100', ...(moc ? { updatedMin: moc } : {}) });
   const ds = (await goiGoogle(token, `tasks.googleapis.com/tasks/v1/lists/@default/tasks?${q}`)).items || [];
   for (const t of ds.filter((x) => x.status === 'completed')) {
     const kq = await env.CSDL.prepare(
-      `UPDATE viec SET trang_thai = 'xong', xong_luc = ?1, cap_nhat_luc = ?1, google_task_xong = 1 WHERE to_chuc_id = ?2 AND google_task_id = ?3 AND trang_thai = 'mo'`,
+      `UPDATE viec SET trang_thai = 'xong', xong_luc = ?1, cap_nhat_luc = ?1, google_task_xong = 1 WHERE to_chuc_id = ?2 AND google_task_id = ?3 AND trang_thai = 'mo' AND google_task_xong = 0`,
     ).bind(bayGio, tc, t.id).run();
     veLai += kq.meta.changes || 0;
     if (kq.meta.changes) await env.CSDL.prepare(
       `INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, luc) SELECT to_chuc_id, id, 'xong', tieu_de, ?1 FROM viec WHERE to_chuc_id = ?2 AND google_task_id = ?3`,
     ).bind(bayGio, tc, t.id).run().catch(() => {});
   }
+  for (const id of daMo) await env.CSDL.prepare('UPDATE viec SET google_task_xong = 0 WHERE id = ?1 AND to_chuc_id = ?2').bind(id, tc).run();
   await ghiCaiDat(env, tc, 'google_tasks_moc', new Date(Date.now() - 5 * 60000).toISOString());
 
   // Nhãn đổi theo ngày (Hôm nay thành Quá hạn), theo trạng thái (Xong) hoặc do cấu hình: đánh dấu việc cần đẩy lại.
@@ -508,12 +539,14 @@ export async function dongBoViec(env, tc, token) {
         await goiGoogle(token, dich, { method: 'DELETE' }).catch((e) => { if (e.trangThai !== 404 && e.trangThai !== 410) throw e; });
         await env.CSDL.prepare('UPDATE viec SET lich_event_id = NULL WHERE id = ?1').bind(v.id).run();
       } else {
-        const r = await goiGoogle(token, dich, { method: 'PATCH', body: thanSuaSuKien(dung) }).catch(async (e) => {
+        try {
+          const cu = await goiGoogle(token, dich);
+          // Vừa bị xóa trên Lịch: không ghi đè, lần kéo Lịch về kế tiếp sẽ hủy việc.
+          if (cu.status !== 'cancelled') capNhatLich = (await goiGoogle(token, dich, { method: 'PATCH', body: thanCapNhatSuKien(dung, cu) })).updated || null;
+        } catch (e) {
           if (e.trangThai !== 404 && e.trangThai !== 410) throw e;
-          await env.CSDL.prepare('UPDATE viec SET lich_event_id = NULL WHERE id = ?1').bind(v.id).run(); // sự kiện đã bị xóa: tạo lại ở bước dưới
-          return null;
-        });
-        capNhatLich = r?.updated || null;
+          await env.CSDL.prepare('UPDATE viec SET lich_event_id = NULL WHERE id = ?1').bind(v.id).run(); // sự kiện không còn: tạo lại ở bước dưới
+        }
       }
     }
     await env.CSDL.prepare('UPDATE viec SET can_dong_bo = 0, nhan_gg = ?2, lich_cap_nhat = COALESCE(?3, lich_cap_nhat) WHERE id = ?1').bind(v.id, dauVet(g), capNhatLich).run();

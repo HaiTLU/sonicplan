@@ -8,6 +8,7 @@ const LOAI = {
   huy: { nhan: 'Hủy việc', icon: 'dong' },
   doi_du_an: { nhan: 'Đổi dự án', icon: 'du-an' },
   doi_han: { nhan: 'Đổi hạn', icon: 'viec' },
+  tin_trung: { nhan: 'Tin nhắc lại', icon: 'thu' },
 };
 
 import { anhDuAn, boAnh, chonVaTaiAnh, oChonIcon } from './anh-du-an.js';

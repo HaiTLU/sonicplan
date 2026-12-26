@@ -5,6 +5,7 @@
 import { laCauHoi, traLoiHoiDap } from './hoi-dap.js';
 import { ghiHanhDong } from './nhat-ky-hanh-dong.js';
 import { chatTuDo, traLoiTuBoNho, tramCodex } from './ai.js';
+import { ghiSuKien } from './du-an.js';
 import { goiNgoai } from './goi-ngoai.js';
 import { tongHopChoToChuc } from './tong-hop.js';
 import { LENH_CLAUDE, bamNutClaude, chinhChu, chinhChuBam, lenhClaude, phanTichNutClaude } from './giao-claude.js';
@@ -125,8 +126,21 @@ export async function apDungNutViec(env, tc, { viec_id: id, hanh_dong: hanhDong 
   }
   const goc = v.han_ngay && v.han_ngay > ngayVN(bayGio) ? v.han_ngay : ngayVN(bayGio);
   const moi = congNgay(goc, hanhDong === 'mai' ? 1 : 7);
-  await doiHanViec(env, tc, v, moi, bayGio, { nguon: 'telegram', loai: hanhDong === 'mai' ? 'nut_doi_mai' : 'nut_doi_tuan' });
-  return `Đã dời sang ${moi.slice(8, 10)}/${moi.slice(5, 7)}.`;
+  // Bấm Dời trên tin cũ của việc đã đóng là muốn làm tiếp: mở lại trước, nếu không việc đóng chỉ đổi ngày mà không ai thấy.
+  // Riêng việc đã gộp vào một việc còn mở thì mở lại là có hai việc trùng.
+  const daDong = Boolean(v.trang_thai) && v.trang_thai !== 'mo';
+  const giu = v.trang_thai === 'huy' && await env.CSDL.prepare(
+    `SELECT k.id, k.tieu_de FROM viec_su_kien e JOIN viec k ON k.to_chuc_id = e.to_chuc_id AND k.trang_thai = 'mo' AND e.ly_do LIKE '%Trùng%#' || k.id
+     WHERE e.to_chuc_id = ?2 AND e.viec_id = ?1 AND e.id = (SELECT MAX(id) FROM viec_su_kien WHERE to_chuc_id = ?2 AND viec_id = ?1 AND loai = 'huy')`,
+  ).bind(id, tc).first();
+  if (giu) return `Việc này đã gộp vào việc #${giu.id} "${giu.tieu_de}". Bạn dời ở việc đó.`;
+  if (daDong) {
+    await env.CSDL.prepare("UPDATE viec SET trang_thai = 'mo', xong_luc = NULL, cap_nhat_luc = ?3 WHERE id = ?1 AND to_chuc_id = ?2").bind(id, tc, bayGio).run();
+    await ghiSuKien(env, tc, id, 'mo_lai', v.tieu_de).catch(() => {});
+    await ghiHanhDong(env, tc, { nguon: 'telegram', loai: 'nut_mo_lai', viecId: id, truoc: v.trang_thai, sau: 'mo', luc: bayGio });
+  }
+  await doiHanViec(env, tc, { ...v, trang_thai: 'mo' }, moi, bayGio, { nguon: 'telegram', loai: hanhDong === 'mai' ? 'nut_doi_mai' : 'nut_doi_tuan' });
+  return `${daDong ? 'Đã mở lại và dời' : 'Đã dời'} sang ${moi.slice(8, 10)}/${moi.slice(5, 7)}.`;
 }
 
 // Đặt hạn mới cho một việc (nút dời hạn, đề xuất của trợ lý). v: { id, han_ngay, trang_thai } đã đọc theo to_chuc_id.
@@ -199,10 +213,22 @@ export function soPhutTomTat(doiSo) {
 }
 
 // Một dòng việc cho tin Telegram: "- 09:00 12/10 Họp với chị Lan".
+const dongLuc = (v) => [v.gio_hen, v.han_ngay ? `${v.han_ngay.slice(8, 10)}/${v.han_ngay.slice(5, 7)}` : ''].filter(Boolean).join(' ');
 export function dongViecTelegram(v) {
-  const ngay = v.han_ngay ? `${v.han_ngay.slice(8, 10)}/${v.han_ngay.slice(5, 7)}` : '';
-  const han = [v.gio_hen, ngay].filter(Boolean).join(' ');
+  const han = dongLuc(v);
   return `- ${han ? `${han} ` : ''}${v.tieu_de}`;
+}
+
+// Báo kết quả một câu nhắn cho bot: việc mới, việc có sẵn vừa đổi ngày giờ, việc giữ nguyên.
+export function cauBaoViec(viec) {
+  const dong = (v) => `${dongViecTelegram({ ...v, tieu_de: v.viec_cu || v.tieu_de })}${v.nghi_trung ? ` (có thể trùng việc "${v.nghi_trung.tieu_de}")` : ''}`;
+  const moi = viec.filter((v) => !v.trung);
+  const doi = viec.filter((v) => v.trung && v.doi_han);
+  return [
+    moi.length ? `Đã thêm ${moi.length} việc:\n${moi.map(dong).join('\n')}` : '',
+    doi.length ? `Đã đổi ngày giờ của việc có sẵn:\n${doi.map(dong).join('\n')}` : '',
+    ...viec.filter((v) => v.trung && !v.doi_han).map((v) => `Việc "${v.viec_cu || v.tieu_de}" ${v.trung_xong ? 'vừa xong' : `đã có sẵn${dongLuc(v) ? ` (đang ghi ${dongLuc(v)})` : ''}`} nên không thêm lại.`),
+  ].filter(Boolean).join('\n');
 }
 
 // /nho <nội dung>: tiêu đề là vài chữ đầu, nội dung là cả câu. Mục do tay nhập nên AI không ghi đè.
@@ -261,9 +287,7 @@ async function nhanTinThuong(env, tc, van, tenNguoi, chat, tuyChon = {}) {
     // Còn lại → chat tự do, dùng ghi nhớ và việc đang mở làm ngữ cảnh.
     return lenhChat(env, tc, van, tuyChon);
   }
-  const moi = kq.viec.filter((v) => !v.trung);
-  const trung = kq.viec.length - moi.length;
-  const phanHoi = [moi.length ? `Đã thêm ${moi.length} việc:\n${moi.map(dongViecTelegram).join('\n')}` : '', trung ? `${trung} việc đã có sẵn nên không thêm lại.` : ''].filter(Boolean).join('\n');
+  const phanHoi = cauBaoViec(kq.viec);
   if (!kq.co_cau_hoi) return phanHoi;
   // AI chưa chắc: báo kết quả trước, rồi mới tới các ô hỏi, để tin hiện đúng thứ tự.
   await goiBot(env, 'sendMessage', { chat_id: chat, text: phanHoi });
