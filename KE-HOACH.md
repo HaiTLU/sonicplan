@@ -15,14 +15,19 @@ Mỗi đêm lúc 23:00 máy đổi hạn của mọi việc chưa xong sang ngà
 
 ## Bốn phần, mỗi phần một PR
 
-- [ ] **Phần 1, nhánh `claude/sap-lich-1-dung-doi`.**
+- [x] **Phần 1, nhánh `claude/sap-lich-1-dung-doi` (PR 229).**
   - [x] Bỏ bước đổi hạn và tự ghi xong lúc 23:00 (commit riêng, đứng đầu).
   - [x] Bản tin và trợ lý bỏ cuộc hẹn đã qua; quá hạn nêu tối đa 5 việc.
   - [x] Thư nhắc của Lịch Google không thành việc mới.
   - [x] Lần dọn dữ liệu không vào lịch sử học.
   - [x] Phản biện (sáu vòng) và biên nhận.
-  - [ ] Gộp, kiểm trên bản chạy thật.
+  - [x] Gộp 15:48 ngày 26/12; bản chạy thật trả lời đúng, hai cuộc hẹn đã qua rời danh sách. Lượt 23:00 đầu tiên: xem `TIEN-DO.md`.
 - [ ] **Phần 2, nhánh `claude/sap-lich-2-ngay-gio`.** Đọc đúng ngày giờ trong tin; nhận ra việc trùng; giữ độ dài cuộc họp trên Lịch Google; việc mở lại không bị đóng lần nữa.
+  - [x] Đọc ngày, đọc giờ theo từng mốc kèm buổi; tin nhắc lại không đẩy hạn.
+  - [x] Nhận việc trùng: khác số, khác kỳ, khác tên người là hai việc; nút Gộp chuyển ngày giờ mới.
+  - [x] Đồng bộ Google giữ độ dài cuộc họp; việc mở lại không bị đóng lần nữa.
+  - [x] Siết luật nhận cuộc hẹn (góp ý của phần 1).
+  - [ ] Phản biện, biên nhận, gộp, kiểm trên bản chạy thật.
 - [ ] **Phần 3, nhánh `claude/sap-lich-3-dong-hen`, migration 0061.** Tự đóng cuộc hẹn; mục Để sau; bản tin có nút.
 - [ ] **Phần 4, nhánh `claude/sap-lich-4-du-an`, migration 0062.** Ngừng dự án; xếp dự án theo cuộc trò chuyện; ba bước máy tự làm.
 

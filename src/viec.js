@@ -89,8 +89,7 @@ export function laViecVanVat(v) {
 export const NGUONG_TRUNG_CUNG_NGUON = 0.65;
 
 // Hai tên giống gần hết nhưng khác số thứ tự ("ứng viên 1", "ứng viên 2"), khác kỳ ("giao ban tuần", "giao ban tháng") hoặc khác tên riêng ("chị Lan",
-// "chị Loan") là hai việc. Số của ngày và giờ
-// không tính, vì tin đổi lịch hay ghi ngày giờ mới vào tên. Trả 'so', 'ten' hoặc null.
+// "chị Loan") là hai việc. Số của ngày và giờ không tính, vì tin đổi lịch hay ghi ngày giờ mới vào tên. Trả 'so', 'ten' hoặc null.
 const NGAY_GIO_TRONG_TEN = /\d{1,2}\s*(?:h(?!\p{L})|giờ(?!\p{L})|:(?=\d{2}))\s*(?:\d{2}(?!\d))?|\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{2,4})?(?!\d)|ngày\s+\d{1,2}(?:\s+tháng\s+\d{1,2})?|thứ\s+(?:[2-7]|hai|ba|tư|năm|sáu|bảy)(?!\p{L})|chủ nhật|(?<!\p{L})(?:t[2-7]|cn)(?![\p{L}\d])/giu;
 export function khacRieng(a, b) {
   const [x, y] = [a, b].map((ten) => String(ten || '').normalize('NFC').replace(NGAY_GIO_TRONG_TEN, ' ').match(/[\p{L}\p{N}]+/gu) || []);
@@ -118,7 +117,8 @@ export function timTrung(tieuDe, cacViec, cungNguon = null, luc = null) {
   return tot;
 }
 
-// Vùng nghi trùng: giống từ 0,55 nhưng chưa tới ngưỡng trùng, hoặc giống gần hết mà khác tên riêng, thì vẫn tạo việc, gắn sự kiện "nghi_trung" kèm việc cũ để người dùng xem và gộp.
+// Vùng nghi trùng: giống từ 0,55 nhưng chưa tới ngưỡng trùng, hoặc giống gần hết mà khác tên riêng, thì vẫn tạo việc, gắn sự kiện "nghi_trung" kèm việc
+// cũ để người dùng xem và gộp.
 // 0,55 là phỏng đoán, cần thử trên dữ liệu thật trước khi chỉnh.
 export const NGUONG_NGHI_TRUNG = 0.55;
 
