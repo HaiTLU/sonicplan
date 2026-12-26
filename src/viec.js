@@ -402,7 +402,8 @@ export async function docViecDaSua(env, toChucId, toiDa = 10, tinHienTai = null)
      JOIN viec v ON v.id = e.viec_id AND v.to_chuc_id = e.to_chuc_id LEFT JOIN tin_nhan t ON t.id = v.tin_nhan_id AND t.to_chuc_id = e.to_chuc_id
      WHERE e.to_chuc_id = ?1 AND e.luc >= ?2 AND e.loai IN ('huy', 'sua_ten', 'doi_du_an', 'doi_nhom', 'sua_han')
        AND COALESCE(v.nguon, 'tay') <> 'tay' AND COALESCE(e.noi_dung, '') NOT LIKE 'Gỡ vì%' AND ${KHONG_PHAI_SUA_DU_LIEU}
-       AND NOT (e.loai = 'doi_du_an' AND EXISTS (SELECT 1 FROM du_an d WHERE d.to_chuc_id = e.to_chuc_id AND d.ngung_luc IS NOT NULL AND instr(e.noi_dung, d.ten) > 0))
+       AND NOT (e.loai = 'doi_du_an' AND EXISTS (SELECT 1 FROM du_an d WHERE d.to_chuc_id = e.to_chuc_id AND d.ngung_luc IS NOT NULL
+         AND instr(e.noi_dung || ' | lý do: ', 'Chuyển vào dự án ' || d.ten || ' | lý do: ') = 1))
      ORDER BY e.id DESC LIMIT ?3`,
   ).bind(toChucId, new Date(Date.now() - 30 * 86400000).toISOString(), tinHienTai ? 300 : toiDa).all();
   // Cả lựa chọn "giữ/thêm" và "bỏ" đều là phản hồi; im lặng không phải đồng ý.

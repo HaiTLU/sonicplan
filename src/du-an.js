@@ -229,6 +229,7 @@ export async function dsDuAnKemSo(env, tc) {
     dang_mo: dem(d, 'mo'),
     de_sau: dem(d, 'de_sau'),
     da_xong: dem(d, 'xong'),
+    can_tu_khoa: !cumCua(d).length, // tên ngắn, chưa có từ khóa: máy không tự nhận ra dự án này trong tin
   }));
 }
 

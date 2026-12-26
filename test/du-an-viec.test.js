@@ -1,8 +1,11 @@
-// Ô chọn dự án ở ngăn sửa việc: danh sách chưa tải xong hoặc tải lỗi thì lưu không được làm mất dự án của việc. Chạy: npm test
+// Ô chọn dự án ở ngăn sửa việc: danh sách chưa tải xong hoặc tải lỗi thì lưu không được làm mất dự án của việc.
+// Thẻ và trình đơn của dự án ở trang Dự án, trang Việc. Chạy: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ganOChonDuAn } from '../public/trang/du-an-viec.js';
+import { d1, dungCsdl } from './csdl-thu.js';
+import { dsDuAnKemSo, suaDuAn, taoDuAn } from '../src/du-an.js';
 
 // Ô select giả: đặt giá trị không có trong danh sách thì thành '' như trình duyệt.
 function oChon() {
@@ -81,4 +84,38 @@ test('ngăn sửa việc dùng ô chọn này, không tự đọc du_an_id từ 
   assert.match(ma, /layDuAn = ganOChonDuAn\(/);
   assert.match(ma, /Object\.assign\(du, layGiao\(\), layDuAn\(\)\)/);
   assert.doesNotMatch(ma, /du\.du_an_id = formViec/);
+});
+
+// Trình duyệt giả: phần tử nào, hàm nào của trang cũng có, chỉ để nạp được mã giao diện.
+const gia = new Proxy(function () {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => '' : k === Symbol.iterator ? function* () {} : k === 'then' ? undefined : gia), set: () => true, apply: () => gia, construct: () => gia });
+
+test('trang Dự án và trình đơn dự án: dự án đã ngừng không còn nút Thêm việc; tên ngắn chưa có từ khóa thì nhắc thêm từ khóa', async () => {
+  for (const k of ['document', 'window', 'localStorage', 'location', 'addEventListener']) globalThis[k] ??= gia;
+  const { veDuAn } = await import('../public/du-an.js');
+  const { mucTrinhDonDuAn } = await import('../public/trang/viec.js');
+  const db = dungCsdl();
+  const env = { CSDL: d1(db) };
+  db.exec("INSERT INTO to_chuc (id, ten, tao_luc) VALUES ('t', 'T', 'x')");
+  for (const than of [{ ten: 'Cá nhân' }, { ten: 'Kho sách', tu_khoa: ['nhập sách'] }, { ten: 'Khảo sát bạn đọc 2031' }, { ten: 'LOP-K2' }]) await taoDuAn(env, 't', than);
+  // Chữ hiện trên từng thẻ dự án, lấy từ danh sách máy chủ trả thật.
+  const the = async () => {
+    const phanTu = (_the, o, ...con) => ({ chu: [o?.text, ...con.flat(9).map((c) => c?.chu ?? c)].filter((c) => typeof c === 'string').join(' '), addEventListener() {}, setAttribute() {}, append() {}, replaceChildren() {}, querySelectorAll: () => [] });
+    let ve;
+    const du_an = await dsDuAnKemSo(env, 't');
+    await veDuAn({}, '', { h: phanTu, icon: () => null, api: async () => ({ du_an }), thay: (_goc, ...x) => { ve = x; }, xuong: () => null, khungLoi: (e) => { throw e; }, bao() {}, mucDuAn: () => [], driveDuAn() {}, themViec() {} });
+    return ve.map((x) => x.chu).join(' ');
+  };
+  const dem = (chu, mau) => chu.split(mau).length - 1;
+  let chu = await the();
+  assert.equal(dem(chu, 'Thêm việc'), 4);
+  assert.equal(dem(chu, 'Tên này ngắn'), 1);
+  assert.match(chu, /Cá nhân[^]*Tên này ngắn[^]*Kho sách/);
+  await suaDuAn(env, 't', 1, { ngung: true, tu_khoa: ['giấy tờ nhà'] });
+  chu = await the();
+  assert.equal(dem(chu, 'Thêm việc'), 3);
+  assert.equal(dem(chu, 'Tên này ngắn'), 0);
+  const muc = (d) => mucTrinhDonDuAn(d).filter((x) => x?.nhan).map((x) => x.nhan);
+  const [dangDung, daNgung] = [muc({ id: 2, ten: 'Kho sách' }), muc({ id: 1, ten: 'Cá nhân', ngung_luc: '2026-12-26' })];
+  assert.deepEqual([dangDung.includes('Thêm việc vào dự án'), daNgung.includes('Thêm việc vào dự án')], [true, false]);
+  assert.ok(daNgung.includes('Nhận việc lại'));
 });

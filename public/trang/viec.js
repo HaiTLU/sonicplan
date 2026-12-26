@@ -303,7 +303,7 @@ export function mucTrinhDonDuAn(d, { ds = [], cot = false } = {}) {
   const moDs = ds.filter((x) => x.trang_thai === 'mo');
   const thu = S.cotThu.has(d.id);
   return [
-    { nhan: 'Thêm việc vào dự án', lam: () => moNganViec(null, { du_an_id: d.id }) },
+    d.ngung_luc ? null : { nhan: 'Thêm việc vào dự án', lam: () => moNganViec(null, { du_an_id: d.id }) },
     { nhan: 'Xem lịch sử dự án', lam: () => { location.hash = `du-an/${d.id}`; } },
     cot && moDs.length ? { nhan: `Soạn prompt cho cả dự án (${moDs.length} việc)`, lam: () => soanPromptNhanh(moDs, d.ten) } : null,
     { nhan: d.sao ? 'Bỏ sao' : 'Gắn sao', lam: () => (cot ? saoDuAn(d.id, !d.sao) : suaDuAnNhanh(d, { sao: !d.sao }, d.sao ? 'Đã bỏ sao.' : 'Đã gắn sao.')) },

@@ -7,7 +7,7 @@ import { chonDuAn, docDuAn, dsDuAnKemSo, suaDuAn, taoDuAn, xoaDuAn } from '../sr
 import { duyetDeXuat, gomDauVao, hoanTacMayLam, luuDeXuat } from '../src/de-xuat-tro-ly.js';
 import { apDungTraLoi } from '../src/hoi-y-kien.js';
 import { suaViec } from '../src/api/viec.js';
-import { duAnCuaCuoc, tachViecChoToChuc } from '../src/viec.js';
+import { docViecDaSua, duAnCuaCuoc, tachViecChoToChuc } from '../src/viec.js';
 
 const DA = [
   { id: 1, ten: 'Khảo sát bạn đọc 2031', tu_khoa: ['khaosat', 'reader survey'] },
@@ -431,6 +431,59 @@ test('ngừng dự án: đề xuất cũ còn chờ trỏ vào dự án đã ng�
   const hoi = Number(m.db.prepare(`INSERT INTO cau_hoi_ai (to_chuc_id, viec_id, loai, cau_hoi, lua_chon, trang_thai, tao_luc) VALUES ('t', ?, 'du_an', 'Thuộc dự án nào?', '["Kho sách mới"]', 'cho', ?)`).run(a, luc()).lastInsertRowid);
   await apDungTraLoi(m.env, 't', hoi, { chi_so: 0 });
   assert.equal(m.db.prepare('SELECT du_an_id FROM viec WHERE id = ?').get(a).du_an_id, null);
+});
+
+test('ngừng dự án: bấm Thêm ở ô hỏi khi dự án của đề xuất đã ngừng hoặc đã xóa thì việc mới để trống dự án', async () => {
+  const m = moiTruong();
+  for (const [ten, boDuAn] of [['Đọc bản thảo phiếu hỏi', () => suaDuAn(m.env, 't', 1, { ngung: true })], ['Gửi phiếu cho anh Bình', () => xoaDuAn(m.env, 't', 1)]]) {
+    await suaDuAn(m.env, 't', 1, { ngung: false });
+    await m.tach({ noi: 'Bên khaosat vừa gửi bản mới' }, { phan_van: [{ tieu_de: ten, tin_so: 1 }] });
+    const q = m.db.prepare('SELECT id, de_xuat FROM cau_hoi_ai ORDER BY id DESC').get();
+    assert.equal(JSON.parse(q.de_xuat).du_an_id, 1);
+    await boDuAn();
+    m.db.prepare("UPDATE cau_hoi_ai SET trang_thai = 'cho' WHERE id = ?").run(q.id);
+    assert.match((await apDungTraLoi(m.env, 't', q.id, { chi_so: 0 })).thongbao, /Đã thêm việc/);
+    assert.deepEqual(m.xep(ten), [null, null]);
+  }
+});
+
+test('ngừng dự án: nút của dự án đã ngừng hoặc đã xóa không chuyển việc sang dự án có tên nằm trong tên đó', async () => {
+  const m = moiTruong();
+  const { id: khoSach } = await taoDuAn(m.env, 't', { ten: 'Kho sách' });
+  const hoi = async (tra) => {
+    const v = m.viec();
+    const q = Number(m.db.prepare(`INSERT INTO cau_hoi_ai (to_chuc_id, viec_id, loai, cau_hoi, lua_chon, trang_thai, tao_luc) VALUES ('t', ?, 'du_an', 'Thuộc dự án nào?', '["Kho sách mới","Kho sách"]', 'cho', ?)`).run(v, luc()).lastInsertRowid);
+    const { thongbao } = await apDungTraLoi(m.env, 't', q, tra);
+    return [m.db.prepare('SELECT du_an_id FROM viec WHERE id = ?').get(v).du_an_id, thongbao];
+  };
+  assert.equal((await hoi({ chi_so: 0 }))[0], 2);
+  assert.equal((await hoi({ chi_so: 1 }))[0], khoSach);
+  await suaDuAn(m.env, 't', 2, { ngung: true });
+  for (const tra of [{ chi_so: 0 }, { chu: 'kho sách mới' }]) {
+    const [da, bao] = await hoi(tra);
+    assert.equal(da, null);
+    assert.match(bao, /Kho sách mới không còn nhận việc/);
+  }
+  assert.equal((await hoi({ chu: 'cho vào kho sách nhé' }))[0], khoSach, 'gõ một câu có tên dự án đang dùng thì vẫn hiểu');
+  await xoaDuAn(m.env, 't', 2);
+  assert.equal((await hoi({ chi_so: 0 }))[0], null);
+});
+
+test('ngừng dự án: ví dụ sửa tay đưa cho AI chỉ bỏ đúng dự án đã ngừng, không bỏ dự án có tên chứa tên đó', async () => {
+  const m = moiTruong();
+  const { id: khoSach } = await taoDuAn(m.env, 't', { ten: 'Kho sách' });
+  await m.tayXep(m.viec(), 2);
+  await m.tayXep(m.viec(), khoSach);
+  await suaViec(m.env, 't', m.viec(), { du_an_id: khoSach, ly_do: 'việc của kho' });
+  m.db.prepare(`INSERT INTO cau_hoi_ai (id, to_chuc_id, viec_id, loai, cau_hoi, lua_chon, trang_thai, tao_luc) VALUES (9, 't', ?, 'du_an', 'Thuộc dự án nào?', '["Kho sách"]', 'cho', ?)`).run(m.viec(), luc());
+  await apDungTraLoi(m.env, 't', 9, { chi_so: 0 });
+  const viDu = async () => (await docViecDaSua(m.env, 't')).filter((d) => d.startsWith('- Đổi dự án')).map((d) => d.match(/Chuyển vào dự án ([^"]*)"/)[1]);
+  assert.deepEqual(await viDu(), ['Kho sách', 'Kho sách', 'Kho sách', 'Kho sách mới']);
+  await suaDuAn(m.env, 't', khoSach, { ngung: true });
+  assert.deepEqual(await viDu(), ['Kho sách mới']);
+  await suaDuAn(m.env, 't', khoSach, { ngung: false });
+  await suaDuAn(m.env, 't', 2, { ngung: true });
+  assert.deepEqual(await viDu(), ['Kho sách', 'Kho sách', 'Kho sách']);
 });
 
 test('dự án mới tạo thì đang nhận việc', async () => {
