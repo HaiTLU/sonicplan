@@ -84,6 +84,27 @@ test('bỏ chặn: tin hiện lại, trừ tin vẫn thuộc nguồn khác còn 
   assert.equal((await danhSachChan(env, 't')).length, 0);
 });
 
+test('thư nhắc của Lịch Google bị ẩn ngay khi về, không qua AI; thư mời, thư đổi lịch, thông báo của người khác vẫn đọc', async () => {
+  const env = csdlGia();
+  const LICH = 'Google Lịch <calendar-notification@google.com>';
+  const ds = [
+    [1, 'gmail', LICH, 'Thông báo: Họp giao ban @ Th 2 14 thg 12, 2026 9:00'], [2, 'gmail', LICH, 'Notification: Team sync @ Mon Dec 14'],
+    [3, 'gmail', 'Calendar-Notification@google.com', 'Thông báo: Dự lễ khai giảng'], [4, 'gmail', LICH, 'Lời mời: Họp khoa'],
+    [5, 'gmail', LICH, 'Lời mời đã được cập nhật: Họp khoa'], [6, 'gmail', 'Lan <lan@vi-du.vn>', 'Thông báo: lịch nghỉ Tết'],
+    [7, 'zalo', LICH, 'Thông báo: đổi phòng họp'], [8, 'gmail', LICH, null], [9, 'gmail', null, 'Thông báo: Họp'],
+  ];
+  for (const d of ds) env.db.prepare("INSERT INTO tin_nhan (id, to_chuc_id, nguon, nguoi_gui, tieu_de) VALUES (?, 't', ?, ?, ?)").run(...d);
+  const biAn = [];
+  for (const [id] of ds) if (await anTinNeuBiChan(env, 't', id)) biAn.push(id);
+  assert.deepEqual(biAn, [1, 2, 3]);
+  assert.equal(env.db.prepare('SELECT COUNT(*) AS n FROM tin_nhan WHERE an = 1 AND da_xem = 1 AND da_tach = 1').get().n, 3);
+  // Bỏ chặn một nguồn khác không làm thư nhắc Lịch hiện lại; tin thiếu người gửi hay tiêu đề vẫn hiện lại như cũ.
+  env.db.exec('UPDATE tin_nhan SET an = 1 WHERE id IN (8, 9)');
+  const { id } = await chanNguon(env, 't', { nguon: 'gmail', loai: 'dia_chi', gia_tri: 'lan@vi-du.vn', nhan: 'Lan' });
+  await boChan(env, 't', id);
+  assert.deepEqual(ds.map(([i]) => i).filter((i) => an(env, i)), [1, 2, 3]);
+});
+
 test('kiểm yêu cầu chặn và cách chặn gợi ý cho từng loại tin', () => {
   assert.ok(kiemChan({ nguon: 'zalo', loai: 'dia_chi', gia_tri: 'a@b.c' }).loi);
   assert.ok(kiemChan({ nguon: 'gmail', loai: 'nhom', gia_tri: 'x' }).loi);
