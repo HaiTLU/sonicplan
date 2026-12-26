@@ -22,7 +22,7 @@ Mỗi đêm lúc 23:00 máy đổi hạn của mọi việc chưa xong sang ngà
   - [x] Lần dọn dữ liệu không vào lịch sử học.
   - [x] Phản biện (sáu vòng) và biên nhận.
   - [x] Gộp 15:48 ngày 26/12; bản chạy thật trả lời đúng, hai cuộc hẹn đã qua rời danh sách. Lượt 23:00 đầu tiên: xem `TIEN-DO.md`.
-- [ ] **Phần 2, nhánh `claude/sap-lich-2-ngay-gio`.** Đọc đúng ngày giờ trong tin; nhận ra việc trùng; giữ độ dài cuộc họp trên Lịch Google; việc mở lại không bị đóng lần nữa.
+- [x] **Phần 2, nhánh `claude/sap-lich-2-ngay-gio` (PR 230).** Đọc đúng ngày giờ trong tin; nhận ra việc trùng; giữ độ dài cuộc họp trên Lịch Google; việc mở lại không bị đóng lần nữa.
   - [x] Đọc ngày, đọc giờ theo từng mốc kèm buổi; tin nhắc lại không đẩy hạn.
   - [x] Nhận việc trùng: khác số, khác kỳ, khác tên người là hai việc; nút Gộp chuyển ngày giờ mới.
   - [x] Đồng bộ Google giữ độ dài cuộc họp; việc mở lại không bị đóng lần nữa.
@@ -33,8 +33,15 @@ Mỗi đêm lúc 23:00 máy đổi hạn của mọi việc chưa xong sang ngà
   - [x] Phản biện vòng bốn (hai người đọc): bảy lỗi, năm lỗi do chính phần vá vòng ba. Đã sửa bằng cách bỏ bớt: tin trước, tiêu đề thư không còn tự điền ngày giờ.
   - [x] Phản biện vòng năm (hai người đọc, tiêu chí đạt đặt bằng số từ trước): phần đọc ngày và gộp tin đạt; phần giờ hẹn còn một lỗi hiếm ở tin không dấu có tên người, đã sửa kèm bài thử.
   - [x] Đọc lại phần sửa cuối, hai lượt, mỗi lượt một người đọc mới: đều duyệt.
-  - [ ] Biên nhận, gộp, kiểm trên bản chạy thật.
+  - [x] Biên nhận, gộp 20:48 ngày 26/12; bản chạy thật trả lời đúng.
 - [ ] **Phần 3, nhánh `claude/sap-lich-3-dong-hen`, migration 0061.** Tự đóng cuộc hẹn; mục Để sau; bản tin có nút.
+  - [x] Tự đóng cuộc hẹn 3 giờ sau giờ hẹn, giữ sự kiện trên Lịch; ngày giờ mới chưa tới thì mở lại.
+  - [x] Mục Để sau cho việc trễ quá 7 ngày; sáng thứ Hai liệt kê một lượt.
+  - [x] Bản tin 8h hỏi tối đa 5 việc trễ, mỗi việc một ngày đề nghị và ba nút.
+  - [x] Trang Việc có cột Để sau và nút Đưa về; kiểm nền sáng, nền tối, cỡ điện thoại.
+  - [x] Phản biện (ba người đọc), sửa các lỗi bị trả về; một người đọc riêng phần vá: duyệt.
+  - [x] Một người đọc bản gộp với phần 2: duyệt.
+  - [ ] Biên nhận, gộp, kiểm trên bản chạy thật.
 - [ ] **Phần 4, nhánh `claude/sap-lich-4-du-an`, migration 0062.** Ngừng dự án; xếp dự án theo cuộc trò chuyện; ba bước máy tự làm.
 
 ## Cách làm mỗi phần

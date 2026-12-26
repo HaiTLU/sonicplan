@@ -45,11 +45,13 @@ async function ghiLai(env, f) {
   return goi;
 }
 
-test('ngày đề nghị: rải vào các ngày kế tiếp từ ngày mai, bỏ Chủ nhật', () => {
+test('ngày đề nghị: rải vào các ngày kế tiếp từ ngày mai, bỏ Chủ nhật và ngày nghỉ lễ dương lịch', () => {
+  assert.deepEqual([0, 1, 2, 3, 4].map((i) => deNghiNgay('2026-12-27', i)), ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-02']);
+  assert.deepEqual([deNghiNgay('2027-04-29'), deNghiNgay('2027-09-01')], ['2027-05-03', '2027-09-03']); // 02/05/2027 là Chủ nhật
   assert.deepEqual([0, 1, 2, 3, 4].map((i) => deNghiNgay('2026-12-16', i)), ['2026-12-17', '2026-12-18', '2026-12-19', '2026-12-21', '2026-12-22']);
   assert.equal(deNghiNgay('2026-12-26'), '2026-12-28', 'thứ Bảy thì đề nghị thứ Hai');
   assert.equal(deNghiNgay('2026-12-27'), '2026-12-28');
-  assert.equal(deNghiNgay('2026-12-31', 1), '2027-01-02');
+  assert.deepEqual([deNghiNgay('2026-12-31'), deNghiNgay('2026-12-31', 1)], ['2027-01-02', '2027-01-04']);
 });
 
 test('chọn việc trễ để hỏi: chưa hỏi đứng trước theo thứ tự đọc, đã hỏi thì hỏi lâu nhất trước, tối đa 5 việc', () => {
@@ -323,7 +325,7 @@ test('sáng thứ Hai: sau báo cáo là các việc mới vào Để sau, mỗi
   assert.match(goi[0].text, /^Báo cáo tuần[^]*\n- Còn mở: 1, trong đó quá hạn: 1\n- Trong Để sau: 12 việc/);
   assert.match(goi[1].text, /^Mới vào Để sau: 12 việc \(tin 1\/2\)\. [^\n]*không bấm thì việc nằm yên[^\n]*\n\n1\. Nộp báo cáo 1 \(hạn 01\/12\)\n/);
   assert.equal(goi[1].nut.length, 10);
-  assert.deepEqual([goi[1].nut[0], goi[1].nut[9]], [['1. Giữ, hạn 29/12', '1. Bỏ'], ['10. Giữ, hạn 08/01', '10. Bỏ']]);
+  assert.deepEqual([goi[1].nut[0], goi[1].nut[9]], [['1. Giữ, hạn 29/12', '1. Bỏ'], ['10. Giữ, hạn 09/01', '10. Bỏ']]);
   assert.deepEqual(goi[1].ma[0], ['v:1:han:2026-12-29', 'v:1:bo']);
   assert.match(goi[2].text, /\n\n11\. Nộp báo cáo 11 \(hạn 01\/12\)\n12\. /);
   assert.deepEqual(goi[2].nut, [['11. Giữ, hạn 29/12', '11. Bỏ'], ['12. Giữ, hạn 30/12', '12. Bỏ']]);
