@@ -1,0 +1,119 @@
+// Đẩy việc sang Google Lịch và Tasks: cuộc họp dài không bị rút còn 30 phút, việc mở lại không bị lượt kéo Tasks đóng lần nữa.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { dungCsdl, d1 } from './csdl-thu.js';
+import { dongBoViec, thanCapNhatSuKien } from '../src/google.js';
+
+const gio = (ngay, bat, ket, ngayKet = ngay) => ({ start: { dateTime: `${ngay}T${bat}:00+07:00` }, end: { dateTime: `${ngayKet}T${ket}:00+07:00` } });
+const HOP = { tieu_de: 'Họp nhóm', han_ngay: '2026-12-28', gio_hen: '09:00', buoi: null };
+const khung = (than) => [than.start?.dateTime ?? than.start?.date, than.end?.dateTime ?? than.end?.date];
+
+// ---- Thân cập nhật sự kiện ----
+
+test('chỉ đổi tên hay màu: không gửi giờ lên Lịch nên cuộc họp 2 giờ giữ nguyên', () => {
+  const than = thanCapNhatSuKien({ ...HOP, tieu_de: 'Họp nhóm dự án', mau: 5 }, gio('2026-12-28', '09:00', '11:00'));
+  assert.deepEqual([than.summary, than.colorId, 'start' in than, 'end' in than], ['Họp nhóm dự án', '5', false, false]);
+});
+
+test('dời cuộc họp 2 giờ sang giờ khác, ngày khác: vẫn dài 2 giờ, kể cả khi qua nửa đêm', () => {
+  const cu = gio('2026-12-28', '09:00', '11:00');
+  assert.deepEqual(khung(thanCapNhatSuKien({ ...HOP, gio_hen: '14:15' }, cu)), ['2026-12-28T14:15:00', '2026-12-28T16:15:00']);
+  assert.deepEqual(khung(thanCapNhatSuKien({ ...HOP, han_ngay: '2026-12-31', gio_hen: '23:00' }, cu)), ['2026-12-31T23:00:00', '2027-01-01T01:00:00']);
+  // Lịch trả giờ UTC thì độ dài vẫn đúng.
+  const utc = { start: { dateTime: '2026-12-28T02:00:00Z' }, end: { dateTime: '2026-12-28T03:30:00Z' } };
+  assert.deepEqual(khung(thanCapNhatSuKien({ ...HOP, gio_hen: '10:00' }, utc)), ['2026-12-28T10:00:00', '2026-12-28T11:30:00']);
+});
+
+test('sự kiện cả ngày kéo dài nhiều ngày: đổi tên thì giữ nguyên, dời ngày thì vẫn đủ số ngày', () => {
+  const hoiThao = { tieu_de: 'Hội thảo', han_ngay: '2026-12-28', gio_hen: null, buoi: null };
+  const cu = { start: { date: '2026-12-28' }, end: { date: '2026-12-31' } }; // 3 ngày
+  assert.equal('start' in thanCapNhatSuKien({ ...hoiThao, tieu_de: 'Hội thảo quốc tế' }, cu), false);
+  assert.deepEqual(khung(thanCapNhatSuKien({ ...hoiThao, han_ngay: '2027-01-04' }, cu)), ['2027-01-04', '2027-01-07']);
+});
+
+test('đổi giữa buổi, cả ngày và giờ cụ thể: dùng khung chuẩn như trước', () => {
+  const sang = gio('2026-12-28', '08:00', '12:00');
+  assert.deepEqual(khung(thanCapNhatSuKien({ ...HOP, gio_hen: '08:00' }, sang)), ['2026-12-28T08:00:00', '2026-12-28T08:30:00']);
+  assert.deepEqual(khung(thanCapNhatSuKien({ ...HOP, gio_hen: null, buoi: 'chieu' }, sang)), ['2026-12-28T13:00:00', '2026-12-28T17:00:00']);
+  assert.equal('start' in thanCapNhatSuKien({ ...HOP, gio_hen: null, buoi: 'sang' }, sang), false);
+  const caNgay = thanCapNhatSuKien(HOP, { start: { date: '2026-12-28' }, end: { date: '2026-12-29' } });
+  assert.deepEqual([caNgay.start.date, ...khung(caNgay)], [null, '2026-12-28T09:00:00', '2026-12-28T09:30:00']);
+  // Không đọc được giờ của sự kiện cũ thì gửi đủ như trước.
+  assert.deepEqual(khung(thanCapNhatSuKien(HOP, { id: 'x' })), ['2026-12-28T09:00:00', '2026-12-28T09:30:00']);
+});
+
+// ---- dongBoViec với Google giả có trạng thái ----
+
+// Google giả: giữ sự kiện và Task, PATCH gộp từng trường như bản thật (start, end gộp thêm một tầng).
+function googleGia({ suKien = {}, task = {} } = {}) {
+  const goi = [];
+  const tra = (x, status = 200) => Response.json(x, { status });
+  const mat = () => tra({ error: { message: 'Not Found' } }, 404);
+  const goiThat = async (url, o = {}) => {
+    const u = new URL(String(url));
+    const m = o.method || 'GET';
+    const than = o.body ? JSON.parse(o.body) : null;
+    goi.push({ m, duong: u.pathname, than });
+    const ev = u.pathname.match(/\/events\/([^/]+)$/)?.[1];
+    if (ev) {
+      const sk = suKien[ev];
+      if (!sk) return mat();
+      if (m === 'PATCH') { for (const [k, x] of Object.entries(than)) sk[k] = k === 'start' || k === 'end' ? { ...sk[k], ...x } : x; sk.updated = new Date().toISOString(); }
+      if (m === 'DELETE') delete suKien[ev];
+      return tra(sk);
+    }
+    if (u.pathname.endsWith('/events')) { const id = `moi${Object.keys(suKien).length}`; suKien[id] = { id, ...than }; return tra(suKien[id]); }
+    const t = u.pathname.match(/\/tasks\/([^/]+)$/)?.[1];
+    if (t) {
+      if (!task[t]) return mat();
+      Object.assign(task[t], than);
+      return tra(task[t]);
+    }
+    if (m === 'POST') { const id = `t${Object.keys(task).length}`; task[id] = { id, status: 'needsAction', ...than }; return tra(task[id]); }
+    return tra({ items: Object.values(task) });
+  };
+  const chay = async (env) => {
+    const that = globalThis.fetch;
+    globalThis.fetch = goiThat;
+    try { return await dongBoViec(env, 'tc1', 'tok'); } finally { globalThis.fetch = that; }
+  };
+  return { goi, suKien, task, chay };
+}
+function dung(viec) {
+  const db = dungCsdl();
+  db.exec("INSERT INTO to_chuc (id, ten, tao_luc) VALUES ('tc1', 'Thử', '2026-11-01T00:00:00Z')");
+  const day = { to_chuc_id: 'tc1', tieu_de: 'Họp nhóm', han_ngay: '2026-12-28', gio_hen: '09:00', trang_thai: 'mo', tao_luc: '2026-12-01T01:00:00Z', cap_nhat_luc: '2026-12-01T01:00:00Z', google_task_id: 'gt', lich_event_id: 'ev', can_dong_bo: 1, ...viec };
+  const cot = Object.keys(day);
+  const id = Number(db.prepare(`INSERT INTO viec (${cot.join(', ')}) VALUES (${cot.map(() => '?').join(', ')})`).run(...Object.values(day)).lastInsertRowid);
+  return { db, env: { CSDL: d1(db) }, id, doc: () => db.prepare('SELECT * FROM viec WHERE id = ?').get(id) };
+}
+
+test('đồng bộ: đổi tên việc thì cuộc họp 2 giờ trên Lịch giữ nguyên giờ kết thúc', async () => {
+  const { env, doc } = dung({ tieu_de: 'Họp nhóm dự án' });
+  const g = googleGia({ suKien: { ev: { id: 'ev', summary: 'Họp nhóm', ...gio('2026-12-28', '09:00', '11:00') } }, task: { gt: { id: 'gt', status: 'needsAction' } } });
+  await g.chay(env);
+  assert.equal(g.suKien.ev.summary, 'Họp nhóm dự án');
+  assert.deepEqual([g.suKien.ev.start.dateTime, g.suKien.ev.end.dateTime], ['2026-12-28T09:00:00+07:00', '2026-12-28T11:00:00+07:00']);
+  assert.deepEqual([doc().can_dong_bo, doc().lich_cap_nhat], [0, g.suKien.ev.updated]);
+});
+
+test('đồng bộ: dời giờ thì cuộc họp vẫn dài 2 giờ', async () => {
+  const { env } = dung({ gio_hen: '14:00' });
+  const g = googleGia({ suKien: { ev: { id: 'ev', ...gio('2026-12-28', '09:00', '11:00') } } });
+  await g.chay(env);
+  assert.deepEqual([g.suKien.ev.start.dateTime, g.suKien.ev.end.dateTime], ['2026-12-28T14:00:00', '2026-12-28T16:00:00']);
+});
+
+test('đồng bộ: sự kiện vừa bị xóa trên Lịch thì không ghi đè, để lần kéo về hủy việc; sự kiện không còn (404) thì tạo lại', async () => {
+  const huy = dung({});
+  const g = googleGia({ suKien: { ev: { id: 'ev', status: 'cancelled' } } });
+  await g.chay(huy.env);
+  assert.deepEqual(g.goi.filter((x) => x.duong.includes('/events') && x.m !== 'GET'), []);
+  assert.equal(huy.doc().lich_event_id, 'ev');
+
+  const mat = dung({});
+  const g2 = googleGia();
+  await g2.chay(mat.env);
+  assert.deepEqual(Object.keys(g2.suKien), [mat.doc().lich_event_id]);
+  assert.equal(g2.suKien[mat.doc().lich_event_id].summary, 'Họp nhóm');
+});

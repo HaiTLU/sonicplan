@@ -182,6 +182,25 @@ export function thanSuaSuKien(viec) {
   return { colorId: null, ...sk, start: doiMoc(sk.start), end: doiMoc(sk.end) };
 }
 
+// Thân PATCH cho sự kiện đang có (cu). Ngày, giờ, buổi của việc còn khớp sự kiện thì không gửi start, end; đổi mốc mà trước và sau
+// cùng kiểu (đều có giờ, hoặc đều cả ngày) thì giữ độ dài. Trước 26/12/2026 lần sửa nào cũng gửi khung 30 phút, nên cuộc họp 2 giờ
+// bị rút ngắn dù chỉ đổi tên hay đổi dự án.
+export function thanCapNhatSuKien(viec, cu) {
+  const { start, end, ...chu } = thanSuaSuKien(viec);
+  const truoc = viecTuSuKien(cu, viec);
+  if (!truoc) return { ...chu, start, end };
+  const buoi = viec.gio_hen ? null : viec.buoi || null;
+  if (truoc.han_ngay === viec.han_ngay && truoc.gio_hen === (viec.gio_hen || null) && truoc.buoi === buoi) return chu;
+  if (truoc.gio_hen && viec.gio_hen) {
+    const dai = Date.parse(cu.end?.dateTime) - Date.parse(cu.start.dateTime);
+    if (dai >= 0) end.dateTime = new Date(Date.parse(`${start.dateTime}Z`) + dai).toISOString().slice(0, 19);
+  } else if (start.date && cu.start.date) {
+    const dai = Date.parse(cu.end?.date) - Date.parse(cu.start.date);
+    if (dai > 0) end.date = congNgay(start.date, dai / 86400000);
+  }
+  return { ...chu, start, end };
+}
+
 // ---- Đăng nhập và mã truy cập ----
 
 export async function doiMa(client, thamSo) {
@@ -508,12 +527,14 @@ export async function dongBoViec(env, tc, token) {
         await goiGoogle(token, dich, { method: 'DELETE' }).catch((e) => { if (e.trangThai !== 404 && e.trangThai !== 410) throw e; });
         await env.CSDL.prepare('UPDATE viec SET lich_event_id = NULL WHERE id = ?1').bind(v.id).run();
       } else {
-        const r = await goiGoogle(token, dich, { method: 'PATCH', body: thanSuaSuKien(dung) }).catch(async (e) => {
+        try {
+          const cu = await goiGoogle(token, dich);
+          // Vừa bị xóa trên Lịch: không ghi đè, lần kéo Lịch về kế tiếp sẽ hủy việc.
+          if (cu.status !== 'cancelled') capNhatLich = (await goiGoogle(token, dich, { method: 'PATCH', body: thanCapNhatSuKien(dung, cu) })).updated || null;
+        } catch (e) {
           if (e.trangThai !== 404 && e.trangThai !== 410) throw e;
-          await env.CSDL.prepare('UPDATE viec SET lich_event_id = NULL WHERE id = ?1').bind(v.id).run(); // sự kiện đã bị xóa: tạo lại ở bước dưới
-          return null;
-        });
-        capNhatLich = r?.updated || null;
+          await env.CSDL.prepare('UPDATE viec SET lich_event_id = NULL WHERE id = ?1').bind(v.id).run(); // sự kiện không còn: tạo lại ở bước dưới
+        }
       }
     }
     await env.CSDL.prepare('UPDATE viec SET can_dong_bo = 0, nhan_gg = ?2, lich_cap_nhat = COALESCE(?3, lich_cap_nhat) WHERE id = ?1').bind(v.id, dauVet(g), capNhatLich).run();
