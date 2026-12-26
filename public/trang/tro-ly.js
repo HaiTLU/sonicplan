@@ -128,7 +128,7 @@ export async function veTroLy(goc, thamSo) {
   try { r = await api('/api/de-xuat-tro-ly'); } catch (e) { thay(goc, khungLoi(e, () => veTroLy(goc, thamSo))); return; }
   const veLai = () => veTroLy(goc);
   thay(goc, h('div', { class: 'vao trang-tro-ly' },
-    h('p', { class: 'mo-ta', text: `Trợ lý đọc tin Zalo, người đang chờ trả lời và việc quá hạn mỗi 3 giờ rồi đề xuất ở đây và trên Telegram. Không có gì chạy khi bạn chưa bấm Duyệt; nháp thư và Zalo không tự gửi.` }),
+    h('p', { class: 'mo-ta', text: `Mỗi 3 giờ trợ lý đọc tin Zalo, người đang chờ trả lời và việc chưa có dự án rồi đề xuất ở đây và trên Telegram. Không có gì chạy khi bạn chưa bấm Duyệt; nháp thư và Zalo không tự gửi.` }),
     h('h2', { text: 'Trợ lý đang làm' }),
     r.dang_lam ? veDangLam(r.dang_lam) : null,
     h('h2', { text: `Đang chờ duyệt (${r.cho.length})` }),

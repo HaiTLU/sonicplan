@@ -75,10 +75,8 @@ test('kiểm đề xuất của AI: chỉ nhận mã có trong dữ liệu, ngà
     du_an: [{ id: 7, ten: 'Đào tạo ngắn hạn' }],
   };
   const k = (x) => kiemDeXuat({ tieu_de: 'T', ly_do: 'L', ...x }, dv);
-  assert.equal(k({ loai: 'doi_han', viec_id: 1, han_moi: '2026-12-18' }).khoa, 'doi_han:1:2026-12-18');
-  assert.equal(k({ loai: 'doi_han', viec_id: 2, han_moi: '2026-12-18' }), null, 'việc không có trong dữ liệu');
-  assert.equal(k({ loai: 'doi_han', viec_id: 1, han_moi: '2026-12-14' }), null, 'hạn trong quá khứ');
-  assert.equal(k({ loai: 'doi_han', viec_id: 1, han_moi: '2026-02-30' }), null, 'ngày không có thật');
+  assert.equal(k({ loai: 'doi_han', viec_id: 1, han_moi: '2026-12-18' }), null, 'trợ lý không đề xuất dời hạn nữa (PM dặn 26/12/2026)');
+  assert.equal(k({ loai: 'xep_du_an', viec_id: 2, du_an: 'đào tạo ngắn hạn' }), null, 'việc không có trong dữ liệu');
   assert.equal(k({ loai: 'xep_du_an', viec_id: 1, du_an: 'đào tạo ngắn hạn' }).du_lieu.du_an_id, 7);
   assert.equal(k({ loai: 'xep_du_an', viec_id: 1, du_an: 'Dự án bịa' }), null);
   assert.equal(k({ loai: 'tao_viec', tin_id: 5 }).khoa, 'tao_viec:tin:5');
@@ -88,7 +86,7 @@ test('kiểm đề xuất của AI: chỉ nhận mã có trong dữ liệu, ngà
   assert.equal(k({ loai: 'nhap_tra_loi', cho_khoa: 'zalo:ca-nhan:2', ban_nhap: ' ' }), null);
   assert.equal(k({ loai: 'giao_claude', viec_id: 1, noi_dung: 'Soạn khung báo cáo quý theo mẫu' }), null, 'không có đường giao Claude từ đề xuất');
   assert.equal(k({ loai: 'gui_thu', viec_id: 1 }), null, 'loại lạ');
-  assert.equal(k({ loai: 'doi_han', viec_id: 1, han_moi: '2026-12-18', tieu_de: '' }), null);
+  assert.equal(k({ loai: 'tao_viec', tin_id: 5, tieu_de: '' }), null);
 });
 
 test('lời nhắc AI: chữ trong tin chỉ là dữ liệu, có luật về tin mình gửi và tin cảm ơn', () => {
@@ -97,6 +95,25 @@ test('lời nhắc AI: chữ trong tin chỉ là dữ liệu, có luật về ti
   assert.match(he.content, /tu_toi/);
   assert.match(he.content, /cảm ơn, đã nhận/);
   assert.match(nd.content, /"tu_toi":true/);
+  assert.doesNotMatch(he.content + nd.content, /doi_han|quá hạn:|\(quá hạn/, 'không mời AI dời việc quá hạn');
+});
+
+test('dữ liệu đưa AI: chỉ việc chưa có dự án; cuộc hẹn đã qua không vào danh sách việc hay lịch', async () => {
+  const { db, env, viec, duAn } = await moi();
+  const da = duAn('A');
+  viec('Báo cáo đã có dự án', { han: '2026-12-10', da });
+  const a = viec('Nộp hồ sơ dự thầu', { han: '2026-12-10' });
+  viec('Dự lễ bế giảng', { han: '2026-12-14' });
+  viec('Họp sáng nay', { han: '2026-12-15' });
+  const b = viec('Họp chiều nay', { han: '2026-12-15' });
+  db.exec("UPDATE viec SET buoi = 'sang' WHERE tieu_de = 'Dự lễ bế giảng'; UPDATE viec SET gio_hen = '08:00' WHERE tieu_de = 'Họp sáng nay'; UPDATE viec SET gio_hen = '15:00' WHERE tieu_de = 'Họp chiều nay'");
+  const dv = await gomDauVao(env, 't', BAY, sau(-24));
+  assert.deepEqual(dv.viec.map((v) => v.id).sort(), [a, b].sort());
+  assert.deepEqual(dv.lich.map((v) => v.id), [b]);
+  assert.equal(dv.viec.find((v) => v.id === b).gio_hen, '15:00');
+  // Lọc trước rồi mới cắt: 35 cuộc hẹn đã qua không được đẩy việc thật ra khỏi danh sách.
+  for (let i = 0; i < 35; i++) db.prepare("INSERT INTO viec (to_chuc_id, tieu_de, trang_thai, han_ngay, gio_hen, tao_luc, cap_nhat_luc) VALUES ('t', ?, 'mo', '2026-12-09', '08:00', '2026-12-08', 'x')").run(`Họp nhóm ${i}`);
+  assert.deepEqual((await gomDauVao(env, 't', BAY, sau(-24))).viec.map((v) => v.id).sort(), [a, b].sort());
 });
 
 test('quét: lưu đề xuất hợp lệ, gửi Telegram kèm nút, không đề xuất lại, giãn 3 giờ, không gọi AI khi không có gì mới', async () => {
@@ -107,18 +124,18 @@ test('quét: lưu đề xuất hợp lệ, gửi Telegram kèm nút, không đ�
   const t1 = tin({ gui: 'Lan', chu: 'Anh gửi giúp em danh sách học viên trước thứ Sáu', ma: 'ca-nhan:2' });
   const ai = aiTra([
     { loai: 'doi_han', tieu_de: 'Dời báo cáo quý sang 18/12', ly_do: 'Quá hạn 5 ngày', viec_id: v1, han_moi: '2026-12-18' },
-    { loai: 'doi_han', tieu_de: 'Dời việc của tổ chức khác', ly_do: 'x', viec_id: vKhac, han_moi: '2026-12-18' },
+    { loai: 'xep_du_an', tieu_de: 'Xếp việc của tổ chức khác', ly_do: 'x', viec_id: vKhac, du_an: 'Đào tạo ngắn hạn' },
     { loai: 'tao_viec', tieu_de: 'Gửi danh sách học viên cho Lan', ly_do: 'Lan nhờ', tin_id: t1, han_moi: '2026-12-19' },
     { loai: 'xep_du_an', tieu_de: 'Xếp vào dự án', ly_do: 'Cùng mảng', viec_id: v1, du_an: 'Đào tạo ngắn hạn' },
   ]);
   const da = await voiMang(async () => {
     const kq = await quetMotToChuc(env, 't', BAY, { goiAi: ai });
-    assert.equal(kq.moi.length, 3);
+    assert.equal(kq.moi.length, 2);
   });
   assert.equal(ai.goi.length, 1);
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM de_xuat_tro_ly WHERE to_chuc_id = 't' AND trang_thai = 'cho'").get().n, 3);
-  assert.equal(da.length, 3);
-  assert.match(da[0].b.text, /^Trợ lý đề xuất: Dời báo cáo quý/);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM de_xuat_tro_ly WHERE to_chuc_id = 't' AND trang_thai = 'cho'").get().n, 2);
+  assert.equal(da.length, 2);
+  assert.match(da[0].b.text, /^Trợ lý đề xuất: Gửi danh sách học viên cho Lan/);
   assert.deepEqual(da[0].b.reply_markup.inline_keyboard[0].map((n) => n.callback_data), [`dx:1:ok`, 'dx:1:bo']);
   assert.equal(da[0].b.reply_markup.inline_keyboard[1][0].url, 'https://plan.vi-du.vn/#tro-ly/1');
   // Chưa đủ 3 giờ: không gọi AI.
@@ -308,13 +325,14 @@ test('xếp dự án không ghi đè dự án thầy đã tự xếp', async () 
 test('đặt giờ: kiểm ngày giờ, nhận việc trong lịch 7 ngày, tạo việc kèm giờ hẹn', async () => {
   const dv = {
     homNay: '2026-12-15', gioNay: '10:00', tin: [{ id: 5, chu: 'Mai 9h họp nhé', nguoi: 'Lan' }], cho: [], du_an: [],
-    viec: [{ id: 1, tieu_de: 'Báo cáo', han_ngay: '2026-12-10' }],
+    viec: [{ id: 1, tieu_de: 'Báo cáo', han_ngay: null }, { id: 3, tieu_de: 'Việc trễ', han_ngay: '2026-12-14' }],
     lich: [{ id: 2, tieu_de: 'Họp giao ban', han_ngay: '2026-12-16', gio_hen: '09:00' }],
   };
   const k = (x) => kiemDeXuat({ tieu_de: 'T', ly_do: 'L', ...x }, dv);
   assert.equal(k({ loai: 'dat_lich', viec_id: 2, han_moi: '2026-12-16', gio: '14:00' }).khoa, 'dat_lich:2:2026-12-16T14:00');
   assert.equal(k({ loai: 'dat_lich', viec_id: 1, han_moi: '2026-12-17', gio: '08:30' }).du_lieu.gio_cu, null);
   assert.equal(k({ loai: 'dat_lich', viec_id: 2, han_moi: '2026-12-16', gio: '09:00' }), null, 'không đổi gì');
+  assert.equal(k({ loai: 'dat_lich', viec_id: 3, han_moi: '2026-12-17', gio: '08:30' }), null, 'việc đã trễ thì bản tin sáng hỏi, không đặt giờ mới thay người dùng');
   assert.equal(k({ loai: 'dat_lich', viec_id: 2, han_moi: '2026-12-15', gio: '09:30' }), null, 'giờ đã qua');
   assert.equal(k({ loai: 'dat_lich', viec_id: 2, han_moi: '2026-12-16', gio: '9h' }), null);
   assert.equal(k({ loai: 'dat_lich', viec_id: 2, han_moi: '2026-12-16', gio: '24:00' }), null);

@@ -18,6 +18,7 @@ import { khoiClaudeDem } from './giao-claude.js';
 import { khoiLich, lichHomNay } from './lich-hom-nay.js';
 import { baoToChuc, baoToChucNut } from './telegram.js';
 import { congNgay, doGiong, gioVN, ngayVN } from './tien-ich.js';
+import { COT_HEN, henDaQua, TU_VIEC, xepDeDoc } from './viec-qua-gio.js';
 
 export async function cacToChuc(env) {
   const { results } = await env.CSDL.prepare('SELECT id, ten FROM to_chuc').all();
@@ -26,7 +27,10 @@ export async function cacToChuc(env) {
 
 const ngayNgan = (ngay) => `${ngay.slice(8, 10)}/${ngay.slice(5, 7)}`;
 const dongViec = (v) => `- ${v.tieu_de}${v.han_ngay ? ` (hạn ${ngayNgan(v.han_ngay)}${v.gio_hen ? ` ${v.gio_hen}` : ''})` : ''}`;
-const khoi = (tieuDe, ds) => (ds.length ? `${tieuDe} (${ds.length}):\n${ds.map(dongViec).join('\n')}` : '');
+const khoi = (tieuDe, ds, toiDa = Infinity) => (ds.length
+  ? [`${tieuDe} (${ds.length}):`, ...ds.slice(0, toiDa).map(dongViec), ...(ds.length > toiDa ? [`- và ${ds.length - toiDa} việc khác, xem trang Việc`] : [])].join('\n')
+  : '');
+const TOI_DA_QUA_HAN = 5; // PM dặn 26/12/2026: mỗi sáng chỉ nêu vài việc trễ, việc có sao và việc mới trễ trước
 
 // "HH:mm dd/MM" theo giờ Việt Nam.
 export function gioDayDuVN(iso) {
@@ -40,11 +44,11 @@ export function gioDayDuVN(iso) {
 export function dungBanTin(viec, homNay, buoiSang, luuY = '', lich = null) {
   const tenLich = new Set((buoiSang && lich ? lich : []).map((d) => d.ten.toLowerCase()));
   viec = viec.filter((v) => !(v.han_ngay === homNay && String(v.nguon || '').startsWith('lich') && tenLich.has(String(v.tieu_de).replace(/\s+/g, ' ').trim().toLowerCase())));
-  const co = viec.filter((v) => v.han_ngay).sort((a, b) => a.han_ngay.localeCompare(b.han_ngay));
+  const co = xepDeDoc(viec.filter((v) => v.han_ngay), homNay);
   const qua = co.filter((v) => v.han_ngay < homNay);
   const nay = co.filter((v) => v.han_ngay === homNay);
   const sap = co.filter((v) => v.han_ngay > homNay && v.han_ngay <= congNgay(homNay, 3));
-  const cacKhoi = [buoiSang ? khoiLich(lich) : '', khoi('Quá hạn', qua), khoi('Hạn hôm nay', nay), buoiSang ? khoi('Đến hạn trong 3 ngày tới', sap) : ''].filter(Boolean);
+  const cacKhoi = [buoiSang ? khoiLich(lich) : '', khoi('Quá hạn', qua, TOI_DA_QUA_HAN), khoi('Hạn hôm nay', nay), buoiSang ? khoi('Đến hạn trong 3 ngày tới', sap) : ''].filter(Boolean);
   if (!cacKhoi.length) return '';
   if (buoiSang && luuY) cacKhoi.push(`Lưu ý từ tin mới:\n${luuY}`);
   return `${buoiSang ? `Bản tin sáng ${ngayNgan(homNay)}` : 'Việc còn mở cuối ngày'}\n\n${cacKhoi.join('\n\n')}`;
@@ -60,9 +64,9 @@ export async function banTinNgay(env, bayGio, { ep = false } = {}) {
     const sang = ep || gio === lg.nguong.gio_ban_tin;
     if (!lg.bat['ban-tin'] || (!sang && gio !== lg.nguong.gio_nhac_chieu)) continue;
     coGio = true;
-    const { results } = await env.CSDL.prepare(
-      `SELECT tieu_de, han_ngay, gio_hen, nguon FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND han_ngay IS NOT NULL`,
-    ).bind(tc.id).all();
+    const { results: dsMo } = await env.CSDL.prepare(`SELECT ${COT_HEN}, v.sao, v.uu_tien FROM ${TU_VIEC} WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'mo'`).bind(tc.id).all();
+    // Cuộc hẹn đã qua thì không còn gì để làm: bỏ khỏi bản tin và kế hoạch ngày trước khi cắt số dòng.
+    const viecMo = xepDeDoc(dsMo.filter((v) => !henDaQua(v, bayGio)), homNay);
     let luuY = '';
     if (sang) {
       try {
@@ -71,7 +75,7 @@ export async function banTinNgay(env, bayGio, { ep = false } = {}) {
       } catch { /* bỏ qua phân tích hỏng */ }
     }
     const lich = sang ? await lichHomNay(env, tc.id, homNay).catch((e) => { console.error('Lịch hôm nay lỗi', e); return null; }) : null;
-    let noiDung = dungBanTin(results, homNay, sang, luuY, lich);
+    let noiDung = dungBanTin(viecMo, homNay, sang, luuY, lich);
     if (sang) {
       const khoiClaude = await khoiClaudeDem(env, tc.id, bayGio).catch((e) => { console.error('Khối Claude đêm qua lỗi', e); return ''; });
       if (khoiClaude) noiDung = noiDung ? `${noiDung}\n\n${khoiClaude}` : `Bản tin sáng ${ngayNgan(homNay)}\n\n${khoiClaude}`;
@@ -82,13 +86,10 @@ export async function banTinNgay(env, bayGio, { ep = false } = {}) {
     // Kế hoạch trong ngày do AI lập; AI lỗi thì bản tin vẫn gửi như cũ.
     if (sang && noiDung) {
       try {
-        const [moRong, gn] = await Promise.all([
-          env.CSDL.prepare(`SELECT tieu_de, han_ngay, gio_hen, uu_tien FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' ORDER BY han_ngay IS NULL, han_ngay, gio_hen LIMIT 40`).bind(tc.id).all(),
-          ghiNhoChoAi(env, tc.id, results.map((v) => v.tieu_de).join(' ')),
-        ]);
+        const gn = await ghiNhoChoAi(env, tc.id, viecMo.filter((v) => v.han_ngay).map((v) => v.tieu_de).join(' '));
         const homQua = ngayVN(new Date(Date.parse(bayGio) - 86400000).toISOString());
         const nhatKy = [...(await nguCanhNgay(env, tc.id, homQua, 1200)), ...(await nguCanhNgay(env, tc.id, homNay, 600))];
-        const keHoach = await keHoachNgayAi(env, moRong.results, [...gn, ...nhatKy], homNay, { ngoai: await docTichHop(env, tc.id, 'ai'), tram: tramCodex(tc.id), hoSo: await docHoSo(env, tc.id) });
+        const keHoach = await keHoachNgayAi(env, viecMo.slice(0, 40), [...gn, ...nhatKy], homNay, { ngoai: await docTichHop(env, tc.id, 'ai'), tram: tramCodex(tc.id), hoSo: await docHoSo(env, tc.id) });
         if (keHoach) noiDung += `\n\nKế hoạch hôm nay:\n${keHoach}`;
       } catch (e) {
         console.error('Lập kế hoạch ngày lỗi', e);

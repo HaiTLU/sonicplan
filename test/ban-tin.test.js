@@ -2,7 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { docGoiY, loiNhacTachViec } from '../src/ai.js';
-import { dungBanTin, gioDayDuVN } from '../src/ban-tin.js';
+import { banTinNgay, dungBanTin, gioDayDuVN } from '../src/ban-tin.js';
+import { maHoa } from '../src/ma-hoa.js';
+import { d1, dungCsdl } from './csdl-thu.js';
 
 const viec = [
   { tieu_de: 'Nộp báo cáo', han_ngay: '2026-10-09', gio_hen: null },
@@ -26,6 +28,73 @@ test('nhắc 17h bỏ khối 3 ngày tới; không có gì thì không gửi', (
   assert.doesNotMatch(t, /3 ngày tới/);
   assert.equal(dungBanTin([{ tieu_de: 'x', han_ngay: '2026-12-01' }], '2026-10-11', true), '');
   assert.equal(dungBanTin([], '2026-10-11', false), '');
+});
+
+test('quá hạn: nêu tối đa 5 việc, có sao đứng trước, rồi việc mới trễ; số còn lại chỉ đếm', () => {
+  const ds = Array.from({ length: 8 }, (_, i) => ({ tieu_de: `Việc ${i + 1}`, han_ngay: `2026-10-0${i + 1}`, gio_hen: null, sao: i === 1 ? 1 : 0 }));
+  for (const sang of [true, false]) {
+    const t = dungBanTin(ds, '2026-10-11', sang);
+    assert.deepEqual(t.split('\n').filter((d) => d.startsWith('- ')).map((d) => d.replace(/ \(hạn.*/, '')), ['- Việc 2', '- Việc 8', '- Việc 7', '- Việc 6', '- Việc 5', '- và 3 việc khác, xem trang Việc']);
+    assert.match(t, /Quá hạn \(8\):/);
+  }
+  assert.doesNotMatch(dungBanTin(ds.slice(0, 5), '2026-10-11', true), /việc khác/);
+});
+
+// Bản tin chạy thật trên cơ sở dữ liệu thử; AI và Telegram là bản giả. Trả { tin: chữ đã gửi Telegram, ai: chữ đã đưa AI lập kế hoạch ngày }.
+async function guiThu(luc, ds) {
+  const db = dungCsdl();
+  const khoa = Buffer.alloc(32, 7).toString('base64');
+  db.exec("INSERT INTO to_chuc (id, ten, tao_luc) VALUES ('t', 'T', '2026-01-01')");
+  const dat = db.prepare('INSERT INTO cai_dat (to_chuc_id, khoa, gia_tri) VALUES (?, ?, ?)');
+  dat.run('', 'telegram_bot', await maHoa({ token: '123456:abc', ten: 'bot' }, khoa));
+  dat.run('t', 'telegram_chat_id', '99');
+  ds.forEach((v, i) => {
+    db.prepare(`INSERT INTO viec (id, to_chuc_id, tieu_de, trang_thai, han_ngay, gio_hen, buoi, nguon, sao, tin_nhan_id, tao_luc, cap_nhat_luc) VALUES (?, 't', ?, 'mo', ?, ?, ?, 'zalo', ?, ?, ?, 'x')`)
+      .run(i + 1, v.ten, v.han ?? null, v.gio ?? null, v.buoi ?? null, v.sao ? 1 : 0, v.goc ? i + 1 : null, v.tao || '2026-12-01T00:00:00.000Z');
+    if (v.goc) db.prepare(`INSERT INTO tin_nhan (id, to_chuc_id, nguon, ma_goc, noi_dung, thoi_diem, tao_luc) VALUES (?, 't', 'zalo', ?, ?, 'x', 'x')`).run(i + 1, `g${i}`, v.goc);
+    if (v.mo_lai) db.prepare(`INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, luc) VALUES ('t', ?, 'mo_lai', ?)`).run(i + 1, v.mo_lai);
+  });
+  const tin = [];
+  const ai = [];
+  const env = { CSDL: d1(db), KHOA_MA_HOA: khoa, AI: { run: async (_m, o) => { ai.push(o.messages.at(-1).content); return { response: '- Làm việc này trước' }; } } };
+  const that = globalThis.fetch;
+  globalThis.fetch = async (u, o) => { tin.push(JSON.parse(o.body).text || ''); return new Response('{"ok":true,"result":{}}'); };
+  try { await banTinNgay(env, luc); } finally { globalThis.fetch = that; }
+  return { tin: tin.join('\n===\n'), ai: ai.join('\n===\n') };
+}
+const H17 = '2026-12-14T10:00:00.000Z';
+const H8 = '2026-12-14T01:00:00.000Z';
+
+test('17h: cuộc hẹn đã qua không hiện nữa; việc phải làm cùng giờ, cuộc hẹn tối và hạn chót vẫn hiện', async () => {
+  const { tin } = await guiThu(H17, [
+    { ten: 'Họp giao ban', han: '2026-12-14', gio: '09:00' },
+    { ten: 'Dự lễ khai giảng', han: '2026-12-14', buoi: 'sang' },
+    { ten: 'Nộp báo cáo quý', han: '2026-12-14', gio: '09:00' },
+    { ten: 'Gặp anh Bình', han: '2026-12-14', gio: '19:00' },
+    { ten: 'Có mặt ở hội trường', han: '2026-12-14', gio: '15:00', goc: 'Mọi người có mặt trước 15h nhé' },
+    { ten: 'Họp nhóm mở lại', han: '2026-12-14', gio: '08:00', mo_lai: '2026-12-14T05:00:00.000Z' },
+  ]);
+  assert.doesNotMatch(tin, /Họp giao ban|Dự lễ/);
+  for (const ten of ['Nộp báo cáo quý', 'Gặp anh Bình', 'Có mặt ở hội trường', 'Họp nhóm mở lại']) assert.match(tin, new RegExp(ten));
+  assert.match(tin, /Hạn hôm nay \(4\)/);
+  assert.equal((await guiThu(H17, [{ ten: 'Họp giao ban', han: '2026-12-14', gio: '09:00' }])).tin, '', 'chỉ còn cuộc hẹn đã qua thì không gửi tin');
+});
+
+test('8h: cuộc hẹn hôm trước không nằm ở Quá hạn, không vào kế hoạch ngày; việc hôm nay đứng đầu, không bị việc trễ đẩy ra', async () => {
+  const { tin, ai } = await guiThu(H8, [
+    ...Array.from({ length: 45 }, (_, i) => ({ ten: `Việc trễ ${i + 1}`, han: '2026-12-10' })),
+    { ten: 'Tập gym với Dũng', han: '2026-12-13', gio: '18:30' },
+    { ten: 'Việc chưa có hạn' },
+    { ten: 'Soạn đề cương', han: '2026-12-14' },
+    { ten: 'Họp khoa', han: '2026-12-14', gio: '14:00' },
+    { ten: 'Ký hợp đồng', han: '2026-12-16' },
+  ]);
+  assert.doesNotMatch(tin + ai, /Tập gym/);
+  assert.match(tin, /Quá hạn \(45\):/);
+  assert.match(tin, /Kế hoạch hôm nay:\n- Làm việc này trước/);
+  const dong = ai.split('\n').filter((d) => /^- .* \| hạn /.test(d));
+  assert.equal(dong.length, 40);
+  assert.deepEqual(dong.slice(0, 2).map((d) => d.split(' |')[0]).sort(), ['- Họp khoa', '- Soạn đề cương']);
 });
 
 test('giờ Việt Nam dạng HH:mm dd/MM', () => {
