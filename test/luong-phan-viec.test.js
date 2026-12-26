@@ -100,6 +100,21 @@ test('buổi: API sửa việc kiểm giá trị, đặt giờ thì bỏ buổi 
   assert.deepEqual({ ...db.prepare('SELECT buoi, can_dong_bo FROM viec WHERE id = ?').get(id) }, { buoi: 'sang', can_dong_bo: 1 });
 });
 
+test('sửa hạn của việc máy đọc nhầm năm: hạn gốc trước ngày tạo việc thì lấy theo hạn mới; hạn gốc đúng thì giữ', async () => {
+  const { suaViec } = await import('../src/api/viec.js');
+  const thu = async (goc, moi) => {
+    const { db, env } = moiTruong();
+    const id = themDong(db, goc);
+    db.prepare("UPDATE viec SET tao_luc = '2026-10-10T18:30:00.000Z' WHERE id = ?").run(id); // 01:30 ngày 11/10 giờ Việt Nam
+    assert.equal((await suaViec(env, 'tc1', id, { ghi_chu: 'x', han_ngay: moi })).status, 200);
+    return db.prepare('SELECT han_ngay, han_goc FROM viec WHERE id = ?').get(id);
+  };
+  assert.deepEqual({ ...(await thu('2026-01-08', '2027-01-08')) }, { han_ngay: '2027-01-08', han_goc: '2027-01-08' });
+  assert.deepEqual({ ...(await thu('2026-10-11', '2026-10-20')) }, { han_ngay: '2026-10-20', han_goc: '2026-10-11' }, 'hạn gốc đúng ngày tạo là hạn thật');
+  assert.deepEqual({ ...(await thu('2026-01-08', '2026-01-09')) }, { han_ngay: '2026-01-09', han_goc: '2026-01-08' }, 'hạn mới cũng nằm trước ngày tạo thì không coi là sửa đọc nhầm');
+  assert.deepEqual({ ...(await thu('2026-01-08', '')) }, { han_ngay: null, han_goc: '2026-01-08' });
+});
+
 test('tin báo việc mới mang luôn nhóm và bước tiếp từ gợi ý', () => {
   const ghiChu = 'Zalo Lan\n\n[Gợi ý] Nhóm 2: AI chuẩn bị, bạn quyết định. Cần duyệt.\n1. Đọc báo giá\n2. Trả lời';
   assert.equal(dongViecMoi({ tieu_de: 'Xem báo giá', han_ngay: '2026-10-15', gio_hen: '14:00', ghi_chu: ghiChu }), '- Xem báo giá (hạn 15/10 14:00): AI chuẩn bị, bạn quyết định. Bước tiếp: Đọc báo giá');

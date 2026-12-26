@@ -141,6 +141,11 @@ export async function suaViec(env, tc, id, than) {
   if (['tieu_de', 'han_ngay', 'gio_hen', 'buoi', 'ghi_chu', 'mau', 'du_an_id'].some((c) => c in k.viec)) gan.push('can_dong_bo = 1');
   // Người dùng tự đặt hạn mới hoặc mở lại việc: bỏ số lần máy tự dời (chỉ còn ở việc cũ, trước 26/12/2026).
   if ('han_ngay' in k.viec || k.viec.trang_thai === 'mo') gan.push('so_lan_doi = 0');
+  // Hạn gốc nằm trước ngày tạo việc là do máy đọc nhầm (hay quên sang năm mới): lấy theo hạn vừa sửa để chỉ số đúng hạn không lệch.
+  if (k.viec.han_ngay) {
+    const moi = `?${cot.indexOf('han_ngay') + 3}`;
+    gan.push(`han_goc = CASE WHEN han_goc < date(tao_luc, '+7 hours') AND ${moi} >= date(tao_luc, '+7 hours') THEN ${moi} ELSE han_goc END`);
+  }
   const giaTri = cot.map((c) => k.viec[c]);
   if (k.viec.trang_thai) gan.push(`xong_luc = ${k.viec.trang_thai === 'xong' ? `?${cot.length + 3}` : 'NULL'}`);
   const kq = await env.CSDL.prepare(
