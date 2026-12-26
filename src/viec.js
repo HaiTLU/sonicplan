@@ -288,9 +288,9 @@ export async function themViec(env, toChucId, viec, { tinNhanId = null, boQuaTru
       trung = null;
     }
     // Người khác nhờ thì báo kèm nút hoàn tác. Cùng một người nhắc lại việc cũ thì chỉ ghi vào lịch sử việc.
-    const baoGop = async (doi = null) => {
+    const baoGop = async () => {
       if (!tinNhanId || (await cungNguoiNhac(env, toChucId, tinNhanId, trung.tin_nhan_id))) return;
-      await ghiMayGop(env, toChucId, trung, viec, { nguoi, doi, tinNhanId, duAnId, duAnCach, nguon }).catch((e) => console.error('Ghi việc máy gộp lỗi', e));
+      await ghiMayGop(env, toChucId, trung, viec, { nguoi, tinNhanId, duAnId, duAnCach, nguon }).catch((e) => console.error('Ghi việc máy gộp lỗi', e));
     };
     if (trung?.trang_thai === 'xong') {
       // Bỏ tin mới vì việc vừa xong: để lại dấu trong lịch sử việc cũ, người dùng còn thấy tin đã đến.
@@ -311,7 +311,7 @@ export async function themViec(env, toChucId, viec, { tinNhanId = null, boQuaTru
       } else {
         await ghiSuKien(env, toChucId, trung.id, 'tin_trung', `Tin mới nhắc lại việc này: ${viec.tieu_de}`, tinNhanId).catch(() => {});
       }
-      await baoGop(doi);
+      await baoGop();
       return { id: trung.id, trung: true, doi_han: Boolean(doi), viec_cu: trung.tieu_de, luc: doi || { han_ngay: trung.han_ngay, gio_hen: trung.gio_hen, buoi: trung.buoi } };
     }
     nghi ||= timNghiTrung(viec.tieu_de, ungVien, cungNguon, duAnId);

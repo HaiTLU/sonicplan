@@ -14,7 +14,7 @@ import { docCaiDat, ghiCaiDat, ghiTinHieu } from './hop-tin.js';
 import { dongBoKho } from './kho.js';
 import { quetHop } from './ghi-am-hop.js';
 import { nhacViec } from './nhac-viec.js';
-import { LA_MAY, VI_SAO_DU_AN } from './may-tu-lam.js';
+import { LA_MAY, TACH_TU_GOP, VI_SAO_DU_AN } from './may-tu-lam.js';
 import { bamNutDuocChua, baoToChuc, baoToChucNut } from './telegram.js';
 import { docTichHop } from './tich-hop.js';
 import { bam, cat, congNgay, gioVN, ngayVN } from './tien-ich.js';
@@ -249,7 +249,7 @@ export const CAC_TAC_VU = {
       const moc = (await docCaiDat(env, tc.id, 'bao_viec_luc')) || new Date(Date.now() - 3600000).toISOString();
       // Chỉ lấy tới giờ chạy: dòng ghi trong lúc tác vụ đang chạy để lượt sau báo, khỏi báo hai lần.
       const [{ results }, { results: may }] = await env.CSDL.batch([
-        env.CSDL.prepare(`SELECT ${COT_HEN}, v.ghi_chu, v.du_an_id, ${CO_NGHI_TRUNG} AS nghi_trung FROM ${TU_VIEC} WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'mo' AND v.tao_luc > ?2 AND v.tao_luc <= ?3 ORDER BY v.id`).bind(tc.id, moc, bayGio),
+        env.CSDL.prepare(`SELECT ${COT_HEN}, v.ghi_chu, v.du_an_id, ${CO_NGHI_TRUNG} AS nghi_trung FROM ${TU_VIEC} WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'mo' AND v.tao_luc > ?2 AND v.tao_luc <= ?3 AND NOT ${TACH_TU_GOP} ORDER BY v.id`).bind(tc.id, moc, bayGio),
         env.CSDL.prepare(`SELECT id, loai, tieu_de, du_lieu FROM de_xuat_tro_ly WHERE to_chuc_id = ?1 AND ${LA_MAY} AND trang_thai = 'duyet' AND tao_luc > ?2 AND tao_luc <= ?3 ORDER BY id`).bind(tc.id, moc, bayGio),
       ]);
       const moi = results.filter((v) => !henDaQua(v, bayGio)); // tin về muộn: cuộc hẹn đã qua giờ thì không còn gì để làm

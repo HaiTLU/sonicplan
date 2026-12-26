@@ -3,6 +3,7 @@
 // Báo ở tin mỗi giờ (tác vụ bao-viec-moi) và trang Trợ lý. Nút Hoàn tác chạy ở src/de-xuat-tro-ly.js, khi đó dòng thành "bo".
 // Tệp này không import viec.js và de-xuat-tro-ly.js, vì hai tệp đó dùng nó.
 import { tenHien } from './nguoi.js';
+import { ngayNgan } from './viec-tre.js';
 
 // --- Câu xác nhận của người nhờ -------------------------------------------
 // Chỉ tính khi cả tin là lời xác nhận kèm lời chào, cảm ơn, chữ ký: thêm một ý khác ("còn danh sách K35 anh gửi nốt") là chưa rõ.
@@ -50,6 +51,8 @@ export function hopTenViec(loai, tieuDe) {
 
 // --- Ghi việc máy đã làm ---------------------------------------------------
 export const LA_MAY = "khoa LIKE 'may:%'"; // điều kiện SQL trên de_xuat_tro_ly
+// Việc v do người dùng bấm Hoàn tác một lần gộp mà có: cùng tin, cùng tên với việc đã gộp.
+export const TACH_TU_GOP = "EXISTS (SELECT 1 FROM de_xuat_tro_ly g WHERE g.to_chuc_id = v.to_chuc_id AND g.khoa LIKE 'may:gop:%' AND json_extract(g.du_lieu, '$.tin_nhan_id') = v.tin_nhan_id AND json_extract(g.du_lieu, '$.moi.tieu_de') = v.tieu_de)";
 export const VI_SAO_DU_AN = { ten: 'tin nêu tên dự án', cuoc: 'theo cuộc trò chuyện', ai: 'AI đoán, anh xem lại' };
 
 // Một dòng cho mỗi lần làm (mã ngẫu nhiên trong khóa), nên đóng, hoàn tác rồi đóng lại vẫn có hai dòng. dieuKien: điều kiện SQL trên việc, sai thì không ghi.
@@ -65,16 +68,26 @@ export async function ghiMayXepDuAn(env, tc, viecId, tieuDe, duAnId, cach) {
   if (da) await cauGhiMay(env, tc, { loai: 'may_xep_du_an', viecId, tieuDe: `Xếp "${tieuDe}" vào dự án ${da.ten} (${VI_SAO_DU_AN[cach]})`, duLieu: { viec: tieuDe, du_an_id: duAnId, du_an: da.ten, cach } }, new Date().toISOString()).run();
 }
 
-// trung: việc giữ lại, đọc trước khi gộp. viec: việc đáng lẽ được tạo, giữ đủ để tạo lại khi hoàn tác. doi: hạn, giờ mới mà tin này đã đặt cho việc giữ lại.
-// dong_han: tin này làm mất ("bo") hay thêm ("them") dòng ghi hạn chót của việc giữ lại.
-export async function ghiMayGop(env, tc, trung, viec, { nguoi, doi, tinNhanId, duAnId, duAnCach, nguon }) {
+// Hạn, giờ, buổi và dấu hạn chót của một việc: [hạn, giờ, buổi, có dòng "[Hạn chót]"].
+export async function docLuc(env, tc, viecId) {
+  const v = await env.CSDL.prepare("SELECT han_ngay, gio_hen, buoi, COALESCE(ghi_chu, '') LIKE '%[Hạn chót]%' AS han_chot FROM viec WHERE id = ?1 AND to_chuc_id = ?2").bind(viecId, tc).first();
+  return v && [v.han_ngay, v.gio_hen, v.buoi, v.han_chot];
+}
+const chuLuc = ([han, gio, buoi]) => (han ? [gio || { sang: 'sáng', chieu: 'chiều', ca_ngay: 'cả ngày' }[buoi], ngayNgan(han)].filter(Boolean).join(' ') : '');
+
+// trung: việc giữ lại, đọc trước khi gộp. viec: việc đáng lẽ được tạo, giữ đủ để tạo lại khi hoàn tác. Tin này làm đổi hạn, giờ hay dòng hạn chót của việc
+// giữ lại thì ghi cả giá trị trước (cu) và sau (da_doi) để hoàn tác, và nêu giờ cũ, giờ mới ở dòng báo để người dùng có căn cứ mà bấm.
+export async function ghiMayGop(env, tc, trung, viec, { nguoi, tinNhanId, duAnId, duAnCach, nguon }) {
   const ten = nguoi === 'Tôi' ? 'anh' : tenHien(nguoi) || 'không rõ';
-  const dongHan = viec.hen_ro && trung.han_chot ? 'bo' : viec.han_chot && !trung.han_chot ? 'them' : null;
+  const cu = [trung.han_ngay, trung.gio_hen, trung.buoi, trung.han_chot];
+  const daDoi = await docLuc(env, tc, trung.id);
+  const [tu, sang] = [chuLuc(cu), chuLuc(daDoi)];
+  const doiLuc = !sang || tu === sang ? '' : tu ? `, đổi từ ${tu} sang ${sang}` : `, đặt hạn ${sang}`;
   const moi = Object.fromEntries(['tieu_de', 'ghi_chu', 'han_ngay', 'gio_hen', 'buoi', 'nhom', 'uu_tien', 'han_chot'].filter((c) => viec[c]).map((c) => [c, viec[c]]));
   await cauGhiMay(env, tc, {
     loai: 'may_gop', viecId: trung.id,
-    tieuDe: trung.trang_thai === 'xong' ? `Không thêm việc từ tin của ${ten}, vì "${trung.tieu_de}" vừa xong` : `Gộp tin của ${ten} vào việc "${trung.tieu_de}"`,
-    duLieu: { viec: trung.tieu_de, moi, tin_nhan_id: tinNhanId, du_an_id: duAnId, du_an_cach: duAnCach, nguon, ...(dongHan ? { dong_han: dongHan } : {}), ...(doi ? { cu: [trung.han_ngay, trung.gio_hen, trung.buoi], da_doi: [doi.han_ngay, doi.gio_hen, doi.buoi ?? null] } : {}) },
+    tieuDe: trung.trang_thai === 'xong' ? `Không thêm việc từ tin của ${ten}, vì "${trung.tieu_de}" vừa xong` : `Gộp tin của ${ten} vào việc "${trung.tieu_de}"${doiLuc}`,
+    duLieu: { viec: trung.tieu_de, moi, tin_nhan_id: tinNhanId, du_an_id: duAnId, du_an_cach: duAnCach, nguon, ...(cu.join() === daDoi.join() ? {} : { cu, da_doi: daDoi }) },
   }, new Date().toISOString()).run();
 }
 
