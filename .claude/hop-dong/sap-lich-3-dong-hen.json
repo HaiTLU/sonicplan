@@ -1,0 +1,28 @@
+{
+  "id": "sap-lich-3-dong-hen",
+  "muc_dich": "PM 26/12/2026: cuộc hẹn đã qua tự đóng ở đúng ngày giờ thật, không báo; việc trễ quá 7 ngày không ai động tới vào Để sau, không tính là xong; bản tin 8h hỏi tối đa 5 việc quá hạn kèm ngày đề nghị và nút; thứ Hai liệt kê Để sau",
+  "duong_dan_duoc_sua": [
+    "src/*",
+    "test/*",
+    "public/*",
+    "migrations/*",
+    "scripts/kiem-tro-nang.mjs",
+    "CHANGELOG.md",
+    "DECISIONS.md",
+    "spec.md"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 15,
+    "phut": 90,
+    "loai": "lon"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-26T07:50:19"
+}

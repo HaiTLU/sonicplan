@@ -23,6 +23,11 @@ Memory của PM chuyển từ ThangLong_KB sang kho second-brain (18/10/2026). C
 - Lịch Google: sửa tên hay đổi dự án của việc không còn rút cuộc họp dài xuống 30 phút; dời giờ, dời ngày thì giữ nguyên độ dài. Sự kiện vừa bị xóa trên Lịch thì không ghi đè.
 - Việc người dùng mở lại không bị đóng lần nữa: Google Tasks được mở lại theo, và bước dọn 23h bỏ qua sự kiện đã mở lại từ giờ hẹn trở đi. Bấm Dời trên Telegram khi việc đã đóng thì mở lại rồi mới đặt ngày.
 - Sửa hạn của việc mà máy đọc nhầm năm thì hạn gốc theo hạn vừa sửa.
+- Cuộc hẹn đã qua được máy tự đóng 3 giờ sau giờ hẹn (hẹn theo buổi: 3 giờ sau khi hết buổi), ghi đúng ngày giờ đã diễn ra, không nhắn. Sự kiện vẫn ở lại Lịch Google; sự kiện dời sang giờ chưa tới thì việc mở lại. Chạy ở bước dọn 23h và ngay trước bản tin 8h, 17h.
+- Mục Để sau (migration 0061, cột `viec.de_sau_luc`): việc trễ quá 7 ngày mà không ai động tới thì rời mọi danh sách và con số hằng ngày, vẫn mở, không tính là xong. Không cất việc gắn sao và việc đã giao còn hẹn hỏi lại. Sửa hạn, gắn sao, bắt đầu làm, hẹn hỏi lại hoặc có tin mới nhắc tới thì việc tự quay lại. Cất và đưa về bằng tay ở cột Để sau của trang Việc hoặc qua MCP (`de_sau`).
+- Bản tin 8h có thêm một tin hỏi tối đa 5 việc quá hạn, mỗi việc một ngày đề nghị và nút Đồng ý, Xong, Bỏ; sáng sau hỏi các việc chưa hỏi trước, không bấm thì hạn giữ nguyên. Bản tin 17h chỉ nêu việc hôm nay và số việc quá hạn, hết việc hôm nay thì không gửi.
+- Sáng thứ Hai liệt kê việc mới vào Để sau, mỗi việc có nút Giữ kèm hạn và nút Bỏ; báo cáo tuần ghi số việc trong Để sau và số việc chưa có hạn mà quá 7 ngày không ai động tới.
+- Tin Telegram nêu nhiều việc: bấm nút của một việc thì chỉ gỡ nút của việc đó. Ngày ghi trên nút của tin cũ đã qua thì tính lại và nói rõ.
 - MCP: `sonicplan_ds_tin` trả kèm tệp của từng tin, thêm `co_tep` và `truoc_id` (lật trang). Đường mới `GET /nhan/mcp/tep/<id>` để hoalac và mr tải tệp đính kèm: mã chỉ nhận ở header Bearer, chỉ tệp của đúng tổ chức và tin chưa ẩn, có ghi nhật ký truy cập (PM duyệt 22/12/2026).
 - Trạm 1.5.3: lượt hỏi trạm Claude dừng theo hạn phòng chờ (trừ 5 giây, trần 5 phút) như Codex, để máy chủ bỏ lượt thì trạm nhả khe Claude, không chặn hỏi đáp và quét đề xuất.
 - Tách việc có dự phòng trạm Claude (thầy chọn 21/12/2026): Codex hỏng nhanh hoặc đang tạm dừng thì hỏi trạm Claude trước khi xuống khóa API và Workers AI.

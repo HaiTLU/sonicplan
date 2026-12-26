@@ -30,9 +30,9 @@ Cập nhật 13/12/2026, viết lại từ mã đang chạy. Thêm hay đổi t�
 |---|---|---|---|
 | CN1 | Nhận tin Zalo, thư Gmail về một hộp | Cùng một tin gửi hai lần chỉ lưu một; tin thiếu mã đúng thì bị từ chối | Sai mã thư: `test/nhan-thu-http.test.js`. Tin trùng, sai mã Zalo: chưa có |
 | CN2 | AI tách việc từ tin | Việc giống việc đang mở được gắn cờ nghi trùng; hết hạn mức AI thì không gọi tiếp | `test/chong-trung-viec.test.js`, `test/het-han-muc-ai.test.js` |
-| CN3 | Quản lý việc theo hạn, dự án, thứ tự | Máy không tự đổi hạn việc nào; chạy lượt 23 giờ hai đêm liền thì hạn, giờ, dấu đã nhắc giữ nguyên | `test/luong-phan-viec.test.js` |
+| CN3 | Quản lý việc theo hạn, dự án, thứ tự | Máy không tự đổi hạn việc nào; chạy lượt 23 giờ hai đêm liền thì hạn, giờ giữ nguyên. Cuộc hẹn đã qua tự đóng ở đúng ngày giờ thật; việc trễ quá 7 ngày không ai động tới thì vào Để sau, không tính là xong | `test/luong-phan-viec.test.js`, `test/dong-hen.test.js`, `test/de-sau.test.js` |
 | CN4 | Đồng bộ Lịch Google hai chiều, lịch `.ics` | Lỗi đồng bộ hiện ở trang Kết nối; mã lịch sai trả 404; sửa việc không làm đổi giờ hay độ dài sự kiện | Đồng bộ: `test/google-lich.test.js`, `test/dong-bo-lich-loi.test.js`, `test/dong-bo-viec.test.js`. Lỗi hiện ở trang Kết nối, mã lịch sai: chưa có |
-| CN5 | Telegram: bản tin sáng, nhắc việc, nút Xong, Dời, Bỏ | Không gửi trong giờ yên lặng; bấm nút thì việc đổi đúng và có nhật ký | Giờ yên lặng: `test/luong.test.js`. Nút bấm: `test/rut-kinh-nghiem.test.js` |
+| CN5 | Telegram: bản tin sáng, nhắc việc, nút Xong, Dời, Bỏ, Đồng ý ngày đề nghị | Không gửi trong giờ yên lặng; bấm nút thì việc đổi đúng và có nhật ký; mỗi sáng hỏi tối đa 5 việc quá hạn | Giờ yên lặng: `test/luong.test.js`. Nút bấm: `test/rut-kinh-nghiem.test.js`, `test/viec-tre.test.js` |
 | CN6 | Gửi Zalo khi người dùng bấm | Chỉ chủ tổ chức gửi được; quá 20 lần trong 10 phút thì từ chối; lệnh chờ quá 3 phút thì bỏ | `test/zalo-gui.test.js` |
 | CN7 | Báo khi Zalo mất tín hiệu | Quá ngưỡng giờ thì báo một lần, nhắc lại mỗi ngày, có tín hiệu thì thôi | `test/canh-zalo.test.js` |
 | CN8 | Ghi nhớ và lời dặn AI học được | Lời dặn chỉ dùng sau khi chủ tổ chức duyệt | `test/vong-hoc-tap.test.js` |
