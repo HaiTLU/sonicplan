@@ -93,6 +93,8 @@ test('loại câu phải hợp với tên việc: "nhận được rồi" chỉ 
   for (const t of ['Gửi danh mục cho chị Hoa duyệt rồi đặt mua', 'Gửi danh mục cho chị Hoa duyệt rồi báo kho', 'Gửi chị Hoa hồ sơ, sau đó đặt lịch họp', 'Soạn công văn rồi gửi chị Hoa rồi lưu hồ sơ']) for (const loaiCau of ['nhan', 'thay']) assert.equal(hopTenViec(loaiCau, t), false, `${t}: gửi xong còn bước nữa`);
   assert.equal(hopTenViec('thay', 'Mở quyền truy cập web cho Dũng'), true);
   assert.equal(hopTenViec('thay', 'Gửi lại đường dẫn cho Dũng'), true);
+  for (const t of ['Sửa lỗi đăng nhập giúp chị Hoa', 'Xử lý lỗi trang mượn sách', 'Tạo tài khoản thư viện cho chị Hoa', 'Đổi mật khẩu web cho Dũng', 'Thêm chị Hoa vào nhóm Drive', 'Hỗ trợ chị Hoa vào thư mục chung', 'Khôi phục tệp cho chị Hoa']) assert.equal(hopTenViec('thay', t), true, t);
+  for (const t of ['Sửa hợp đồng cho chị Hoa', 'Sửa danh sách lớp A theo góp ý', 'Xử lý đơn của chị Hoa', 'Đổi lịch trực giúp chị Hoa', 'Thêm hai mục vào báo cáo', 'Hỗ trợ chị Hoa soạn báo cáo', 'Tạo danh sách lớp A']) assert.equal(hopTenViec('thay', t), false, `${t}: mới mở được tệp, việc chưa làm`);
   for (const t of ['Rà soát danh mục', 'Kiểm tra số liệu mượn sách giúp chị Hoa', 'Cập nhật số liệu mượn sách']) assert.equal(hopTenViec('thay', t), false, `${t}: mới mở được tệp, việc chưa làm`);
   assert.equal(hopTenViec('xong', 'Rà soát danh mục'), true);
 });
@@ -106,8 +108,9 @@ test('câu nêu món đồ thì tên việc phải có đúng món đó, và ch�
 // Tên việc có chữ "báo cáo" chưa đủ: "Gửi góp ý báo cáo" là gửi góp ý, "Nhắn chị Hoa gửi báo cáo" là chị Hoa gửi.
 test('nhận được tệp thì chưa phải là đã nhận bản cứng', () => {
   const hop = (ten, chu) => { const { loai: l, vat, cau } = cauXacNhan(chu); return hopTenViec(l, ten, vat, cau); };
-  for (const c of ['Cô nhận được file rồi nhé', 'Cô xem được link rồi nhé', 'Cô nhận được tệp rồi nhé']) {
-    assert.deepEqual([hop('Gửi bản cứng hợp đồng cho cô Hoa', c), hop('Gửi hợp đồng bản giấy cho cô Hoa', c), hop('Gửi hợp đồng cho cô Hoa', c)], [false, false, true], c);
+  for (const c of ['Cô nhận được file rồi nhé', 'Cô xem được link rồi nhé', 'Cô nhận được tệp rồi nhé', 'Cô xem được rồi nhé', 'Cô mở được rồi nhé', 'Cô tải được rồi nhé']) {
+    for (const t of ['Gửi bản cứng hợp đồng cho cô Hoa', 'Gửi hợp đồng bản giấy cho cô Hoa', 'Gửi hợp đồng bản in cho cô Hoa', 'Gửi hợp đồng bản chính cho cô Hoa', 'Gửi hồ sơ giấy cho cô Hoa', 'Gửi hợp đồng có dấu đỏ cho cô Hoa']) assert.equal(hop(t, c), false, `${t} | ${c}`);
+    assert.equal(hop('Gửi hợp đồng cho cô Hoa', c), true, c);
   }
   assert.equal(hop('Gửi bản cứng hợp đồng cho cô Hoa', 'Cô nhận được bản cứng rồi nhé'), true);
   assert.equal(hop('Gửi bản cứng hợp đồng cho cô Hoa', 'Cô nhận được rồi nhé'), true);
@@ -493,6 +496,15 @@ test('gộp: cùng cuộc trò chuyện là nhắc lại việc cũ, chỉ ghi l
   await m.nhan({ noi: 'Em nhớ mai gửi lại bản đã ký nhé' }, VIEC_MOI({ han_ngay: MAI }));
   assert.equal(m.suKien(v, 'tin_trung').length, 1);
   assert.equal(m.may().length, 0);
+});
+
+test('gộp: người dùng đáp trong nhóm về việc vừa xong thì vẫn báo, vì lời nhờ của người thứ hai không còn việc nào giữ', async () => {
+  for (const [ten, trangThai, cuoc, bao] of [['việc cũ còn mở', 'mo', 'nhom:1', 0], ['việc cũ đã xong', 'xong', 'nhom:1', 1], ['việc cũ đã xong, nhắn riêng', 'xong', 'ca-nhan:an', 0]]) {
+    const m = moiTruong();
+    m.viec({ ten: 'Gửi lại bản đã ký', cuoc, nhom: cuoc === 'nhom:1' ? 'Tổ kho sách' : null, nguoi: 'An', tt: trangThai });
+    await m.nhan({ cuoc, nhom: cuoc === 'nhom:1' ? 'Tổ kho sách' : null, nguoi: 'Tôi', noi: 'Vâng để anh gửi lại bản đã ký' }, VIEC_MOI());
+    assert.deepEqual([m.theoTen('Gửi lại bản đã ký').length, m.may().length], [1, bao], ten);
+  }
 });
 
 // Trước đây cùng tiêu đề thư hay cùng tên nhóm đã tính là cùng một người: lời nhờ của người thứ hai mất mà không ai biết.

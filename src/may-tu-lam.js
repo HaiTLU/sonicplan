@@ -83,10 +83,13 @@ export const chiLichSu = (chu) => /^\[chat\.sticker\]/.test(String(chu)) || Stri
 // "Nhận được rồi" chỉ nói về việc gửi, trả, báo; "vào được rồi", "thấy rồi" nói thêm về việc mở quyền, sửa lỗi. Việc rà soát, kiểm tra, cập nhật, theo dõi thì
 // không: mới mở được tệp chưa phải là việc đã làm. Gửi xong còn bước nữa ("Gửi danh mục cho cô Hoa duyệt rồi đặt mua") cũng không.
 const GUI = 'gửi|gởi|chuyển|cấp|cung cấp|đưa|trả|nộp|bàn giao|chia sẻ|phản hồi|báo|thông báo|nhắn';
-const MO = 'mở|tạo|sửa|xử lý|khắc phục|hỗ trợ|đổi|thêm|cài|khôi phục|bật|phân quyền';
+const MO_LUON = 'mở|khắc phục|cài|khôi phục|bật|phân quyền';
+const MO_NEU = 'tạo|sửa|xử lý|hỗ trợ|đổi|thêm'; // chỉ khi là việc mở quyền, sửa lỗi: "Sửa hợp đồng" mà người ta "xem được rồi" thì mới là mở được tệp
+const MO = `${MO_LUON}|${MO_NEU}`;
+const CAN_VAO = 'lỗi|quyền|truy cập|đăng nhập|tài khoản|mật khẩu|link|đường dẫn|web|website|drive|phần mềm|ứng dụng|vào (?:nhóm|thư mục|hệ thống)';
 const GUI_SAU = '(?:gửi|chuyển|trả|báo(?! (?:cáo|giá)))(?!\\p{L})'; // "và báo cô Hoa" là gửi đi, "và báo cáo", "và báo giá" là thêm một món
 const VIEC_GUI = new RegExp(`^(?:${GUI}|(?!(?:${GUI})(?!\\p{L})).*(?<!\\p{L})(?:rồi|và) ${GUI_SAU})(?!\\p{L}|.*(?<!\\p{L})(?:rồi|sau đó)(?!\\p{L}))`, 'u');
-const VIEC_MO = new RegExp(`^(?:${MO})(?!\\p{L})`, 'u');
+const VIEC_MO = new RegExp(`^(?:(?:${MO_LUON})(?!\\p{L})|(?:${MO_NEU})(?!\\p{L}).*(?<!\\p{L})(?:${CAN_VAO})(?!\\p{L}))`, 'u');
 const NHIEU_MON = new RegExp(`[,;&+]|(?<!\\p{L})(?:và(?! ${GUI_SAU})|kèm|cùng)(?!\\p{L})`, 'u');
 // Câu có nêu món đồ thì đó phải là món việc ấy gửi, và là món duy nhất. Món được gửi đứng đầu cụm sau động từ, trước nó chỉ có "lại", người nhận, "file", "bản
 // sửa": "Gửi góp ý báo cáo" là gửi góp ý, "Nhắn cô Hoa gửi báo cáo" là cô Hoa gửi. Riêng "bản cứng", "bản scan" là dạng của món đứng trước nó.
@@ -101,13 +104,14 @@ function laMonGui(tieuDe, vat) {
   const dau = ten.toLowerCase().indexOf(gonChu(vat));
   return dau >= 0 && (LA_DANG_BAN.test(vat) || TRUOC_MON.test(ten.slice(0, dau + 1)));
 }
-// cau: câu xác nhận. "Nhận được file rồi" nói về bản mềm, việc gửi bản cứng thì vẫn còn.
-const BAN_MEM = /(?<!\p{L})(?:file|tệp|link|đường dẫn)(?!\p{L})/iu;
+// cau: câu xác nhận. "Nhận được file rồi", "xem được rồi" nói về bản mềm, việc gửi bản giấy thì vẫn còn.
+const BAN_MEM = /(?<!\p{L})(?:file|tệp|link|đường dẫn|(?:xem|mở|tải) được)(?!\p{L})/iu;
+const BAN_GIAY = /bản (?:cứng|giấy|gốc|in|chính)(?!\p{L})|hồ sơ giấy|dấu đỏ/u;
 export function hopTenViec(loai, tieuDe, vat = '', cau = '') {
   const goc = String(tieuDe || '').normalize('NFC').replace(/^(?:\s*\[[^\]]*\])+/, '').trim().replace(/^./u, (x) => x.toLowerCase());
   const ten = goc.toLowerCase();
   if (vat && (!laMonGui(goc, vat) || NHIEU_MON.test(ten.replace(vat, '')))) return false;
-  if (BAN_MEM.test(cau) && /bản (?:cứng|giấy|gốc)(?!\p{L})/u.test(ten)) return false;
+  if (BAN_MEM.test(cau) && BAN_GIAY.test(ten)) return false;
   return loai === 'xong' || VIEC_GUI.test(ten) || (loai === 'thay' && VIEC_MO.test(ten));
 }
 

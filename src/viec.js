@@ -337,12 +337,12 @@ function chiemChoCuocKhac(trung, moi, cacViec, cungNguon) {
 
 // Hai tin là của cùng một người trong cùng cuộc trò chuyện. Không so theo tiêu đề thư hay tên nhóm: hai người cùng trả lời một chuỗi thư, cùng nhắn trong một
 // nhóm là hai lời nhờ khác nhau. Cuộc nhắn riêng chỉ có người dùng và một người nữa nên cả cuộc tính là một. Lời đáp của chính người dùng trong nhóm ("vâng để
-// mai em gửi") cũng không phải lời nhờ mới.
-async function cungNguoiNhac(env, toChucId, tinMoi, tinGoc) {
+// mai em gửi") cũng không phải lời nhờ mới; việc cũ đã xong (conMo sai) thì vẫn báo, vì lời đáp đó có thể là cho lời nhờ của người thứ hai.
+async function cungNguoiNhac(env, toChucId, tinMoi, tinGoc, conMo) {
   if (!tinGoc || tinGoc === tinMoi) return Boolean(tinGoc);
   const { results } = await env.CSDL.prepare(`SELECT id, ${KHOA_HOI_THOAI} AS khoa, nguoi_gui FROM tin_nhan WHERE to_chuc_id = ?1 AND id IN (?2, ?3)`).bind(toChucId, tinMoi, tinGoc).all();
   const [moi, goc] = [tinMoi, tinGoc].map((id) => results.find((t) => t.id === id));
-  return Boolean(moi && goc) && moi.khoa === goc.khoa && (moi.nguoi_gui === goc.nguoi_gui || moi.nguoi_gui === 'Tôi' || !moi.khoa.startsWith('nhom'));
+  return Boolean(moi && goc) && moi.khoa === goc.khoa && (moi.nguoi_gui === goc.nguoi_gui || (conMo && moi.nguoi_gui === 'Tôi') || !moi.khoa.startsWith('nhom'));
 }
 
 const lucNgan = (v) => (v.han_ngay ? `, ${[v.gio_hen || { sang: 'sáng', chieu: 'chiều' }[v.buoi], v.han_ngay.slice(5).split('-').reverse().join('/')].filter(Boolean).join(' ')}` : '');
@@ -370,7 +370,7 @@ export async function themViec(env, toChucId, viec, { tinNhanId = null, boQuaTru
     }
     // Người khác nhờ thì báo kèm nút hoàn tác. Cùng một người nhắc lại việc cũ thì chỉ ghi vào lịch sử việc.
     const baoGop = async () => {
-      if (!tinNhanId || (await cungNguoiNhac(env, toChucId, tinNhanId, trung.tin_nhan_id))) return;
+      if (!tinNhanId || (await cungNguoiNhac(env, toChucId, tinNhanId, trung.tin_nhan_id, trung.trang_thai !== 'xong'))) return;
       await ghiMayGop(env, toChucId, trung, viec, { nguoi, tinNhanId, duAnId, duAnCach, nguon }).catch((e) => console.error('Ghi việc máy gộp lỗi', e));
     };
     if (trung?.trang_thai === 'xong') {
@@ -511,7 +511,7 @@ export function laTinVun(t) {
 }
 
 // Chữ ký thư: từ một dòng chỉ có lời chào cuối ("Trân trọng,", "Best regards", "--") tới hết. "Trân trọng kính mời thầy dự..." là lời của thư.
-const CHU_KY_THU = /\n[^\S\n]*(?:--|(?:trân trọng|thân mến|thân ái|kính thư|kính chào|(?:(?:best|kind|warm) )?regards|sincerely)(?: (?:cảm ơn|kính chào|và cảm ơn))?[,.!]?)[^\S\n]*(?:\n[\s\S]*)?$/iu;
+const CHU_KY_THU = /\n[^\S\n]*(?:--|(?:trân trọng|thân(?: mến| ái| chào)?|kính thư|kính chào|(?:(?:best|kind|warm) )?regards|sincerely)(?: (?:cảm ơn|kính chào|và cảm ơn))?[,.!]?)[^\S\n]*(?:\n[\s\S]*)?$/iu;
 
 // Lõi xử lý một lô tin: AI đọc cùng ghi nhớ, tạo việc, lưu ghi nhớ. Dùng cho tin trong hộp tin và cho tin nhắn trực tiếp.
 // tin: [{ id (hoặc null), nguon, nguoi_gui, nhom, tieu_de, noi_dung, thoi_diem }]. Trả { soViec, viec: [{ id, tieu_de, han_ngay, gio_hen, trung }] }.
