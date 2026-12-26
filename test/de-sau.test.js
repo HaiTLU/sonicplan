@@ -82,11 +82,11 @@ test('việc con nằm trong Để sau vẫn tính vào số đếm của việc
 });
 
 test('AI không gợi ý, không chấm việc trong Để sau; tin báo việc mới và số việc đang giao cũng không tính việc đó', async () => {
-  const vua = new Date().toISOString();
-  const { db, env, doc } = moi(...doi({ han_ngay: NAY, giao_cho: 'Lan', tao_luc: vua }), { tieu_de: 'Đã cất', giao_cho: 'Hoa', de_sau_luc: DEM });
+  const { db, env, doc } = moi(...doi({ han_ngay: NAY, giao_cho: 'Lan', tao_luc: `${NAY}T02:00:00.000Z` }), { tieu_de: 'Đã cất', giao_cho: 'Hoa', de_sau_luc: DEM });
   env.KHOA_MA_HOA = Buffer.alloc(32, 7).toString('base64');
   await ghiCaiDat(env, '', 'telegram_bot', await maHoa({ token: '123456:abc', ten: 'bot' }, env.KHOA_MA_HOA));
   await ghiCaiDat(env, 't', 'telegram_chat_id', '99');
+  await ghiCaiDat(env, 't', 'bao_viec_luc', `${NAY}T01:00:00.000Z`);
   const hoi = [];
   const tin = [];
   const that = globalThis.fetch;
