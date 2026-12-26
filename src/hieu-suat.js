@@ -5,10 +5,11 @@ import { chayAi, tramCodex } from './ai.js';
 import { docHoSo } from './ghi-nho.js';
 import { docCaiDat, ghiCaiDat } from './hop-tin.js';
 import { docLuong } from './luong.js';
+import { ghiHanhDong } from './nhat-ky-hanh-dong.js';
 import { docTichHop } from './tich-hop.js';
 import { congNgay, json, loi, ngayVN } from './tien-ich.js';
 import { themViec } from './viec.js';
-import { docViecMo, KHONG_DE_SAU } from './viec-qua-gio.js';
+import { docViecMo, KHONG_DE_SAU, KHONG_DE_SAU_TRU_CON } from './viec-qua-gio.js';
 import { khoangNgay, tinhChatLuongTachViec } from './danh-gia-tach-viec.js';
 
 export const DO_NANG = ['nhe', 'vua', 'nang', 'rat_nang'];
@@ -176,7 +177,7 @@ async function docViec(env, tc) {
     env.CSDL.prepare(
       `SELECT id, tieu_de, trang_thai, tao_luc, xong_luc, han_ngay, han_goc, gio_hen, do_nang, phut_uoc, do_nang_nguon, bat_dau_luc, du_an_id, nguon, viec_cha_id,
          CASE WHEN trang_thai = 'mo' THEN ghi_chu END AS ghi_chu, do_nang_ly_do, chua_ro
-       FROM viec WHERE to_chuc_id = ?1 AND ((trang_thai = 'mo' AND ${KHONG_DE_SAU}) OR (trang_thai = 'xong' AND xong_luc >= ?2))`,
+       FROM viec WHERE to_chuc_id = ?1 AND ((trang_thai = 'mo' AND ${KHONG_DE_SAU_TRU_CON}) OR (trang_thai = 'xong' AND xong_luc >= ?2))`,
     ).bind(tc, tu),
     env.CSDL.prepare('SELECT id, ten, mau FROM du_an WHERE to_chuc_id = ?1').bind(tc),
   ]);
@@ -285,7 +286,7 @@ export async function chamViecToChuc(env, tc, { gioiHan = TOI_DA_CHAM } = {}) {
   const { results: canCham } = await env.CSDL.prepare(
     `SELECT id, tieu_de, ghi_chu, han_ngay FROM viec WHERE to_chuc_id = ?1
        AND (do_nang IS NULL OR (trang_thai = 'mo' AND do_nang_nguon = 'ai' AND do_nang_ly_do IS NULL))
-       AND (trang_thai = 'mo' OR (trang_thai = 'xong' AND xong_luc >= ?2))
+       AND ((trang_thai = 'mo' AND ${KHONG_DE_SAU}) OR (trang_thai = 'xong' AND xong_luc >= ?2))
      ORDER BY trang_thai = 'mo' DESC, id DESC LIMIT ?3`,
   ).bind(tc, new Date(Date.now() - 30 * NGAY_MS).toISOString(), gioiHan).all();
   if (!canCham.length) return { so: 0 };
@@ -346,6 +347,7 @@ export function docKetQuaChia(tra) {
 async function deXuatChia(env, tc, id) {
   const v = await env.CSDL.prepare(`SELECT id, tieu_de, ghi_chu, han_ngay, do_nang, phut_uoc FROM viec WHERE id = ?1 AND to_chuc_id = ?2 AND trang_thai = 'mo'`).bind(id, tc).first();
   if (!v) return { loi: 'Không tìm thấy việc đang mở này.', ma: 404 };
+  await ghiHanhDong(env, tc, { nguon: 'web', loai: 'web_chia', viecId: id });
   const ngoai = await docTichHop(env, tc, 'ai');
   const tra = await chayAi(env, { ngoai, hoSo: await docHoSo(env, tc), tram: tramCodex(tc, 45000) }, [
     {
@@ -376,6 +378,7 @@ async function taoViecCon(env, tc, id, than) {
     await env.CSDL.prepare(`UPDATE viec SET viec_cha_id = ?1, do_nang = ?2, phut_uoc = ?3, do_nang_nguon = 'ai' WHERE id = ?4 AND to_chuc_id = ?5`).bind(id, doNangTheoPhut(c.phut), c.phut, kq.id, tc).run();
     ids.push(kq.id);
   }
+  await ghiHanhDong(env, tc, { nguon: 'web', loai: 'web_tach_con', viecId: id, sau: ids.join(',') });
   return { ids };
 }
 
@@ -441,6 +444,8 @@ export async function xuLyHieuSuat(yeuCau, env, tc, p) {
       kq = await env.CSDL.prepare(`UPDATE viec SET do_nang = ?1, phut_uoc = ?2, do_nang_nguon = 'tay' WHERE id = ?3 AND to_chuc_id = ?4`).bind(than.do_nang, phut, id, tc).run();
     } else return loi(400, 'Không rõ thao tác.');
     if (!kq.meta.changes) return loi(404, 'Không tìm thấy việc này.');
+    // web_bat_dau, web_dung, web_cham. Không để lại dấu thì lượt dọn cuối ngày coi là không ai động tới và cất luôn việc vừa làm (khongAiDong).
+    await ghiHanhDong(env, tc, { nguon: 'web', loai: `web_${than.hanh_dong}`, viecId: id });
     return json({ ok: true });
   }
   return loi(404, 'Không có chức năng này.');

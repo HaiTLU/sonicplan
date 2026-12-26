@@ -226,7 +226,7 @@ async function khiThaViec({ id, tuCot, denCot, ids }, v, napLai) {
   }
   try {
     if (Object.keys(sua).length) await api(`/api/viec/${id}`, { method: 'PATCH', body: JSON.stringify(sua) });
-    if (!cuaDuAn) await api('/api/viec/sap-xep', { method: 'POST', body: JSON.stringify({ ids }) });
+    if (!cuaDuAn) await api('/api/viec/sap-xep', { method: 'POST', body: JSON.stringify({ ids, viec_id: id }) });
     const ten = { 'hom-nay': 'Hôm nay', 'ngay-mai': 'Ngày mai', tuan: '7 ngày tới', sau: 'Sau đó', khong: 'Chưa có hạn', 'de-sau': 'Để sau' }[denCot] || S.duAnDs.find((d) => `da-${d.id}` === denCot)?.ten || 'Chưa xếp dự án';
     const cu = { han_ngay: x.han_ngay || null, du_an_id: x.du_an_id || null, de_sau: Boolean(x.de_sau_luc) };
     if (Object.keys(sua).length) bao(`Đã chuyển sang ${ten}.`, { hanhDong: { nhan: 'Hoàn tác', lam: async () => { await api(`/api/viec/${id}`, { method: 'PATCH', body: JSON.stringify(Object.fromEntries(Object.keys(sua).map((k) => [k, cu[k]]))) }); napLai(); } } });

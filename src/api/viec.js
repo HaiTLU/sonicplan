@@ -6,7 +6,7 @@ import { chayAi, goiYViec, NHAN_NHOM, tramCodex } from '../ai.js';
 import { nguCanhGoiY } from '../ban-tin.js';
 import { dsPrompt, soanPrompt } from '../soan-prompt.js';
 import { ghiSuKien } from '../du-an.js';
-import { chanLyDo, chuanLyDo, ghiHanhDong, laSuaDuLieu } from '../nhat-ky-hanh-dong.js';
+import { chanLyDo, chuanLyDo, ghiHanhDong, laSuaDuLieu, LOAI_MO_XEM } from '../nhat-ky-hanh-dong.js';
 import { docHoSo, nhayCam, timGhiNho } from '../ghi-nho.js';
 import { chuanMau } from '../mau.js';
 import { docTichHop } from '../tich-hop.js';
@@ -113,14 +113,17 @@ async function taoViec(env, tc, than) {
   return json({ id: kq.id, ...(giong.length ? { giong } : {}) }, 201);
 }
 
-// Lưu thứ tự tay của các thẻ trong một cột: ids theo thứ tự từ trên xuống.
+// Lưu thứ tự tay của các thẻ trong một cột: ids theo thứ tự từ trên xuống, viec_id là thẻ vừa kéo.
 export async function sapXepViec(env, tc, than) {
   const ids = Array.isArray(than.ids) ? than.ids.map(Number) : [];
   if (!ids.length || ids.length > 150 || ids.some((x) => !Number.isInteger(x) || x <= 0)) return loi(400, 'Danh sách việc không hợp lệ.');
   const cau = ids.map((id, i) => env.CSDL.prepare("UPDATE viec SET thu_tu = ?1 WHERE id = ?2 AND to_chuc_id = ?3 AND trang_thai = 'mo'").bind(i + 1, id, tc));
-  if (env.CSDL.batch) await env.CSDL.batch(cau);
-  else for (const c of cau) await c.run();
-  await ghiHanhDong(env, tc, { nguon: 'web', loai: 'web_sap_xep', sau: ids.slice(0, 3).join(','), boiCanh: null });
+  const kq = [];
+  if (env.CSDL.batch) kq.push(...await env.CSDL.batch(cau));
+  else for (const c of cau) kq.push(await c.run());
+  // Chỉ thẻ vừa kéo là việc người dùng động tới, và chỉ nhận khi vừa lưu được thứ tự của nó: đang mở, đúng tổ chức.
+  const keo = Number(than.viec_id);
+  await ghiHanhDong(env, tc, { nguon: 'web', loai: 'web_sap_xep', viecId: kq[ids.indexOf(keo)]?.meta?.changes ? keo : null, sau: ids.slice(0, 3).join(','), boiCanh: null });
   return json({ ok: true });
 }
 
@@ -164,6 +167,8 @@ export async function suaViec(env, tc, id, than) {
     `UPDATE viec SET ${gan.join(', ')}, cap_nhat_luc = ?${cot.length + 3} WHERE id = ?1 AND to_chuc_id = ?2`,
   ).bind(id, tc, ...giaTri, bayGio).run();
   if (!kq.meta.changes) return loi(404, 'Không tìm thấy việc này.');
+  // Đang ở Để sau mà gửi "cất" kèm hạn mới (hay gắn sao) thì trigger viec_roi_de_sau thấy có người động tới và gỡ dấu cất: đặt lại, giữ lúc cất cũ.
+  if (than.de_sau && truoc.de_sau_luc) await env.CSDL.prepare('UPDATE viec SET de_sau_luc = ?3 WHERE id = ?1 AND to_chuc_id = ?2').bind(id, tc, truoc.de_sau_luc).run();
   const ghi = (loai, noiDung) => ghiSuKien(env, tc, id, loai, noiDung, null, lyDo).catch(() => {});
   const xem = (v) => v || 'trống';
   const tt = k.viec.trang_thai;
@@ -210,13 +215,19 @@ export async function xuLyViec(yeuCau, env, phien, url) {
   const p = url.pathname;
   const m = yeuCau.method;
   const tc = phien.to_chuc.id;
+  const ghiMoXem = (id) => ghiHanhDong(env, tc, { nguon: 'web', loai: LOAI_MO_XEM, viecId: id, boiCanh: null });
   let khop;
 
   if (p === '/api/viec' && m === 'GET') return json(await dsViec(env, tc, url));
   if (p === '/api/viec/sap-xep' && m === 'POST') return sapXepViec(env, tc, await yeuCau.json().catch(() => ({})));
   if (p === '/api/viec' && m === 'POST') return taoViec(env, tc, await yeuCau.json().catch(() => ({})));
   // Thợ Claude chỉ soạn prompt (PM dặn 19/10/2026): mỗi lần bấm một lần gọi AI, prompt lưu lại để sao chép lại. Không có đường nào tự soạn.
-  if ((khop = p.match(/^\/api\/viec\/(\d+)\/prompt$/)) && m === 'GET') return json({ prompt: await dsPrompt(env, tc, Number(khop[1])) });
+  // Ngăn sửa của mọi việc đang mở đều gọi đường này khi mở ra (khối Prompt cho Claude), nên đây cũng là dấu "vừa mở việc".
+  if ((khop = p.match(/^\/api\/viec\/(\d+)\/prompt$/)) && m === 'GET') {
+    const id = Number(khop[1]);
+    if (await env.CSDL.prepare('SELECT id FROM viec WHERE id = ?1 AND to_chuc_id = ?2').bind(id, tc).first()) await ghiMoXem(id);
+    return json({ prompt: await dsPrompt(env, tc, id) });
+  }
   if (p === '/api/claude/soan-prompt' && m === 'POST') {
     if (!laChu(phien)) return loi(403, 'Chỉ chủ tổ chức soạn prompt được.');
     const b = await yeuCau.json().catch(() => ({}));
@@ -280,6 +291,7 @@ export async function xuLyViec(yeuCau, env, phien, url) {
   if ((khop = p.match(/^\/api\/viec\/(\d+)\/goi-y$/)) && m === 'POST') {
     const v = await env.CSDL.prepare("SELECT id, tieu_de, han_ngay, ghi_chu, du_an_id FROM viec WHERE id = ?1 AND to_chuc_id = ?2 AND trang_thai = 'mo'").bind(Number(khop[1]), tc).first();
     if (!v) return loi(404, 'Việc này không còn hoặc đã đóng.');
+    await ghiHanhDong(env, tc, { nguon: 'web', loai: 'web_goi_y', viecId: v.id });
     const { results: daXong } = await env.CSDL.prepare("SELECT tieu_de FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'xong' ORDER BY xong_luc DESC LIMIT 60").bind(tc).all();
     const { results: dangMo } = await env.CSDL.prepare("SELECT tieu_de FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND id != ?2 ORDER BY id DESC LIMIT 40").bind(tc, v.id).all();
     const nc = await nguCanhGoiY(env, tc, v, daXong);
@@ -296,12 +308,15 @@ export async function xuLyViec(yeuCau, env, phien, url) {
   if ((khop = p.match(/^\/api\/viec\/(\d+)\/nhap-hoi$/)) && m === 'GET') {
     const v = await env.CSDL.prepare('SELECT id, tieu_de, han_ngay, giao_cho, giao_khoa, so_lan_doi FROM viec WHERE id = ?1 AND to_chuc_id = ?2').bind(Number(khop[1]), tc).first();
     if (!v?.giao_cho) return loi(404, 'Việc này chưa giao cho ai.');
+    await ghiMoXem(v.id);
     return json({ giao_cho: v.giao_cho, khoa: v.giao_khoa, chu: nhapHoiTienDo(v) });
   }
   // Một việc theo mã: trang mở thẳng việc khi bấm thông báo.
   if ((khop = p.match(/^\/api\/viec\/(\d+)$/)) && m === 'GET') {
     const v = await env.CSDL.prepare('SELECT * FROM viec WHERE id = ?1 AND to_chuc_id = ?2').bind(Number(khop[1]), tc).first();
-    return v ? json({ viec: v }) : loi(404, 'Việc này không còn.');
+    if (!v) return loi(404, 'Việc này không còn.');
+    await ghiMoXem(v.id);
+    return json({ viec: v });
   }
   if ((khop = p.match(/^\/api\/viec\/(\d+)$/)) && m === 'PATCH') return suaViec(env, tc, Number(khop[1]), await yeuCau.json().catch(() => ({})));
 

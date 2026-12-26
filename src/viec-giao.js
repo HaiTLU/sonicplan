@@ -2,6 +2,7 @@
 // Tệp này KHÔNG gửi gì cho người được giao. Lời nhắc chỉ đi tới Telegram của chính người dùng; câu hỏi tiến độ chỉ nằm
 // sẵn trong khung soạn, người dùng bấm mới gửi (PM dặn 13/12/2026: giữ, chỉ soạn nháp).
 
+import { ghiHanhDong } from './nhat-ky-hanh-dong.js';
 import { baoToChuc, baoToChucNut } from './telegram.js';
 import { cat, congNgay, ngayCoThat, ngayVN } from './tien-ich.js';
 import { KHONG_DE_SAU } from './viec-qua-gio.js';
@@ -63,7 +64,9 @@ export async function henHoiLai(env, tc, { viec_id: id, so_ngay: soNgay }, bayGi
   const d = await env.CSDL.prepare(
     `UPDATE viec SET hoi_lai_ngay = ?3, cap_nhat_luc = ?4 WHERE id = ?1 AND to_chuc_id = ?2 AND trang_thai = 'mo' AND giao_cho IS NOT NULL RETURNING id`,
   ).bind(id, tc, ngay, bayGio).first();
-  return d ? `Sẽ nhắc hỏi lại ngày ${ngayNgan(ngay)}.` : null;
+  if (!d) return null;
+  await ghiHanhDong(env, tc, { nguon: 'telegram', loai: 'nut_hoi_lai', viecId: id, sau: ngay, luc: bayGio });
+  return `Sẽ nhắc hỏi lại ngày ${ngayNgan(ngay)}.`;
 }
 
 // Nhắc các việc đã giao tới ngày hỏi lại. Mỗi việc mỗi ngày một lần: giữ chỗ bằng hoi_lai_nhac trước khi gửi,

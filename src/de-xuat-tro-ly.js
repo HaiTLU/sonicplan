@@ -436,13 +436,14 @@ export async function duyetDeXuat(env, tc, id, { qua = 'web', sua = null } = {},
 }
 
 export async function boDeXuat(env, tc, id, { qua = 'web' } = {}, bayGio = new Date().toISOString()) {
-  const kq = await env.CSDL.prepare(`UPDATE de_xuat_tro_ly SET trang_thai = 'bo', xu_ly_luc = ?3, xu_ly_qua = ?4 WHERE id = ?1 AND to_chuc_id = ?2 AND trang_thai = 'cho'`)
-    .bind(id, tc, bayGio, qua).run();
-  if (Number(kq.meta?.changes) !== 1) {
+  const bo = await env.CSDL.prepare(`UPDATE de_xuat_tro_ly SET trang_thai = 'bo', xu_ly_luc = ?3, xu_ly_qua = ?4 WHERE id = ?1 AND to_chuc_id = ?2 AND trang_thai = 'cho' RETURNING du_lieu`)
+    .bind(id, tc, bayGio, qua).first();
+  if (!bo) {
     const dx = await env.CSDL.prepare('SELECT trang_thai FROM de_xuat_tro_ly WHERE id = ?1 AND to_chuc_id = ?2').bind(id, tc).first();
     return dx ? { loi: `Đề xuất này đã ${TEN_TRANG_THAI[dx.trang_thai] || dx.trang_thai}.`, ma: 409 } : { loi: 'Không tìm thấy đề xuất.', ma: 404 };
   }
-  await ghiHanhDong(env, tc, { nguon: qua, loai: 'de_xuat_bo', truoc: `de_xuat:${id}`, luc: bayGio }).catch(() => {});
+  // Kèm mã việc (nếu đề xuất nói về một việc): bỏ đề xuất cũng là vừa động tới việc đó, chưa cất việc vào Để sau.
+  await ghiHanhDong(env, tc, { nguon: qua, loai: 'de_xuat_bo', viecId: JSON.parse(bo.du_lieu || '{}').viec_id || null, truoc: `de_xuat:${id}`, luc: bayGio }).catch(() => {});
   return { ok: true, chu: 'Đã bỏ đề xuất này.' };
 }
 
