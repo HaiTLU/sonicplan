@@ -3,6 +3,7 @@ import { chuanMau, MAU_HOP_LE } from './mau.js';
 
 import { chuanHoa, ngayVN } from './tien-ich.js';
 import { nhayCam } from './ghi-nho.js';
+import { chanLyDo } from './nhat-ky-hanh-dong.js';
 
 export const DU_AN_TOI_DA = 30;
 
@@ -99,7 +100,7 @@ export async function docDuAn(env, tc) {
 export async function ghiSuKien(env, tc, viecId, loai, noiDung, tinNhanId = null, lyDo = null) {
   // Lý do là chữ người dùng gõ: lọc bí mật ngay lúc ghi, dính thì thay bằng dấu chặn.
   const ly0 = lyDo ? String(lyDo).trim().slice(0, 200) : '';
-  const ly = ly0 && nhayCam(ly0) ? '[đã chặn]' : ly0;
+  const ly = ly0 && nhayCam(ly0) ? chanLyDo(ly0) : ly0;
   const luc = new Date().toISOString();
   const nd = noiDung ? String(noiDung).slice(0, 500) : null;
   // Chỉ chạm cột ly_do (migration 0044) khi có lý do, để sự kiện thường không phụ thuộc thứ tự áp migration.
