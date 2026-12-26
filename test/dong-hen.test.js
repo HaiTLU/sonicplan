@@ -55,6 +55,20 @@ test('không tự đóng: việc phải làm, việc con, việc giao còn hẹn
   assert.equal(m.doc('trang_thai', 9), 'huy');
 });
 
+test('sự kiện Lịch vào máy muộn hơn 3 giờ sau giờ hẹn vẫn tự đóng, vì ngày giờ trên Lịch là thật; việc đọc từ tin tạo muộn thì không', async () => {
+  const muon = { gio_hen: '09:00', tao_luc: vn('2026-12-14', '15:00') };
+  const m = moiTruong({ ...muon, nguon: 'lich' }, { ...muon, nguon: 'lich_tlu', tieu_de: 'Bảo vệ luận văn' }, { nguon: 'lich_tlu', tieu_de: 'Ngày hội việc làm', tao_luc: vn('2026-12-15', '10:00') }, muon);
+  assert.equal(await dongHenDaQua(m.env, 't', vn('2026-12-15', '23:00')), 3);
+  assert.deepEqual(m.mo(), [4]);
+  assert.equal(m.doc('xong_luc', 1), muon.tao_luc);
+});
+
+test('giờ hoặc ngày sai dạng trong dữ liệu cũ: chỉ bỏ qua đúng việc đó, cuộc hẹn khác cùng lượt vẫn đóng', async () => {
+  const m = moiTruong(...['9:00', '9h', '25:00', '09:00:00'].map((gio) => ({ gio_hen: gio })), { gio_hen: '09:00', han_ngay: '2026-12-1' }, { gio_hen: '09:00', han_ngay: '2026-11-31' }, { gio_hen: '09:00' });
+  assert.equal(await dongHenDaQua(m.env, 't', vn('2026-12-20', '08:00')), 1);
+  assert.deepEqual(m.mo(), [1, 2, 3, 4, 5, 6]);
+});
+
 test('mở lại sau giờ hẹn rồi chạy ba lượt vẫn mở; dời sang ngày mới thì hết giờ mới lại đóng', async () => {
   const m = moiTruong({ gio_hen: '09:00', su_kien: [['mo_lai', vn('2026-12-14', '14:00')]] }, { gio_hen: '15:00', su_kien: [['mo_lai', vn('2026-12-14', '12:00')]] });
   for (const [ngay, gio] of [['2026-12-14', '23:00'], ['2026-12-15', '08:00'], ['2026-12-15', '17:00']]) await dongHenDaQua(m.env, 't', vn(ngay, gio));
@@ -194,6 +208,18 @@ test('duyệt đề xuất đặt giờ, dời hạn sau khi máy đã đóng cu
     m.db.exec("INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, luc) VALUES ('t', 1, 'xong', 'x')");
     assert.equal(await duyet(m, loai, duLieu), 422);
     assert.deepEqual(xem(m), ['xong', '2026-12-14', '09:00', null]);
+  }
+});
+
+test('người dùng đổi ngày, giờ, buổi đúng lúc máy đang đóng: việc vẫn mở ở lúc mới, lịch sử không ghi là đã đóng', async (t) => {
+  dongHo(t, '2026-12-14', '17:00');
+  for (const [v, than] of [[{ gio_hen: '09:00' }, { han_ngay: '2026-12-21' }], [{ gio_hen: '09:00' }, { gio_hen: '19:30' }], [{ buoi: 'sang' }, { buoi: 'chieu' }]]) {
+    const m = moiTruong(v, { gio_hen: '08:00' });
+    const { batch } = m.env.CSDL;
+    m.env.CSDL.batch = async (cau) => { m.env.CSDL.batch = batch; await sua(m, 1, than); return batch(cau); }; // máy đọc xong, chưa kịp ghi
+    assert.equal(await dongHenDaQua(m.env, 't', vn('2026-12-14', '17:00')), 1, 'số đếm là số việc đóng thật');
+    assert.deepEqual(xem(m), Object.values({ trang_thai: 'mo', han_ngay: '2026-12-14', gio_hen: null, buoi: null, ...v, ...than }), JSON.stringify(than));
+    assert.deepEqual([lichSu(m).includes('dong_hen'), m.mo()], [false, [1]]);
   }
 });
 

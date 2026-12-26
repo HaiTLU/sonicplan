@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { d1, dungCsdl } from './csdl-thu.js';
+import { chayTacVu } from '../src/index.js';
 import { CAC_TAC_VU, dongViecMoi } from '../src/tac-vu.js';
 import { apDungNutViec } from '../src/telegram.js';
 import { xuLyViec } from '../src/api/viec.js';
@@ -264,6 +265,18 @@ test('dọn cuối ngày: tự đóng cuộc hẹn đã qua, cất việc trễ 
   db.exec("INSERT INTO cai_dat (to_chuc_id, khoa, gia_tri) VALUES ('tc1', 'luong_bat_don-cuoi-ngay', '0')");
   assert.equal((await CAC_TAC_VU['don-cuoi-ngay'](env, luc)).so_muc, 0);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM viec WHERE trang_thai <> 'mo' OR de_sau_luc IS NOT NULL").get().n, 0);
+});
+
+test('dọn cuối ngày: một tổ chức lỗi thì các tổ chức sau vẫn được dọn, lỗi hiện trong nhật ký tác vụ kèm phần đã làm', async () => {
+  const { db, env } = moiTruong();
+  db.exec("INSERT INTO to_chuc (id, ten, tao_luc) VALUES ('tc2', 'K', '2026-01-01')");
+  for (const tc of ['tc1', 'tc2']) db.exec(`UPDATE viec SET to_chuc_id = '${tc}', nguon = 'lich', tao_luc = '2026-10-01T00:00:00.000Z' WHERE id = ${themDong(db, '2026-10-14', '09:00')}`);
+  db.exec("CREATE TRIGGER hong BEFORE UPDATE ON viec WHEN OLD.to_chuc_id = 'tc1' BEGIN SELECT RAISE(ABORT, 'dữ liệu hỏng'); END");
+  await chayTacVu(env, { ma: 'don-cuoi-ngay', ten: 'Dọn cuối ngày' }, '2026-10-14T16:00:00.000Z');
+  assert.deepEqual(db.prepare('SELECT trang_thai FROM viec ORDER BY id').all().map((v) => v.trang_thai), ['mo', 'xong']);
+  const nhatKy = db.prepare('SELECT trang_thai, ghi_chu FROM nhat_ky_chay').get();
+  assert.equal(nhatKy.trang_thai, 'loi', 'ghi là lỗi thì mới có tin báo');
+  assert.match(nhatKy.ghi_chu, /^Dọn lỗi ở 1 tổ chức \(tổ chức tc1: dữ liệu hỏng\)\. Phần còn lại: Tự đóng 1 cuộc hẹn đã qua/);
 });
 
 test('dọn cuối ngày: sự kiện Lịch mà người dùng mở lại sau giờ hẹn thì các đêm sau không đóng nữa; mở lại trước giờ hẹn thì vẫn đóng', async () => {
