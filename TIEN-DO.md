@@ -1,9 +1,10 @@
 # Tiến độ - Sonicplan
 
-Cập nhật: 12/12/2026.
+Cập nhật: 26/12/2026.
 
 ## Tình trạng hiện tại (đọc trước)
 
+- 26/12/2026, sửa cách sắp lịch và xếp dự án, bốn phần theo `KE-HOACH.md`. Đang ở phần 1, nhánh `claude/sap-lich-1-dung-doi`: không migration, không đổi giao diện ngoài chữ. Bước tiếp: phần 2.
 - 21/12/2026, nhánh `claude/tach-viec-codex`: tách việc đi Codex (gói ChatGPT) qua trạm trước, rồi khóa API, rồi Workers AI. Kế hoạch đã duyệt:
   - [x] Trạm 1.5.0: `codex exec` chỉ đọc, tắt lệnh máy; báo phiên bản Codex.
   - [x] Máy chủ: `hoi-ai` nhận `may: codex`; tách việc bật trạm Codex; trả chữ không JSON thì quay về.
