@@ -223,6 +223,18 @@ export function dongViecTelegram(v) {
   return `- ${han ? `${han} ` : ''}${v.tieu_de}`;
 }
 
+// Báo kết quả một câu nhắn cho bot: việc mới, việc có sẵn vừa đổi ngày giờ, việc giữ nguyên.
+export function cauBaoViec(viec) {
+  const dong = (v) => `${dongViecTelegram({ ...v, tieu_de: v.viec_cu || v.tieu_de })}${v.nghi_trung ? ` (có thể trùng việc "${v.nghi_trung.tieu_de}")` : ''}`;
+  const moi = viec.filter((v) => !v.trung);
+  const doi = viec.filter((v) => v.trung && v.doi_han);
+  return [
+    moi.length ? `Đã thêm ${moi.length} việc:\n${moi.map(dong).join('\n')}` : '',
+    doi.length ? `Đã đổi ngày giờ của việc có sẵn:\n${doi.map(dong).join('\n')}` : '',
+    ...viec.filter((v) => v.trung && !v.doi_han).map((v) => `Việc "${v.viec_cu || v.tieu_de}" ${v.trung_xong ? 'vừa xong' : 'đã có sẵn'} nên không thêm lại.`),
+  ].filter(Boolean).join('\n');
+}
+
 // /nho <nội dung>: tiêu đề là vài chữ đầu, nội dung là cả câu. Mục do tay nhập nên AI không ghi đè.
 export function ghiNhoTuLenh(doiSo) {
   const nd = String(doiSo || '').trim().slice(0, 600);
@@ -279,9 +291,7 @@ async function nhanTinThuong(env, tc, van, tenNguoi, chat, tuyChon = {}) {
     // Còn lại → chat tự do, dùng ghi nhớ và việc đang mở làm ngữ cảnh.
     return lenhChat(env, tc, van, tuyChon);
   }
-  const moi = kq.viec.filter((v) => !v.trung);
-  const trung = kq.viec.length - moi.length;
-  const phanHoi = [moi.length ? `Đã thêm ${moi.length} việc:\n${moi.map(dongViecTelegram).join('\n')}` : '', trung ? `${trung} việc đã có sẵn nên không thêm lại.` : ''].filter(Boolean).join('\n');
+  const phanHoi = cauBaoViec(kq.viec);
   if (!kq.co_cau_hoi) return phanHoi;
   // AI chưa chắc: báo kết quả trước, rồi mới tới các ô hỏi, để tin hiện đúng thứ tự.
   await goiBot(env, 'sendMessage', { chat_id: chat, text: phanHoi });

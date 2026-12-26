@@ -428,21 +428,22 @@ function moSuaHan(v, neo) {
   (v.han_ngay ? oGio : oNgay).focus();
 }
 
-// Cờ nghi trùng: hệ thống thấy việc này giống một việc đang mở. Gộp thì hủy việc này kèm lý do (để AI học), giữ thì ghi nhận hai việc khác nhau.
-function maViecTrung(chu) {
-  return /#(\d+)/.exec(String(chu || ''))?.[1] || null;
-}
+// Cờ nghi trùng: hệ thống thấy việc này giống một việc đang mở. Gộp thì ngày giờ mới chuyển sang việc kia và việc này bị hủy kèm lý do (để AI học), giữ
+// thì ghi nhận hai việc khác nhau.
 function dongNghiTrung(v) {
   if (!v.nghi_trung || v.trang_thai !== 'mo') return null;
-  const ma = maViecTrung(v.nghi_trung);
   const lamXong = async (viecLam) => {
     try { await viecLam(); await S.napLaiViec?.(); } catch (e) { bao(e.message, { loi: true }); }
   };
   return h('div', { class: 'nghi-trung', role: 'group', 'aria-label': 'Có thể trùng việc khác' },
     h('span', { class: 'nghi-trung-chu', text: v.nghi_trung }),
-    h('button', { class: 'nut nut-phu nut-nho', type: 'button', text: 'Gộp, hủy việc này', title: 'Hủy việc này vì trùng việc kia', onclick: () => lamXong(async () => {
-      await api(`/api/viec/${v.id}`, { method: 'PATCH', body: JSON.stringify({ trang_thai: 'huy', ly_do: ma ? `Trùng việc #${ma}` : 'Trùng việc khác' }) });
-      bao(`Đã gộp: hủy "${v.tieu_de}".`, { hanhDong: { nhan: 'Hoàn tác', lam: async () => { await api(`/api/viec/${v.id}`, { method: 'PATCH', body: JSON.stringify({ trang_thai: 'mo' }) }); await S.napLaiViec?.(); } } });
+    h('button', { class: 'nut nut-phu nut-nho', type: 'button', text: 'Gộp, hủy việc này', title: 'Hủy việc này; ngày giờ mới chuyển sang việc kia', onclick: () => lamXong(async () => {
+      const kq = await api(`/api/viec/${v.id}/gop`, { method: 'POST' });
+      bao(`Đã gộp vào "${kq.tieu_de}"${kq.truoc ? ', kèm ngày giờ mới' : ''}.`, { hanhDong: { nhan: 'Hoàn tác', lam: async () => {
+        await api(`/api/viec/${v.id}`, { method: 'PATCH', body: JSON.stringify({ trang_thai: 'mo' }) });
+        if (kq.truoc) await api(`/api/viec/${kq.viec_id}`, { method: 'PATCH', body: JSON.stringify(kq.truoc) });
+        await S.napLaiViec?.();
+      } } });
     }) }),
     h('button', { class: 'nut nut-phu nut-nho', type: 'button', text: 'Giữ cả hai', onclick: () => lamXong(async () => { await api(`/api/viec/${v.id}/giu-ca-hai`, { method: 'POST' }); bao('Đã giữ cả hai việc.'); }) }),
   );
