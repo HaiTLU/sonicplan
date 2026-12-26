@@ -39,7 +39,7 @@ test('các dạng giờ', () => {
   for (const [chu, gio] of [['lúc 18:15', '18:15'], ['18h15', '18:15'], ['18h', '18:00'], ['6 giờ chiều', '18:00'], ['6h30 tối', '18:30'], ['9 giờ sáng', '09:00'], ['14 giờ', '14:00'], ['trước 14h chiều nay', '14:00'], ['2h chiều', '14:00'], ['12h trưa', '12:00']]) assert.equal(gioTuChu(chu), gio, chu);
   assert.equal(gioTuChu('có 3 việc'), null);
   for (const [chu, gio] of [['Meeting at 2:30 PM, Monday', '14:30'], ['9:00 AM - 11:30 AM', '09:00'], ['12:15 p.m. tomorrow', '12:15'], ['12:15am', '00:15'], ['họp 8h30 pm tối mai', '20:30'], ['14:30 PM', '14:30'], ['9:30 PMO họp', '09:30'],
-    ['Họp 8h30 PM Khoa trình bày', '08:30'], ['Họp 10:00 PM và BA cùng dự', '10:00'], ['Họp 8h30PM tối nay', '20:30'], ['Họp 8:30 PM', '20:30'], ['họp 8h30 pm mai nhé', '20:30'], ['Họp 2:30 PM hôm nay', '14:30'], ['Họp 14:00 AM', '14:00'], ['Sent 2:30:15 PM', '14:30']]) assert.equal(gioTuChu(chu), gio, chu);
+    ['Họp 8h30 PM Khoa trình bày', '08:30'], ['Họp 10h00 PM và BA cùng dự', '10:00'], ['Time: Dec 30, 2026 08:00 PM Hanoi', '20:00'], ['Họp 8h30PM tối nay', '20:30'], ['Họp 8h30 PM', '20:30'], ['họp 8h30 pm mai nhé', '20:30'], ['Họp 2:30 PM hôm nay', '14:30'], ['Họp 14:00 AM', '14:00'], ['Sent 2:30:15 PM', '14:30']]) assert.equal(gioTuChu(chu), gio, chu);
 });
 
 test('chữ bắt đầu bằng "h" đứng sau một số không phải là giờ: "thứ 3 họp" không phải 3h', () => {

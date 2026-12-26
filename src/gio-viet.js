@@ -22,9 +22,10 @@ const MOC_GIO = new RegExp(
 // "8hsáng", "9hmai": viết liền giờ với chữ sau.
 const VIET_LIEN = new RegExp(`(\\d\\s?hh?)(?=(?:${TEN_BUOI}|mai|nay|nhé|nhe|nha|rưỡi|ruoi|thứ|thu|họp|hop)${HET})`, 'gu');
 // "2:30 PM", "8h30 pm" trong thư tiếng Anh: đổi ra giờ 24 trước khi đọc. "2 PM" không có phút thì để AI đọc, vì "3 PM" còn là ba quản lý dự án.
-// Từ 7 đến 11 giờ mà sau chữ PM viết hoa còn chữ ("8h30 PM Khoa trình bày") thì PM có thể là người, nên giữ giờ, buổi do chữ đi kèm nói ("8h30 PM tối nay").
+// Giờ viết kiểu Việt từ 7h đến 11h mà sau chữ PM viết hoa còn chữ ("8h30 PM Khoa trình bày") thì PM có thể là người, nên giữ giờ, buổi do chữ đi kèm nói
+// ("8h30 PM tối nay"). Thư mời kiểu "08:00 PM Hanoi" thì là buổi tối.
 const GIO_ANH = /(\d{1,2})[:h]([0-5]\d)(?::\d\d)?[^\S\n]*(?:(a)|p)\.?m(?!\p{L})\.?(?=([^\S\n]+\p{L})?)/giu;
-const doiGioAnh = (cu, g, p, am, chu) => `${g > 12 || (g > 6 && g < 12 && chu && cu.includes('P')) ? g : (g % 12) + (am ? 0 : 12)}:${p}`;
+const doiGioAnh = (cu, g, p, am, chu) => `${g > 12 || (g > 6 && g < 12 && chu && /[hH].*P/.test(cu)) ? g : (g % 12) + (am ? 0 : 12)}:${p}`;
 const NOI_KHOANG = /^\s*(?:-|đến|tới|den|toi)\s*$/;
 
 const NGAY_DAU = new RegExp(`^(?:[\\s(]*${NGAY}${HET})+`, 'u');
