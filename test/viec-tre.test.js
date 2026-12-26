@@ -144,13 +144,16 @@ test('nút chọn ngày: chỉ nhận ngày có thật; đặt hạn mới, đ�
 });
 
 test('bấm Đồng ý trên tin cũ: người dùng đã tự đặt hạn khác còn ở phía trước thì giữ hạn đó, chỉ đưa việc ra khỏi Để sau', async () => {
-  const { db, env, doc } = await moiTruong({ han_ngay: '2027-01-15', de_sau_luc: SANG }, { han_ngay: '2026-12-24' }, { han_ngay: '2026-12-23' }, { han_ngay: '2027-01-15', trang_thai: 'xong', xong_luc: 'x' });
+  const { db, env, doc } = await moiTruong({ han_ngay: '2027-01-15', de_sau_luc: SANG }, { han_ngay: '2026-12-24' }, { han_ngay: '2026-12-23' }, { han_ngay: '2027-01-15', trang_thai: 'xong', xong_luc: 'x' },
+    { han_ngay: '2026-12-24', gio_hen: '08:00' }, { han_ngay: '2026-12-24', gio_hen: '14:00' });
   const bam = (id, ngay) => apDungNutViec(env, 't', { viec_id: id, hanh_dong: 'han', ngay }, vn('2026-12-24', '09:00'));
   assert.equal(await bam(1, '2026-12-17'), 'Việc này đang có hạn 15/01 nên giữ nguyên.', 'ngày trên nút đã qua');
   assert.equal(await bam(1, '2026-12-28'), 'Việc này đang có hạn 15/01 nên giữ nguyên.', 'ngày trên nút còn ở phía trước');
   assert.deepEqual([doc('han_ngay', 1), doc('de_sau_luc', 1)], ['2027-01-15', null]);
   assert.equal(await bam(2, '2026-12-28'), 'Việc này đang có hạn 24/12 nên giữ nguyên.', 'hạn đúng hôm nay cũng là hạn còn dùng');
   assert.equal(await bam(3, '2026-12-28'), 'Đã đặt hạn 28/12.', 'hạn đã qua thì đặt theo nút');
+  assert.equal(await bam(5, '2026-12-28'), 'Đã đặt hạn 28/12.', 'hạn hôm nay nhưng giờ đã qua cũng là đã qua');
+  assert.equal(await bam(6, '2026-12-28'), 'Việc này đang có hạn 24/12 nên giữ nguyên.', 'chiều nay mới tới giờ');
   assert.equal(await bam(4, '2026-12-28'), 'Đã mở lại và đặt hạn 28/12.', 'việc đã đóng: bấm là muốn làm lại vào ngày đó');
   assert.deepEqual({ ...db.prepare('SELECT loai, viec_id, truoc, sau FROM nhat_ky_hanh_dong').get() }, { loai: 'nut_giu_han', viec_id: 1, truoc: '2027-01-15', sau: '2027-01-15' });
 });
@@ -369,7 +372,7 @@ test('sáng thứ Hai: gửi hỏng giữa chừng thì tuần sau vẫn liệt 
   assert.deepEqual(await ghiLai(env, () => baoCaoTuan(env, vn('2027-01-11', '08:00'))), []);
 });
 
-test('danh sách Để sau đi theo mục Dọn cuối ngày: tắt báo cáo tuần thì sáng thứ Hai vẫn nêu, kể cả việc vừa cất sáng nay; tắt mục Dọn thì không nêu', async () => {
+test('danh sách Để sau gửi khi Dọn cuối ngày hoặc Báo cáo tuần đang bật, kể cả việc vừa cất sáng nay; tắt cả hai thì không nêu', async () => {
   const T2 = vn('2026-12-28', '08:00');
   const { db, env, doc } = await moiTruong({ han_ngay: '2026-12-01', de_sau_luc: vn('2026-12-22', '23:00') }, { han_ngay: '2026-12-20' }, { han_ngay: '2026-12-27' });
   const bat = async (ma, gt) => { for (const { id } of db.prepare('SELECT id FROM to_chuc').all()) await ghiCaiDat(env, id, `luong_bat_${ma}`, gt); };
@@ -383,12 +386,13 @@ test('danh sách Để sau đi theo mục Dọn cuối ngày: tắt báo cáo tu
   assert.deepEqual(await chay(vn('2027-01-04', '08:00')).then((ds) => ds.map((g) => g.text)), ['Mới vào Để sau: 1 việc. Các việc này không còn trong danh sách hằng ngày. Giữ là đưa về với hạn ghi trên nút; không bấm thì việc nằm yên trong Để sau.\n\n1. Nộp báo cáo 3 (hạn 27/12)']);
   assert.match(kq.ghi_chu, /1 việc mới vào Để sau/);
   assert.deepEqual([await chay(vn('2027-01-11', '08:00')), kq], [[], { bo_qua: true }], 'không có việc mới cất thì thôi');
-  // Tắt mục Dọn cuối ngày: máy không cất việc nào nữa nên cũng không nêu; báo cáo tuần vẫn gửi.
+  // Tắt nốt mục Dọn cuối ngày: không nêu nữa. Bật lại báo cáo tuần: máy không cất thêm, nhưng việc đã cất mà chưa nêu thì vẫn nêu.
   db.exec(`UPDATE viec SET de_sau_luc = '${vn('2027-01-12', '10:00')}' WHERE id = 1`);
   await bat('don-cuoi-ngay', '0');
   assert.deepEqual([await chay(vn('2027-01-18', '08:00')), kq], [[], { bo_qua: true }]);
   await bat('bao-cao-tuan', '1');
-  assert.deepEqual((await chay(vn('2027-01-18', '08:00'))).map((g) => g.text.slice(0, 12)), ['Báo cáo tuần']);
+  assert.deepEqual((await chay(vn('2027-01-18', '08:00'))).map((g) => g.text.slice(0, 12)), ['Báo cáo tuần', 'Mới vào Để s']);
+  assert.deepEqual((await chay(vn('2027-01-25', '08:00'))).map((g) => g.text.slice(0, 12)), ['Báo cáo tuần'], 'đã nêu rồi thì thôi');
   assert.equal(doc('de_sau_luc', 1), vn('2027-01-12', '10:00'));
 });
 

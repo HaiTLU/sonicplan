@@ -214,7 +214,7 @@ export async function baoCaoTuan(env, bayGio, { ep = false } = {}) {
   const loi = await tungToChuc(env, 'Báo cáo tuần', async (tc) => {
     const lg = await docLuong(env, tc.id);
     if (!ep && gioVN(bayGio) !== lg.nguong.gio_ban_tin) return;
-    // Danh sách Để sau đi theo mục Dọn cuối ngày (bước cất việc): tắt báo cáo tuần mà máy vẫn cất thì người dùng vẫn phải biết việc nào đã cất.
+    // Danh sách Để sau gửi khi một trong hai mục đang bật: máy còn cất, hay chỉ còn việc đã cất từ trước, thì người dùng đều phải biết việc nào.
     const [coBaoCao, coCat] = [lg.bat['bao-cao-tuan'], lg.bat['don-cuoi-ngay']];
     coGio ||= coBaoCao;
     // Bản tin chạy cùng giờ cũng dọn, nhưng hai tác vụ không chờ nhau: dọn ở đây nữa thì việc vừa cất sáng nay mới chắc có trong danh sách.
@@ -223,7 +223,7 @@ export async function baoCaoTuan(env, bayGio, { ep = false } = {}) {
       if (coBaoCao && (await baoToChuc(env, tc.id, await soanBaoCaoTuan(env, tc, bayGio)))) soBao++;
     } finally {
       // Báo cáo hỏng thì danh sách vẫn gửi. Gửi xong tin nào ghi dấu tin đó, nên hỏng giữa chừng thì tuần sau liệt kê tiếp phần còn lại.
-      for (const tin of coCat ? tinDeSau(await docDeSauMoi(env, tc.id), ngayVN(bayGio)) : []) {
+      for (const tin of coCat || coBaoCao ? tinDeSau(await docDeSauMoi(env, tc.id), ngayVN(bayGio)) : []) {
         if (await baoToChucNut(env, tc.id, tin.chu, tin.nut)) { await ghiDaLietKe(env, tin.viec, bayGio); soNeu += tin.viec.length; }
       }
     }
