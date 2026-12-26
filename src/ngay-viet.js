@@ -199,7 +199,7 @@ export const nhacGio = (chu, gio) => { const ds = cacGio(chu); return ds.length 
 // Giờ này có được nhắc như giờ của việc không: bỏ các lời dời tới một giờ rồi mới tìm. "Họp BGH đẩy lên 14h nên anh gửi em trước 13h nhé": 13h là hạn của việc, còn
 // "hạn nộp đổi sang 17h", "từ 16h sang 17h" là giờ mới của chính hạn đang có. "Từ 14h đến 16h em ở văn phòng", "chuyển cho em đến 16h" thì không phải dời.
 const GIO_MOI = '(?:(?:lúc|khoảng|tầm|giờ|luc|khoang|tam|gio)\\s+)*\\d{1,2}\\s*(?:h|g|giờ|gio|rưỡi|ruoi|:)\\d{0,2}', CHU_SANG = '(?:sang|thành|xuống|lên|qua|về|lại|tới|đến|thanh|xuong|len|ve|lai|toi|den)', TU_NOI = '(?:\\s+[^\\s,.;!?]+)';
-const DOI_TOI_GIO = new RegExp(`(?<!\\p{L})(?:(?:dời|lùi|hoãn|đổi|đẩy|doi|lui|hoan|day|(?:chuyển|chuyen)(?!\\s+cho\\s))(?:(?!\\s+(?:nên|vì|rồi|nhưng|nen|vi|roi|nhung)\\s)${TU_NOI}){0,8}?|(?:từ|tu)\\s+${GIO_MOI}${TU_NOI}{0,3}?(?!\\s+(?:tới|đến|toi|den)\\s))\\s+${CHU_SANG}\\s+${GIO_MOI}`, 'giu');
+const DOI_TOI_GIO = new RegExp(`(?<!\\p{L}|trao\\s)(?:(?:dời|lùi|hoãn|đổi|đẩy|doi|lui|hoan|day|(?:chuyển|chuyen)(?!\\s+(?:cho|giúp|giup|hộ)\\s))(?:(?!\\s+(?:nên|vì|rồi|nhưng|nen|vi|roi|nhung)\\s)${TU_NOI}){0,8}?|(?:từ|tu)\\s+${GIO_MOI}${TU_NOI}{0,3}?(?!\\s+(?:tới|đến|toi|den)\\s))\\s+${CHU_SANG}\\s+${GIO_MOI}`, 'giu');
 const giuGioCuaViec = (chu, gio) => (cacGio(chu).length ? cacGio(chu.replace(DOI_TOI_GIO, ' ')).includes(gio) : nhacGio(chu, gio));
 
 // Tin chỉ hỏi lại ("anh gửi chưa ạ") trong khi cả cuộc trò chuyện không có con số, chữ chỉ thời gian hay lời dời lịch nào: ngày AI đưa chắc chắn là tự đặt.
