@@ -6,6 +6,7 @@ import { chuanBoCucDashboard } from './tong-quan.js';
 import { docCaiDat } from '../hop-tin.js';
 import { docTichHop } from '../tich-hop.js';
 import { docThoiQuen } from '../rut-kinh-nghiem.js';
+import { KHONG_PHAI_SUA_DU_LIEU } from '../nhat-ky-hanh-dong.js';
 
 export function locDuAn(url, alias = '') {
   const raw = url.searchParams.get('du_an') || 'all';
@@ -122,7 +123,7 @@ export async function xuLyDashboard(req, env, phien, url) {
       try { second_brain=await env.SECOND_BRAIN.doc(tc); }
       catch { second_brain={trang_thai:'stale',doc_luc:null,ds:[]}; }
     }
-    const bai_hoc=await all(env,`SELECT id,viec_id,loai,noi_dung,luc FROM viec_su_kien WHERE to_chuc_id=? AND loai IN ('huy','doi_du_an','doi_nhom','sua_ten','sua_han') ORDER BY luc DESC LIMIT 30`,[tc]);
+    const bai_hoc=await all(env,`SELECT id,viec_id,loai,noi_dung,luc FROM viec_su_kien e WHERE to_chuc_id=? AND loai IN ('huy','doi_du_an','doi_nhom','sua_ten','sua_han') AND ${KHONG_PHAI_SUA_DU_LIEU} ORDER BY luc DESC LIMIT 30`,[tc]);
     const thoi_quen=await docThoiQuen(env,tc).catch(()=>null);
     return json({ghi_nho,second_brain,bai_hoc,thoi_quen});
   }

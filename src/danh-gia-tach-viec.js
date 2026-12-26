@@ -2,6 +2,8 @@
 // Việc AI tách = nguồn khác "tay". Mỗi lần người dùng hủy, đổi nhóm, đổi dự án, sửa hạn là một lần AI làm chưa đúng.
 // Sự kiện lấy từ viec_su_kien (huy, doi_nhom, doi_du_an, sua_han) mà src/api/viec.js ghi lúc người dùng sửa việc.
 
+import { KHONG_PHAI_SUA_DU_LIEU } from './nhat-ky-hanh-dong.js';
+
 export const NGUONG_TACH_VIEC = { dung_viec: 0.9, dung_nguoi: 0.85, dung_du_an: 0.85, dung_han: 0.85, claude_dat: 0.7 };
 const TOI_THIEU_MAU = 5; // dưới số này chưa đủ dữ liệu để kết luận
 const HAN_SUA_SOM_MS = 24 * 3600000; // sửa hạn trong 24 giờ đầu mới tính là AI đọc sai hạn
@@ -16,7 +18,7 @@ export async function tinhChatLuongTachViec(env, tc, { tu, den }) {
   ).bind(tc, tu, den).all();
   const { results: sk } = await env.CSDL.prepare(
     `SELECT e.viec_id, e.loai, e.noi_dung, e.luc, v.tao_luc FROM viec_su_kien e JOIN viec v ON v.id = e.viec_id
-     WHERE v.to_chuc_id = ?1 AND COALESCE(v.nguon, 'tay') <> 'tay' AND v.tao_luc >= ?2 AND v.tao_luc < ?3 AND e.loai IN ('huy', 'doi_nhom', 'doi_du_an', 'sua_han')`,
+     WHERE v.to_chuc_id = ?1 AND COALESCE(v.nguon, 'tay') <> 'tay' AND v.tao_luc >= ?2 AND v.tao_luc < ?3 AND e.loai IN ('huy', 'doi_nhom', 'doi_du_an', 'sua_han') AND ${KHONG_PHAI_SUA_DU_LIEU}`,
   ).bind(tc, tu, den).all();
   const tap = (loai, loc = () => true) => new Set(sk.filter((e) => e.loai === loai && loc(e)).map((e) => e.viec_id));
   const huy = tap('huy', (e) => !BO_LOAI_HUY.test(e.noi_dung || ''));

@@ -1,7 +1,7 @@
 // Rút kinh nghiệm từ nhật ký hành động (migration 0049): tìm thói quen lặp của người dùng.
 // Hàm phân tích là hàm thuần. Ứng viên lời dặn chỉ là ĐỀ XUẤT: đi qua rào chắn (rao-chan-hoc.js) và chờ người duyệt.
 
-import { docHanhDong, ghiHanhDong } from './nhat-ky-hanh-dong.js';
+import { docHanhDong, ghiHanhDong, KHONG_PHAI_SUA_DU_LIEU, laSuaDuLieu } from './nhat-ky-hanh-dong.js';
 import { docCaiDat, ghiCaiDat } from './hop-tin.js';
 import { ngayVN } from './tien-ich.js';
 
@@ -86,7 +86,7 @@ export async function ghiTinHieuImLang(env, tc, bayGio = new Date().toISOString(
 export async function rutKinhNghiem(env, tc, bayGio = new Date().toISOString()) {
   const soImLang = await ghiTinHieuImLang(env, tc, bayGio);
   const tu = new Date(Date.parse(bayGio) - KY_XET_NGAY * 86400000).toISOString();
-  const hd = await docHanhDong(env, tc, tu);
+  const hd = (await docHanhDong(env, tc, tu)).filter((h) => !laSuaDuLieu(h.ly_do));
   const thoiQuen = phanTichThoiQuen(hd);
   const loiDan = [...new Set(thoiQuen.map(loiDanTuThoiQuen).filter(Boolean))];
   await ghiCaiDat(env, tc, KHOA_THOI_QUEN, JSON.stringify({ ngay: ngayVN(bayGio), luc: bayGio, so_hanh_dong: hd.length, thoi_quen: thoiQuen }));
@@ -108,7 +108,7 @@ export async function doHieuQuaLoiDan(env, tc, bayGio = new Date().toISOString()
     `SELECT COUNT(*) AS so_viec, COALESCE(SUM(CASE WHEN EXISTS (
        SELECT 1 FROM viec_su_kien e WHERE e.to_chuc_id=v.to_chuc_id AND e.viec_id=v.id
        AND e.loai IN ('huy','sua_ten','doi_du_an','doi_nhom','sua_han')
-       AND COALESCE(e.noi_dung,'') NOT LIKE 'Gỡ vì%' AND e.luc >= v.tao_luc
+       AND COALESCE(e.noi_dung,'') NOT LIKE 'Gỡ vì%' AND ${KHONG_PHAI_SUA_DU_LIEU} AND e.luc >= v.tao_luc
        AND e.luc < strftime('%Y-%m-%dT%H:%M:%fZ', v.tao_luc, '+7 days')
      ) THEN 1 ELSE 0 END),0) AS da_sua
      FROM viec v WHERE v.to_chuc_id=?1 AND COALESCE(v.nguon,'tay')<>'tay' AND v.tao_luc>=?2 AND v.tao_luc<?3`,

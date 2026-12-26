@@ -3,6 +3,7 @@ import { deXuatLoiDan, themUngVienTuMau } from './loi-dan-tuan.js';
 import { doHieuQuaLoiDan, rutKinhNghiem } from './rut-kinh-nghiem.js';
 import { ngayVN } from './tien-ich.js';
 import { docLuong } from './luong.js';
+import { KHONG_PHAI_SUA_DU_LIEU } from './nhat-ky-hanh-dong.js';
 import { kiemUngVien } from './rao-chan-hoc.js';
 
 const KHOA_TU_TAT = 'hoc_hang_ngay_tu_tat';
@@ -48,7 +49,7 @@ export async function trangThaiHoc(env, tc, bayGio = new Date().toISOString()) {
       `SELECT COUNT(*) AS so_viec, COALESCE(SUM(CASE WHEN EXISTS (
          SELECT 1 FROM viec_su_kien e WHERE e.to_chuc_id=v.to_chuc_id AND e.viec_id=v.id
          AND e.loai IN ('huy','sua_ten','doi_du_an','doi_nhom','sua_han')
-         AND COALESCE(e.noi_dung,'') NOT LIKE 'Gỡ vì%' AND e.luc >= v.tao_luc
+         AND COALESCE(e.noi_dung,'') NOT LIKE 'Gỡ vì%' AND ${KHONG_PHAI_SUA_DU_LIEU} AND e.luc >= v.tao_luc
          AND e.luc < strftime('%Y-%m-%dT%H:%M:%fZ', v.tao_luc, '+${NGAY_QUAN_SAT} days')
        ) THEN 1 ELSE 0 END),0) AS da_sua
        FROM viec v WHERE v.to_chuc_id=?1 AND COALESCE(v.nguon,'tay')<>'tay'

@@ -6,6 +6,11 @@ import { phanTichThoiQuen, loiDanTuThoiQuen, ghiTinHieuImLang, rutKinhNghiem, do
 import { themUngVienTuMau, docGoiYLoiDan } from '../src/loi-dan-tuan.js';
 import { kiemUngVien, doanChuDe } from '../src/rao-chan-hoc.js';
 import { apDungNutViec } from '../src/telegram.js';
+import { suaViec } from '../src/api/viec.js';
+import { xuLyDashboard } from '../src/api/dashboard.js';
+import { tinhChatLuongTachViec } from '../src/danh-gia-tach-viec.js';
+import { trangThaiHoc } from '../src/hoc-hang-ngay.js';
+import { docViecDaSua } from '../src/viec.js';
 
 const hd = (loai, nguon = 'zalo') => ({ loai, boi_canh: { nguon_viec: nguon } });
 const lap = (loai, n, nguon) => Array.from({ length: n }, () => hd(loai, nguon));
@@ -110,6 +115,36 @@ test('thói quen đếm số việc khác nhau: một việc dời nhiều lần
 test('ứng viên chứa bí mật bị rào chắn chặn', async () => {
   const { env } = await dung();
   assert.deepEqual(await themUngVienTuMau(env, 'tc1', ['Việc tạo từ tin Zalo có mật khẩu wifi thì ghi vào hạn việc.']), []);
+});
+
+// Claude dọn dữ liệu theo lệnh người dùng (gộp việc trùng, trả hạn thật, chuyển dự án) đi qua cùng đường sửa việc như người dùng tự sửa.
+// Nếu không phân biệt, máy sẽ kết luận "việc Zalo hay bị bỏ" và học sai cách tách việc.
+test('lần dọn dữ liệu (lý do mở đầu "[Sửa dữ liệu]") không vào lịch sử học; cùng thao tác với lý do thường thì có', async () => {
+  const dem = async (lyDo) => {
+    const { env, db } = await dung();
+    db.exec("INSERT INTO du_an (id, to_chuc_id, ten, tao_luc) VALUES (1, 'tc1', 'Dự án A', 'x')");
+    const luc = (gio) => new Date(Date.now() - gio * 3600000).toISOString();
+    for (let i = 1; i <= 12; i++) {
+      themViecThu(db, i, 'zalo', luc(5));
+      const r = await suaViec(env, 'tc1', i, i <= 6 ? { trang_thai: 'huy', ly_do: lyDo } : { tieu_de: `Tên mới ${i}`, han_ngay: '2030-01-02', du_an_id: 1, nhom: 'anh_tu_lam', ly_do: lyDo });
+      assert.equal(r.status, 200);
+    }
+    db.prepare("INSERT INTO cai_dat (to_chuc_id, khoa, gia_tri) VALUES ('tc1', 'goi_y_loi_dan', ?)").run(JSON.stringify({ da_quyet: [{ noi_dung: 'A', quyet: 'duyet', luc: luc(1) }] }));
+    const url = new URL('https://x/api/dashboard/memory');
+    const bang = await (await xuLyDashboard(new Request(url), env, { nguoi_dung: { id: 1 }, to_chuc: { id: 'tc1', vai_tro: 'thanh_vien' } }, url)).json();
+    const chatLuong = await tinhChatLuongTachViec(env, 'tc1', { tu: luc(24), den: luc(0) });
+    return {
+      viec_da_sua: (await docViecDaSua(env, 'tc1', 50)).length,
+      ty_le_sua: (await trangThaiHoc(env, 'tc1')).gan.da_sua,
+      thoi_quen: (await rutKinhNghiem(env, 'tc1')).thoi_quen.map((t) => t.ma),
+      hieu_qua: (await doHieuQuaLoiDan(env, 'tc1'))[0].truoc.da_sua,
+      chat_luong: chatLuong.chi_so.slice(0, 4).map((c) => c.tu_so),
+      bang_dieu_khien: bang.bai_hoc.length,
+      so_viec: chatLuong.so_viec_ai,
+    };
+  };
+  assert.deepEqual(await dem('[Sửa dữ liệu] Trùng việc khác'), { viec_da_sua: 0, ty_le_sua: 0, thoi_quen: [], hieu_qua: 0, chat_luong: [0, 0, 0, 0], bang_dieu_khien: 0, so_viec: 12 });
+  assert.deepEqual(await dem('Tôi không làm việc này'), { viec_da_sua: 30, ty_le_sua: 12, thoi_quen: ['hay_doi', 'hay_bo'], hieu_qua: 12, chat_luong: [6, 6, 6, 6], bang_dieu_khien: 30, so_viec: 12 });
 });
 
 test('đo hiệu quả lời dặn: giảm, không giảm, chưa đủ ngày hoặc thiếu mẫu', async () => {

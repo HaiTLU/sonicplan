@@ -4,6 +4,12 @@
 export const NGUON_HANH_DONG = ['telegram', 'web', 'he_thong'];
 const TOI_DA_CHU = 200;
 
+// Lần dọn dữ liệu do Claude làm theo lệnh người dùng (qua MCP) có lý do mở đầu bằng nhãn này. Đó không phải người dùng sửa lỗi của AI,
+// nên mọi chỗ học từ lịch sử phải bỏ qua. laSuaDuLieu dùng cho nhat_ky_hanh_dong, câu SQL dùng cho bảng viec_su_kien đặt tên e.
+const NHAN_SUA_DU_LIEU = '[Sửa dữ liệu]';
+export const laSuaDuLieu = (lyDo) => String(lyDo || '').startsWith(NHAN_SUA_DU_LIEU);
+export const KHONG_PHAI_SUA_DU_LIEU = `COALESCE(e.ly_do, '') NOT LIKE '${NHAN_SUA_DU_LIEU}%'`;
+
 const cat = (v) => (v == null || v === '' ? null : String(v).slice(0, TOI_DA_CHU));
 
 // Bối cảnh ngắn của việc: chỉ mã và nhãn, không có tiêu đề hay nội dung tin gốc.
