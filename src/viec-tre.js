@@ -13,12 +13,13 @@ export const tenVaHan = (v) => `${v.tieu_de}${v.han_ngay ? ` (hạn ${ngayNgan(v
 // cắt, còn sót thì Telegram từ chối cả tin.
 const tenNgan = (v) => tenVaHan({ ...v, tieu_de: cat(v.tieu_de, 200).replace(/\p{Cs}/gu, '') });
 
-// Ngày đề nghị cho việc thứ i (từ 0): rải vào các ngày kế tiếp kể từ ngày mai, bỏ Chủ nhật.
+// Ngày đề nghị cho việc thứ i (từ 0): rải vào các ngày kế tiếp kể từ ngày mai, bỏ Chủ nhật và ngày nghỉ lễ dương lịch. Tết và Giỗ Tổ theo âm lịch thì chưa bỏ.
+const NGHI_LE = ['01-01', '04-30', '05-01', '09-02'];
 export function deNghiNgay(homNay, i = 0) {
   let ngay = homNay;
   for (let con = i + 1; con > 0;) {
     ngay = congNgay(ngay, 1);
-    if (new Date(`${ngay}T00:00:00Z`).getUTCDay() !== 0) con--;
+    if (new Date(`${ngay}T00:00:00Z`).getUTCDay() !== 0 && !NGHI_LE.includes(ngay.slice(5))) con--;
   }
   return ngay;
 }
