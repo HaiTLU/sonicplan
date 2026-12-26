@@ -349,11 +349,12 @@ export const lucDaQua = ({ han_ngay, gio_hen, buoi }, bayGio) => henDaQua({ han_
 // Ghi loại riêng, không phải mo_lai: mo_lai là người dùng còn việc phải làm nên cuộc hẹn không tự đóng nữa, còn ở đây giờ mới có khi vừa bắt đầu và hết
 // giờ đó thì vẫn phải đóng.
 export const moLaiHen = async (env, tc, id, moi, bayGio) => !lucDaQua(moi, bayGio) && moHen(env, tc, id, bayGio);
-async function moHen(env, tc, id, bayGio) {
-  const mayDong = `id = ?1 AND to_chuc_id = ?2 AND trang_thai = 'xong' AND ${MAY_DONG_HEN}`;
+// Lúc máy đóng, xong_luc là giờ hẹn thật. keoToi: chỉ mở khi ngày này muộn hơn ngày đã họp, kéo nhầm về hôm trước rồi Hoàn tác thì không.
+async function moHen(env, tc, id, bayGio, keoToi = null) {
+  const mayDong = `id = ?1 AND to_chuc_id = ?2 AND trang_thai = 'xong' AND (?4 IS NULL OR date(xong_luc, '+7 hours') < ?4) AND ${MAY_DONG_HEN}`;
   const [, kq] = await env.CSDL.batch([
-    env.CSDL.prepare(`INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, luc) SELECT to_chuc_id, id, 'mo_lai_hen', 'Có ngày giờ mới: ' || tieu_de, ?3 FROM viec WHERE ${mayDong}`).bind(id, tc, bayGio),
-    env.CSDL.prepare(`UPDATE viec SET trang_thai = 'mo', xong_luc = NULL, can_dong_bo = 1, cap_nhat_luc = ?3 WHERE ${mayDong}`).bind(id, tc, bayGio),
+    env.CSDL.prepare(`INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, luc) SELECT to_chuc_id, id, 'mo_lai_hen', 'Có ngày giờ mới: ' || tieu_de, ?3 FROM viec WHERE ${mayDong}`).bind(id, tc, bayGio, keoToi),
+    env.CSDL.prepare(`UPDATE viec SET trang_thai = 'mo', xong_luc = NULL, can_dong_bo = 1, cap_nhat_luc = ?3 WHERE ${mayDong}`).bind(id, tc, bayGio, keoToi),
   ]);
   return kq.meta.changes > 0;
 }
@@ -362,9 +363,12 @@ async function moHen(env, tc, id, bayGio) {
 export async function xetLaiHen(env, tc, id, moi, bayGio, hanCu = null) {
   // Tự kéo sang hôm nay là còn việc phải làm, kể cả khi giờ hẹn cũ đã qua: chọn "Hôm nay" chỉ đổi ngày, giờ vẫn còn đó.
   const conLam = hanCu && hanCu < moi.han_ngay && moi.han_ngay >= ngayVN(bayGio);
-  if (conLam || !lucDaQua(moi, bayGio)) return moHen(env, tc, id, bayGio);
-  // Về lại lúc đã qua mà lần mở gần nhất là của máy (bấm Hoàn tác, sửa về ngày đã họp): máy đóng như trước. Người dùng tự mở lại thì để mở.
+  if (!lucDaQua(moi, bayGio)) return moHen(env, tc, id, bayGio);
+  if (conLam) return moHen(env, tc, id, bayGio, moi.han_ngay);
+  // Về lại lúc đã qua mà lần mở gần nhất là của máy (bấm Hoàn tác, sửa về ngày đã họp): máy đóng như trước. Người dùng tự mở lại thì để mở, và ngày muộn hơn
+  // lúc máy đóng là ngày người dùng đã kéo tới vì còn việc.
   const v = await env.CSDL.prepare(`SELECT ${COT_HEN} FROM ${TU_VIEC} WHERE v.id = ?1 AND v.to_chuc_id = ?2 AND v.trang_thai = 'mo'
+    AND v.han_ngay <= (SELECT date(MAX(s.luc), '+7 hours') FROM viec_su_kien s WHERE s.viec_id = v.id AND s.to_chuc_id = v.to_chuc_id AND s.loai = 'dong_hen')
     AND (SELECT s.loai FROM viec_su_kien s WHERE s.viec_id = v.id AND s.to_chuc_id = v.to_chuc_id AND s.loai IN ('xong', 'dong_hen', 'mo_lai', 'mo_lai_hen') ORDER BY s.id DESC LIMIT 1) = 'mo_lai_hen'`).bind(id, tc).first();
   // Bỏ qua mo_lai_luc: lần kéo về sau trước đó vừa được chính người dùng rút lại.
   if (v && henDaQua({ ...v, mo_lai_luc: null }, bayGio)) await env.CSDL.batch(cauDong(env, tc, v, bayGio));
