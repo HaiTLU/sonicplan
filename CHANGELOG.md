@@ -14,6 +14,7 @@ Memory của PM chuyển từ ThangLong_KB sang kho second-brain (18/10/2026). C
 - Tin mới trùng một việc có hạn đã qua mà hẹn ngày khác: việc nhận ngày mới, không mang giờ cũ sang. Cuộc hẹn đã qua hoặc vừa xong chỉ nhận tin nhắc lại đúng ngày giờ đó; lần hẹn sau thành việc mới, không đổi giờ của một cuộc hẹn khác có tên gần giống đang chờ.
 - Cuộc hẹn và việc phải làm quanh nó ("Họp giao ban", "Gửi biên bản họp giao ban") không gộp vào nhau, theo cả hai chiều, kể cả khi cuộc hẹn chưa tới giờ. Đã có cuộc họp 9h mà tin mới nói "chiều nay họp" thì thành cuộc thứ hai.
 - Hạn chót của một cuộc gặp nằm ở tin khác trong cùng cuộc trò chuyện hoặc ở câu nhắn bot ("gặp cô Hoa trước 17h") được ghi một dòng "[Hạn chót]" vào ghi chú của việc, nên qua giờ đó việc vẫn được nêu.
+- Đọc giờ trong tin không còn nhầm "Sáng thứ 3 họp khoa", "Sáng 4/1 họp khoa" thành 3h và 1h sáng, nên cuộc họp không bị coi là đã qua trước khi diễn ra.
 - Thư nhắc sự kiện của Lịch Google (tiêu đề mở đầu "Thông báo:") bị ẩn ngay khi về, không thành việc mới. Thư mời và thư báo đổi lịch vẫn đọc.
 - Việc đã giao được nhắc vào ngày hỏi lại và một lần hôm sau, rồi thôi. Lỡ cả hai ngày (máy tắt, Telegram hỏng) thì nhắc bù một lần.
 - Lần sửa việc có lý do mở đầu "[Sửa dữ liệu]" không vào lịch sử học và các chỉ số học của AI.

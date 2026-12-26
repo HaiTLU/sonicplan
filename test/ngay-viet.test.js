@@ -40,6 +40,12 @@ test('các dạng giờ', () => {
   assert.equal(gioTuChu('có 3 việc'), null);
 });
 
+test('chữ bắt đầu bằng "h" đứng sau một số không phải là giờ: "thứ 3 họp" không phải 3h', () => {
+  for (const chu of ['Sáng thứ 3 họp khoa nhé', 'Chiều thứ 7 hẹn gặp thầy', 'Sáng 4/1 họp khoa nhé', 'mời 3 học viên', 'gửi 2 hồ sơ', 'còn 5 hôm nữa', '2hs vắng']) assert.equal(gioTuChu(chu), null, chu);
+  for (const [chu, gio] of [['9h sáng thứ 3 họp', '09:00'], ['thứ 3 họp lúc 9h', '09:00'], ['Sáng 4/1 8h30 họp', '08:30'], ['thứ 3 giờ họp là 14h', '14:00'], ['28/12 giờ họp vẫn là 9h', '09:00'], ['8hsáng họp', '08:00'], ['7htối họp', '19:00'], ['3 h chiều', '15:00'], ['9-10h họp', '10:00']]) assert.equal(gioTuChu(chu), gio, chu);
+  assert.deepEqual(boSungHan({ tieu_de: 'Họp khoa' }, 'Sáng thứ 3 họp khoa nhé', '2026-12-27T02:00:00Z'), { tieu_de: 'Họp khoa', han_ngay: '2026-12-29' });
+});
+
 test('có giờ mà không có ngày: hôm nay, hoặc mai nếu giờ đã qua', () => {
   assert.equal(ngayChoGio('18:15', T2), '2026-10-12');
   assert.equal(ngayChoGio('09:00', T2), '2026-10-13');
