@@ -40,7 +40,9 @@ test('quá tải: không cộng giờ của cuộc hẹn đã diễn ra, câu c�
   for (let i = 1; i <= 9; i++) them.run(`Họp với đơn vị ${i}`, `2026-10-0${i}`, '09:00', 60);
   them.run('Soạn đề cương', '2026-10-12', null, 45);
   const luc = '2026-10-12T05:00:00.000Z';
-  const tai = (await layHieuSuat({ CSDL: d1(db) }, 't', luc)).tai;
+  const hs = await layHieuSuat({ CSDL: d1(db) }, 't', luc);
+  const { tai } = hs;
+  assert.deepEqual([tai.phut_tat_ca, hs.dung_han.qua_han_mo, hs.mo.map((v) => v.tieu_de), hs.du_an[0].mo], [45, 0, ['Soạn đề cương'], 1], 'mọi số của trang Hiệu suất đều bỏ cuộc hẹn đã diễn ra');
   assert.equal(tai.so_viec_hom_nay, 1);
   assert.equal(tai.canh_bao, null);
   them.run('Nộp hồ sơ thầu', '2026-10-08', null, 480);

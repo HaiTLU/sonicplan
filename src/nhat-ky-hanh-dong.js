@@ -8,6 +8,11 @@ const TOI_DA_CHU = 200;
 // nên mọi chỗ học từ lịch sử phải bỏ qua. Câu SQL nhận tên bảng (viec_su_kien hoặc nhat_ky_hanh_dong) đang dùng trong truy vấn.
 const NHAN_SUA_DU_LIEU = '[Sửa dữ liệu]';
 export const laSuaDuLieu = (lyDo) => String(lyDo || '').startsWith(NHAN_SUA_DU_LIEU);
+// Chữ có dấu rời hay viết hoa khác đi thì đưa nhãn về đúng một cách viết, vì câu SQL so từng ký tự.
+export const chuanLyDo = (lyDo) => {
+  const s = lyDo && String(lyDo).normalize('NFC');
+  return s && s.toLowerCase().startsWith(NHAN_SUA_DU_LIEU.toLowerCase()) ? NHAN_SUA_DU_LIEU + s.slice(NHAN_SUA_DU_LIEU.length) : s;
+};
 export const khongPhaiSuaDuLieu = (bang) => `COALESCE(${bang}.ly_do, '') NOT LIKE '${NHAN_SUA_DU_LIEU}%'`;
 export const KHONG_PHAI_SUA_DU_LIEU = khongPhaiSuaDuLieu('e');
 // Lý do có chữ nhạy cảm thì thay bằng dấu chặn, nhưng giữ nhãn dọn dữ liệu, nếu không lần dọn lại bị học như người dùng sửa.

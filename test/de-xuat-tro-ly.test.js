@@ -147,6 +147,31 @@ test('tin đã thành việc: AI được báo và máy không nhận đề xu�
   assert.deepEqual([bg.han_ngay, bg.gio_hen], ['2026-12-15', null]);
 });
 
+test('một tin có cả cuộc hẹn và việc phải làm: việc thứ hai vẫn được đề xuất, dù cùng ngày giờ hay gần giống tên', async () => {
+  const { db, env, viec, tin } = await moi();
+  const luc = '2026-12-15T07:00:00.000Z'; // 14:00 giờ Việt Nam
+  const goc = tin({ gui: 'Lan', chu: 'Mai 9h họp giao ban tuần 51, anh gửi em số liệu trước 9h, họp xong anh gửi biên bản', ma: 'ca-nhan:1', luc: '2026-12-15T04:20:00.000Z' });
+  const han = tin({ gui: 'Hà', chu: 'Anh gặp cô Hoa trước 13h nhé', ma: 'ca-nhan:2', luc: '2026-12-15T04:30:00.000Z' });
+  const gan = db.prepare("INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, tin_nhan_id, luc) VALUES ('t', ?, 'tao', 'x', ?, '2026-12-15T04:21:00.000Z')");
+  const id = viec('Họp giao ban tuần 51', { han: '2026-12-16' });
+  db.prepare("UPDATE viec SET gio_hen = '09:00', tin_nhan_id = ? WHERE id = ?").run(goc, id);
+  gan.run(id, goc);
+  gan.run(viec('Gửi báo giá cho chị Lan'), goc);
+  const dv = await gomDauVao(env, 't', luc, sau(-24));
+  const k = (x) => kiemDeXuat({ loai: 'tao_viec', ly_do: 'L', han_moi: '2026-12-16', ...x }, dv);
+  assert.equal(k({ tin_id: goc, tieu_de: 'Gửi số liệu cho Lan', gio: '09:00' }).du_lieu.gio_hen, '09:00', 'cùng ngày giờ nhưng là việc phải làm');
+  assert.ok(k({ tin_id: goc, tieu_de: 'Gửi biên bản họp giao ban tuần 51' }), 'giống tên cuộc hẹn 0,75 nhưng là việc phải làm');
+  assert.equal(k({ tin_id: goc, tieu_de: 'Dự họp giao ban tuần 51', gio: '09:30' }), null, 'cùng là cuộc hẹn, gần giống tên');
+  assert.equal(k({ tin_id: goc, tieu_de: 'Dự họp với Lan', gio: '09:00' }), null, 'cùng là cuộc hẹn, cùng ngày giờ');
+  assert.equal(k({ tin_id: goc, tieu_de: 'Gửi chị Lan bản báo giá' }), null, 'cùng là việc phải làm, giống 0,77');
+  assert.ok(k({ tin_id: goc, tieu_de: 'Gửi hợp đồng cho chị Lan' }), 'cùng là việc phải làm, giống 0,62');
+  // Cuộc hẹn chưa thành việc: đã qua giờ hoặc của ngày trước thì bỏ; giờ trong tin là hạn chót thì vẫn còn việc.
+  assert.equal(k({ tin_id: han, tieu_de: 'Họp nhóm dự án', han_moi: '2026-12-14', gio: '15:00' }), null);
+  assert.equal(k({ tin_id: han, tieu_de: 'Họp nhóm dự án', han_moi: '2026-12-14' }), null);
+  assert.equal(k({ tin_id: han, tieu_de: 'Gặp cô Hoa', han_moi: '2026-12-15', gio: '13:00' }).du_lieu.han_ngay, '2026-12-15');
+  assert.equal(k({ tin_id: han, tieu_de: 'Soạn báo giá', han_moi: '2026-12-15', gio: '10:00' }).du_lieu.han_ngay, '2026-12-15', 'việc phải làm đã qua giờ thì vẫn còn đó');
+});
+
 test('quét: lưu đề xuất hợp lệ, gửi Telegram kèm nút, không đề xuất lại, giãn 3 giờ, không gọi AI khi không có gì mới', async () => {
   const { db, env, viec, duAn, tin } = await moi();
   const v1 = viec('Nộp báo cáo quý', { han: '2026-12-10' });

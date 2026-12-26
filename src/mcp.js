@@ -93,8 +93,9 @@ async function dsViec(env, tc, a) {
   if (NGAY.test(a.han_den || '')) { ts.push(a.han_den); dk.push(`v.han_ngay IS NOT NULL AND v.han_ngay <= ?${ts.length}`); }
   const tk = String(a.tu_khoa || '').trim().replace(/[%_]/g, '');
   if (tk) { ts.push(`%${tk}%`); dk.push(`(v.tieu_de LIKE ?${ts.length} OR v.ghi_chu LIKE ?${ts.length})`); }
+  let thuTu = 'v.cap_nhat_luc DESC';
+  if (trangThai === 'mo') { ts.push(ngayVN()); thuTu = thuTuDoc(`?${ts.length}`, 'v.'); }
   ts.push(so(a.gioi_han, 50, 200));
-  const thuTu = trangThai === 'mo' ? 'v.sao DESC, v.han_ngay IS NULL, v.han_ngay, v.gio_hen IS NULL, v.gio_hen, v.id DESC' : 'v.cap_nhat_luc DESC';
   const { results } = await env.CSDL.prepare(
     `SELECT v.id, v.tieu_de, v.ghi_chu, v.han_ngay, v.gio_hen, v.buoi, v.trang_thai, v.sao, v.nhom, v.nguon, v.du_an_id, d.ten AS du_an, v.tin_nhan_id, v.tao_luc, v.xong_luc
      FROM viec v LEFT JOIN du_an d ON d.id = v.du_an_id
@@ -229,7 +230,7 @@ export const CONG_CU = [
   {
     name: 'sonicplan_ds_viec',
     title: 'Danh sách việc',
-    description: 'Liệt kê việc theo trạng thái (mo, xong, huy), lọc theo dự án, từ khóa, hạn đến ngày. Mặc định việc đang mở, sắp theo sao rồi hạn.',
+    description: 'Liệt kê việc theo trạng thái (mo, xong, huy), lọc theo dự án, từ khóa, hạn đến ngày. Mặc định việc đang mở: hôm nay trước, rồi việc trễ (có sao trước), việc sắp tới, việc chưa có hạn.',
     inputSchema: {
       type: 'object',
       properties: {

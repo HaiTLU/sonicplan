@@ -14,6 +14,7 @@ import { cat, chuanHoa, doGiong, ngayVN } from './tien-ich.js';
 import { chonDuAn, docDuAn, ghiSuKien } from './du-an.js';
 import { moTaViec, taoThongBao } from './thong-bao.js';
 import { TOI_DA_MOI_LUOT as TOI_DA_HOI, taoCauHoi, taoCauHoiThem } from './hoi-y-kien.js';
+import { COT_HEN, henDaQua, laCuocHen, laHen, TU_VIEC } from './viec-qua-gio.js';
 
 // Tiêu đề giống từ 80% với một việc đang mở trong 60 ngày (hoặc vừa xong 3 ngày) thì coi là trùng.
 export const NGUONG_TRUNG = 0.8;
@@ -123,8 +124,8 @@ export function timNghiTrung(tieuDe, cacViec, cungNguon = null, duAnId = null) {
 // Việc đang mở trong 60 ngày và việc vừa xong 3 ngày, kèm khóa nguồn của tin đang xét, để so trùng.
 async function docUngVienTrung(env, toChucId, tinNhanId) {
   const { results } = await env.CSDL.prepare(
-    `SELECT v.id, v.tieu_de, v.han_ngay, v.gio_hen, v.buoi, v.trang_thai, v.du_an_id, COALESCE(NULLIF(t.nhom, ''), NULLIF(t.tieu_de, ''), t.nguoi_gui) AS nguon_khoa
-     FROM viec v LEFT JOIN tin_nhan t ON t.id = v.tin_nhan_id
+    `SELECT ${COT_HEN}, v.trang_thai, v.du_an_id, COALESCE(NULLIF(t.nhom, ''), NULLIF(t.tieu_de, ''), t.nguoi_gui) AS nguon_khoa
+     FROM ${TU_VIEC}
      WHERE v.to_chuc_id = ?1 AND ((v.trang_thai = 'mo' AND v.tao_luc >= ?2) OR (v.trang_thai = 'xong' AND v.xong_luc >= ?3))`,
   ).bind(toChucId, new Date(Date.now() - 60 * 86400000).toISOString(), new Date(Date.now() - 3 * 86400000).toISOString()).all();
   const tinGoc = tinNhanId
@@ -158,15 +159,24 @@ export function doiHanKhiTrung(cu, moi, homNay = ngayVN()) {
   return { han_ngay: han || (gio ? ngayChoGio(gio) : null), gio_hen: gio, ...(buoi ? { buoi } : {}) };
 }
 
+// Cuộc hẹn đã qua giờ hoặc đã xong chỉ nhận tin nhắc lại đúng ngày giờ đó. Tin về việc phải làm quanh cuộc hẹn ("Gửi biên bản họp giao ban"), về lần hẹn
+// sau hay không nói ngày nào mà gộp vào thì mất việc, vì cuộc hẹn đó không còn hiện ở danh sách nào.
+function conNhanTin(cu, moi, bayGio) {
+  if (cu.trang_thai === 'xong' ? !laHen(cu) : !henDaQua(cu, bayGio)) return true;
+  const luc = (v) => `${v.han_ngay || ''} ${v.gio_hen || ''}`;
+  return Boolean(moi.han_ngay) && laCuocHen(moi.tieu_de) && luc(moi) <= luc(cu);
+}
+
 export async function themViec(env, toChucId, viec, { tinNhanId = null, boQuaTrung = false, duAnId = null, nguon = null } = {}) {
   // Có giờ mà chưa có ngày thì không để rơi vào "Chưa có hạn": hôm nay, hoặc mai nếu giờ đã qua.
   if (viec.gio_hen && !viec.han_ngay) viec = { ...viec, han_ngay: ngayChoGio(viec.gio_hen) };
+  const bayGio = new Date().toISOString();
   let nghi = null;
   if (!boQuaTrung) {
     // So với việc đang mở trong 60 ngày và việc vừa xong 3 ngày, để tin nhắc lại việc cũ hoặc việc vừa làm không tạo việc mới.
     const { results, cungNguon } = await docUngVienTrung(env, toChucId, tinNhanId);
     // Khác dự án thì không coi là trùng (cả hai bên đều có dự án).
-    const ungVien = results.filter((v) => !khacDuAn(duAnId, v.du_an_id));
+    const ungVien = results.filter((v) => !khacDuAn(duAnId, v.du_an_id) && conNhanTin(v, viec, bayGio));
     const trung = timTrung(viec.tieu_de, ungVien, cungNguon);
     if (trung?.trang_thai === 'xong') {
       // Bỏ tin mới vì việc vừa xong: để lại dấu trong lịch sử việc cũ, người dùng còn thấy tin đã đến.
@@ -184,9 +194,8 @@ export async function themViec(env, toChucId, viec, { tinNhanId = null, boQuaTru
       }
       return { id: trung.id, trung: true, doi_han: Boolean(doi) };
     }
-    nghi = timNghiTrung(viec.tieu_de, results, cungNguon, duAnId);
+    nghi = timNghiTrung(viec.tieu_de, ungVien, cungNguon, duAnId);
   }
-  const bayGio = new Date().toISOString();
   const dong = await env.CSDL.prepare(
     `INSERT INTO viec (to_chuc_id, tieu_de, ghi_chu, han_ngay, gio_hen, buoi, trang_thai, tin_nhan_id, tao_luc, cap_nhat_luc, nhom, uu_tien, du_an_id, nguon)
      VALUES (?1, ?2, ?3, ?4, ?5, ?12, 'mo', ?6, ?7, ?7, ?8, ?9, ?10, ?11) RETURNING id`,

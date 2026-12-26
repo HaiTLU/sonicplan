@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { d1, dungCsdl } from './csdl-thu.js';
 import { docViecDaSua, khacDuAn, themViec, timNghiTrung, timTrung, viecGiongKhiThemTay } from '../src/viec.js';
-import { doGiong } from '../src/tien-ich.js';
+import { doGiong, ngayVN } from '../src/tien-ich.js';
 
 function moiTruong() {
   const db = dungCsdl();
@@ -55,6 +55,35 @@ test('trùng việc vừa xong trong 3 ngày: không tạo mới, để lại d�
   const sk = db.prepare("SELECT viec_id, noi_dung FROM viec_su_kien WHERE loai = 'tin_trung_xong'").all();
   assert.equal(sk.length, 1);
   assert.equal(sk[0].viec_id, id);
+});
+
+test('cuộc hẹn đã qua giờ hoặc vừa xong chỉ nhận tin nhắc lại chính nó; việc phải làm gần giống tên và lần hẹn sau là việc mới', async () => {
+  for (const trangThai of ['mo', 'xong']) {
+    const thu = async (tieuDe, o = {}, tinNhanId = 2) => {
+      const { db, env } = moiTruong();
+      db.exec("INSERT INTO tin_nhan (id, to_chuc_id, nguon, ma_goc, nhom, noi_dung, thoi_diem, tao_luc) VALUES (1, 'tc1', 'zalo', 'a', 'Phòng', 'x', 'x', 'x'), (2, 'tc1', 'zalo', 'b', 'Phòng', 'x', 'x', 'x')");
+      const id = themSan(db, 'Họp giao ban tuần 51', { trangThai, xongLuc: trangThai === 'xong' ? ngayTruoc(1) : null, taoLuc: ngayTruoc(4) });
+      db.prepare("UPDATE viec SET han_ngay = ?, gio_hen = '09:00', tin_nhan_id = 1 WHERE id = ?").run(ngayVN(ngayTruoc(1)), id);
+      return themViec(env, 'tc1', { tieu_de: tieuDe, ...o }, { tinNhanId });
+    };
+    // Cùng nhóm Zalo (ngưỡng trùng 0,65), có hạn đúng ngày họp, rồi tin không rõ nguồn (giống 0,75 là vùng nghi trùng).
+    for (const [o, tin] of [[{}, 2], [{ han_ngay: ngayVN(ngayTruoc(1)) }, 2], [{}, null]]) {
+      const bb = await thu('Gửi biên bản họp giao ban tuần 51', o, tin);
+      assert.deepEqual([bb.trung, bb.nghi_trung], [false, undefined], trangThai);
+    }
+    for (const gio of ['09:00', null]) assert.equal((await thu('Họp giao ban tuần 51', { han_ngay: ngayVN(ngayTruoc(1)), gio_hen: gio })).trung, true, trangThai);
+    assert.equal((await thu('Họp giao ban tuần 51')).trung, false, `${trangThai}: tin không nói ngày thì chưa chắc là lần đã qua, thà hiện thừa`);
+    assert.equal((await thu('Họp giao ban tuần 52', { han_ngay: ngayVN(ngayTruoc(-6)), gio_hen: '09:00' })).trung, false, trangThai);
+    assert.equal((await thu('Họp giao ban tuần 51 tiếp', { han_ngay: ngayVN(ngayTruoc(1)), gio_hen: '15:00' })).trung, false, trangThai);
+  }
+});
+
+test('cuộc hẹn chưa tới giờ vẫn nhận tin đổi giờ như cũ', async () => {
+  const { db, env } = moiTruong();
+  const id = themSan(db, 'Họp giao ban tuần 51');
+  db.prepare("UPDATE viec SET han_ngay = ?, gio_hen = '09:00' WHERE id = ?").run(ngayVN(ngayTruoc(-2)), id);
+  const r = await themViec(env, 'tc1', { tieu_de: 'Họp giao ban tuần 51', han_ngay: ngayVN(ngayTruoc(-3)), gio_hen: '10:00' });
+  assert.deepEqual([r.id, r.trung, r.doi_han], [id, true, true]);
 });
 
 test('hiện trạng: việc đã xong quá 3 ngày thì tạo việc mới', async () => {

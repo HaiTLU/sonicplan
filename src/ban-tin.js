@@ -129,15 +129,13 @@ export async function baoCaoTuan(env, bayGio, { ep = false } = {}) {
     coGio = true;
     const dem = (dieuKien, ...thamSo) =>
       env.CSDL.prepare(`SELECT COUNT(*) AS n FROM viec WHERE to_chuc_id = ?1 AND ${dieuKien}`).bind(tc.id, ...thamSo).first().then((r) => r.n);
-    const viecMo = await docViecMo(env, tc.id, bayGio);
+    const viecMo = await docViecMo(env, tc.id, bayGio, `v.ghi_chu LIKE '%[Gợi ý: lỗi%[Gợi ý: lỗi%' AS hong_goi_y`);
+    const hongGoiY = viecMo.filter((v) => v.hong_goi_y).slice(0, 5);
     const treNhatTruoc = viecMo.filter((v) => v.han_ngay && v.han_ngay < homNay).sort((a, b) => a.han_ngay.localeCompare(b.han_ngay));
     const [mo, qua] = [viecMo.length, treNhatTruoc.length];
-    const [xong, tuTin, loiGoiY] = await Promise.all([
+    const [xong, tuTin] = await Promise.all([
       dem(`trang_thai = 'xong' AND xong_luc >= ?2`, tuan),
       dem(`tin_nhan_id IS NOT NULL AND tao_luc >= ?2`, tuan),
-      env.CSDL.prepare(
-        `SELECT tieu_de FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND ghi_chu LIKE '%[Gợi ý: lỗi%[Gợi ý: lỗi%' LIMIT 5`,
-      ).bind(tc.id).all(),
     ]);
     const zalo = await env.CSDL.prepare(`SELECT lan_cuoi FROM tin_hieu WHERE to_chuc_id = ?1 AND nguon = 'zalo'`).bind(tc.id).first();
     let tinHieu = 'chưa có dữ liệu';
@@ -155,7 +153,7 @@ export async function baoCaoTuan(env, bayGio, { ep = false } = {}) {
       '',
       `Zalo: tín hiệu lần cuối ${tinHieu}`,
     ];
-    if (loiGoiY.results.length) dong.push('', `Việc AI không soạn được gợi ý (${loiGoiY.results.length}): ${loiGoiY.results.map((v) => v.tieu_de).join('; ')}`);
+    if (hongGoiY.length) dong.push('', `Việc AI không soạn được gợi ý (${hongGoiY.length}): ${hongGoiY.map((v) => v.tieu_de).join('; ')}`);
     // Phân tích tuần do AI viết từ số liệu thật; lỗi thì báo cáo vẫn gửi phần số liệu.
     try {
       const [muon, nguoi, duAn] = await env.CSDL.batch([
