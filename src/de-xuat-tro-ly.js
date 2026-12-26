@@ -13,7 +13,7 @@ import { taoNhapGmail } from './google.js';
 import { laHetHanMucNgay } from './han-muc-ai.js';
 import { docCaiDat, ghiCaiDat } from './hop-tin.js';
 import { dangYenLang, docLuong } from './luong.js';
-import { docLuc, LA_MAY } from './may-tu-lam.js';
+import { DA_DONG, docLuc, LA_MAY } from './may-tu-lam.js';
 import { ghiHanhDong } from './nhat-ky-hanh-dong.js';
 import { baoToChucNut, doiHanViec } from './telegram.js';
 import { docTichHop } from './tich-hop.js';
@@ -491,7 +491,7 @@ const HOAN_TAC = {
     return `Đã tách thành việc riêng: ${cat(d.moi.tieu_de, 80)}${da ? ` (dự án ${da.ten})` : ''}.`;
   },
   async may_dong(env, tc, d, bayGio) {
-    const kq = await env.CSDL.prepare("UPDATE viec SET trang_thai = 'mo', xong_luc = NULL, can_dong_bo = 1, cap_nhat_luc = ?4 WHERE id = ?1 AND to_chuc_id = ?2 AND trang_thai = 'xong' AND xong_luc = ?3").bind(d.viec_id, tc, d.xong_luc, bayGio).run();
+    const kq = await env.CSDL.prepare("UPDATE viec SET trang_thai = 'mo', xong_luc = NULL, can_dong_bo = 1, cap_nhat_luc = ?4, ghi_chu = replace(ghi_chu, ?5, '') WHERE id = ?1 AND to_chuc_id = ?2 AND trang_thai = 'xong' AND xong_luc = ?3").bind(d.viec_id, tc, d.xong_luc, bayGio, DA_DONG).run();
     if (!kq.meta?.changes) return null;
     await ghiSuKien(env, tc, d.viec_id, 'mo_lai', d.viec);
     return `Đã mở lại: ${cat(d.viec, 80)}.`;

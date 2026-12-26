@@ -180,6 +180,78 @@ test('đóng việc: cùng cuộc trò chuyện còn hai việc hợp với câu
   assert.equal(m.doc(a).trang_thai, 'xong');
 });
 
+// Người dùng Zalo hay gửi liền mấy tin ngắn: "nhận được rồi" rồi mới mở tệp ra xem.
+test('đóng việc: cùng lô còn tin báo thiếu, xin gửi lại thì chỉ gợi ý, dù AI ghi tin đó kiểu nào; sau câu xác nhận chỉ có lời chào, cảm ơn thì vẫn đóng', async () => {
+  const TEN = 'Gửi danh sách lớp A cho cô Hoa';
+  const NHAN = { noi: 'Cô nhận được danh sách rồi nhé', gui: luc(0.02) };
+  const THIEU = { noi: 'À thiếu trang 2 em ơi, em gửi lại giúp cô', gui: luc(0.01) };
+  const chuaXong = (v) => ({ viec: `V${v}`, tin_so: 2, tien_do: 'Thiếu trang 2, xin gửi lại', xong: false });
+  const ca = {
+    'AI tách thành việc gửi lại, máy gộp vào việc cũ': [[NHAN, THIEU], (_v, ao) => ({ ...ao, viec: [{ tieu_de: 'Gửi lại danh sách lớp A cho cô Hoa', tin_so: 2, nhom: 3 }] }), 'mo'],
+    'AI ghi tin sau là chưa xong': [[NHAN, THIEU], (v, ao) => ({ lien_ket: [...ao.lien_ket, chuaXong(v)] }), 'mo'],
+    'AI ghi tin chưa xong lên trước': [[NHAN, THIEU], (v, ao) => ({ lien_ket: [chuaXong(v), ...ao.lien_ket] }), 'mo'],
+    'AI bỏ qua tin sau': [[NHAN, THIEU], (_v, ao) => ao, 'mo'],
+    'tin báo thiếu gửi sau nhưng về trước': [[THIEU, NHAN], (v, ao) => ({ lien_ket: [{ ...ao.lien_ket[0], tin_so: 2 }] }), 'mo'],
+    'gửi thêm ảnh sau câu xác nhận': [[NHAN, { noi: '[chat.photo] https://vidu.vn/a.jpg' }], (_v, ao) => ao, 'mo'],
+    'câu xác nhận đứng sau tin nhờ gửi lại, máy vừa gộp tin đó': [[{ noi: 'Em gửi lại danh sách lớp A cho cô nhé', gui: luc(0.03) }, NHAN], (_v, ao) => ({ viec: [{ tieu_de: 'Gửi lại danh sách lớp A cho cô Hoa', tin_so: 1, nhom: 3 }], lien_ket: [{ ...ao.lien_ket[0], tin_so: 2 }] }), 'mo'],
+    'lời cảm ơn, chào, nhãn dán và câu trả lời của mình': [[NHAN, { noi: 'ok em, cảm ơn em nhé' }, { noi: 'chào em' }, { noi: '[chat.sticker] 123' }, { nguoi: 'Tôi', noi: 'Vâng, có gì cô báo em ạ' }], (_v, ao) => ao, 'xong'],
+    'tin khác gửi trước câu xác nhận': [[{ noi: 'Mạng bên cô hôm nay chậm quá', gui: luc(0.03) }, NHAN], (_v, ao) => ({ lien_ket: [{ ...ao.lien_ket[0], tin_so: 2 }] }), 'xong'],
+  };
+  for (const [ten, [cacTin, tra, tt]] of Object.entries(ca)) {
+    const m = moiTruong();
+    const v = m.viec({ ten: TEN });
+    for (const t of cacTin) m.tin({ ...t, da_tach: 0 });
+    m.env.tra = tra(v, m.ao(v));
+    await tachViecChoToChuc(m.env, 't');
+    assert.equal(m.doc(v).trang_thai, tt, ten);
+    assert.deepEqual([m.theoTen(TEN).length, m.may().length], [1, tt === 'xong' ? 1 : 0], ten);
+    assert.equal(/có vẻ đã đủ, anh xem rồi đóng việc/.test(m.doc(v).ghi_chu), tt === 'mo', ten);
+    assert.equal(/máy đã đóng việc/.test(m.doc(v).ghi_chu), tt === 'xong', ten);
+  }
+});
+
+test('đóng việc: máy vừa đóng mà lô sau người nhờ xin gửi lại thì thành việc mới; việc người dùng tự bấm xong thì vẫn là nhắc lại', async () => {
+  const TEN = 'Gửi danh sách lớp A cho cô Hoa';
+  const guiLai = (m) => m.nhan({ noi: 'À thiếu trang 2 em ơi, em gửi lại giúp cô' }, VIEC_MOI({ tieu_de: 'Gửi lại danh sách lớp A cho cô Hoa' }));
+  const m = moiTruong();
+  const v = m.viec({ ten: TEN });
+  await m.nhan({ noi: 'Cô nhận được danh sách rồi nhé' }, m.ao(v));
+  assert.equal(m.doc(v).trang_thai, 'xong');
+  await guiLai(m);
+  assert.deepEqual([m.doc(v).trang_thai, m.theoTen('Gửi lại danh sách lớp A cho cô Hoa').map((r) => r.trang_thai)], ['xong', ['mo']]);
+  assert.doesNotMatch(m.env.loiNhac, /\[đã xong\] Gửi danh sách lớp A/, 'AI không được dặn là việc này đã có sẵn');
+
+  for (const dong of ['tự bấm xong', 'hoàn tác rồi tự bấm xong']) {
+    const n = moiTruong();
+    const w = n.viec({ ten: TEN });
+    if (dong !== 'tự bấm xong') {
+      await n.nhan({ noi: 'Cô nhận được danh sách rồi nhé' }, n.ao(w));
+      assert.equal((await hoanTacMayLam(n.env, 't', n.may()[0].id)).ok, true);
+    }
+    await suaViec(n.env, 't', w, { trang_thai: 'xong' });
+    await guiLai(n);
+    assert.equal(n.theoTen('Gửi lại danh sách lớp A cho cô Hoa').length, 0, dong);
+    assert.equal(n.suKien(w, 'tin_trung_xong').length, 1, dong);
+    assert.match(n.env.loiNhac, /\[đã xong\] Gửi danh sách lớp A/, dong);
+  }
+});
+
+test('đóng việc: ghi chú chỉ nói "máy đã đóng việc" khi đã đóng thật, hoàn tác thì bỏ câu đó', async () => {
+  const m = moiTruong();
+  const v = m.viec({ ten: 'Gửi danh sách lớp A cho cô Hoa' });
+  m.db.exec("CREATE TRIGGER dong_loi BEFORE UPDATE OF trang_thai ON viec BEGIN SELECT RAISE(ABORT, 'đĩa đầy'); END");
+  await m.nhan({ noi: 'Cô nhận được danh sách rồi nhé' }, m.ao(v));
+  m.db.exec('DROP TRIGGER dong_loi');
+  assert.equal(m.doc(v).trang_thai, 'mo');
+  assert.match(m.doc(v).ghi_chu, /có vẻ đã đủ/);
+  assert.doesNotMatch(m.doc(v).ghi_chu, /máy đã đóng việc/);
+  await m.nhan({ noi: 'Cô nhận được file rồi nhé' }, m.ao(v, { tien_do: 'Cô Hoa đã nhận được file' }));
+  assert.match(m.doc(v).ghi_chu, /nhận được \(có vẻ đã đủ, anh xem rồi đóng việc\)[^\n]*\n.*nhận được file \(máy đã đóng việc\)/);
+  assert.equal((await hoanTacMayLam(m.env, 't', m.may()[0].id)).ok, true);
+  assert.doesNotMatch(m.doc(v).ghi_chu, /máy đã đóng việc/);
+  assert.match(m.doc(v).ghi_chu, /Cô Hoa đã nhận được file - Zalo của Cô Hoa/);
+});
+
 // Dựng theo 12 lần AI ghi "có vẻ đã đủ" mà việc còn phải làm (26/12/2026); tên và lời tin viết mới.
 test('đóng việc: 12 kiểu AI từng báo đủ nhầm, máy không đóng ca nào', async () => {
   const ca = [

@@ -21,7 +21,7 @@ const KIEU = [
   ['xong', XONG],
 ].map(([loai, mau]) => [loai, new RegExp(`^${mau}${DUOI}$`, 'u')]);
 const CAM_ON_CUOI = new RegExp(` (?:${AI_DO} )?(?:xin )?(?:cảm ơn|cám ơn|thanks|thank you|tks)(?: (?:${AI_DO}|nhiều|ạ|nhé|nha))*$`, 'u');
-const TU_LICH_SU = new Set('dạ vâng ok oke okie à ạ nhé nha em e anh a chị c cô thầy bác chú cháu mình tôi tớ xin rất nhiều cảm cám ơn thanks thank you tks'.split(' '));
+const TU_LICH_SU = new Set('dạ vâng ok oke okie okay à ạ nhé nha em e anh a chị c cô thầy bác chú cháu mình tôi tớ xin rất nhiều cảm cám ơn thanks thank you tks chào được đc rồi'.split(' '));
 const LOI_CHAO = /^(?:dear|hi|hello|kính gửi|kính thưa|thưa|chào|em chào)(?: \S+){1,6}$|^\S+(?: \S+){0,3} (?:thân|thân mến|mến|ơi)$/u;
 const HET_THU = /^(?:thân|thân mến|thân ái|trân trọng|trân trọng cảm ơn|trân trọng và cảm ơn|trân trọng kính chào|kính thư|best regards|kind regards|regards)$/u;
 const TRICH_THU = /\n[ \t]*(?:-- ?\n|>|[_-]{5,}|(?:Vào|On|From|Từ)[ :][^\n]{0,200}(?:\n[^\n]{0,200}){0,2}?(?:đã viết|wrote|@))/u;
@@ -41,6 +41,9 @@ export function cauXacNhan(noiDung) {
   return ra;
 }
 
+// Tin chỉ có lời chào, cảm ơn, "ok" hoặc là nhãn dán: đứng sau câu xác nhận thì không nói thêm việc gì.
+export const chiLichSu = (chu) => /^\[chat\.sticker\]/.test(String(chu)) || String(chu ?? '').normalize('NFC').toLowerCase().split(/[^\p{L}\p{N}?]+/u).every((t) => !t || TU_LICH_SU.has(t));
+
 // "Nhận được rồi" chỉ nói về việc gửi, trả, báo; "vào được rồi", "thấy rồi" nói thêm về việc mở quyền, sửa lỗi. Việc rà soát, theo dõi thì không.
 const VIEC_GUI = /^(?:gửi|gởi|chuyển|cấp|cung cấp|đưa|trả|nộp|bàn giao|chia sẻ|phản hồi|báo|thông báo|nhắn)(?!\p{L})|(?<!\p{L})(?:rồi|và) (?:gửi|chuyển|trả|báo)(?!\p{L})/u;
 const VIEC_MO = /^(?:mở|tạo|sửa|xử lý|khắc phục|hỗ trợ|kiểm tra|đổi|thêm|cài|cập nhật|khôi phục|bật|phân quyền)(?!\p{L})/u;
@@ -51,6 +54,8 @@ export function hopTenViec(loai, tieuDe) {
 
 // --- Ghi việc máy đã làm ---------------------------------------------------
 export const LA_MAY = "khoa LIKE 'may:%'"; // điều kiện SQL trên de_xuat_tro_ly
+// Việc v đang xong là do máy đóng, chưa hoàn tác (?1: tổ chức). Người dùng mở lại rồi tự bấm xong thì giờ xong đã khác.
+export const MAY_DA_DONG = "(v.id, v.xong_luc) IN (SELECT json_extract(du_lieu, '$.viec_id'), json_extract(du_lieu, '$.xong_luc') FROM de_xuat_tro_ly WHERE to_chuc_id = ?1 AND khoa LIKE 'may:dong:%' AND trang_thai = 'duyet')";
 // Việc v do người dùng bấm Hoàn tác một lần gộp mà có: cùng tin, cùng tên với việc đã gộp.
 export const TACH_TU_GOP = "EXISTS (SELECT 1 FROM de_xuat_tro_ly g WHERE g.to_chuc_id = v.to_chuc_id AND g.khoa LIKE 'may:gop:%' AND json_extract(g.du_lieu, '$.tin_nhan_id') = v.tin_nhan_id AND json_extract(g.du_lieu, '$.moi.tieu_de') = v.tieu_de)";
 export const VI_SAO_DU_AN = { ten: 'tin nêu tên dự án', cuoc: 'theo cuộc trò chuyện', ai: 'AI đoán, anh xem lại' };
@@ -92,7 +97,10 @@ export async function ghiMayGop(env, tc, trung, viec, { nguoi, tinNhanId, duAnId
 }
 
 // Đóng việc theo câu xác nhận. Ba lệnh cùng lô: dòng để báo và hoàn tác, lịch sử việc, rồi mới đổi trạng thái; việc đã đóng thì không lệnh nào ghi gì.
-export async function dongViecMay(env, tc, viec, tin, cau) {
+// dong: dòng tiến độ vừa ghi vào ghi chú, đổi câu gợi ý thành "máy đã đóng việc" cùng lúc đóng để ghi chú không nói sai khi đóng lỗi.
+export const GOI_Y_DONG = ' (có vẻ đã đủ, anh xem rồi đóng việc)';
+export const DA_DONG = ' (máy đã đóng việc)';
+export async function dongViecMay(env, tc, viec, tin, cau, dong = '') {
   const luc = new Date().toISOString();
   const nguoi = tenHien(tin.nguoi_gui);
   const loiHo = `${nguoi} ${tin.nguon === 'gmail' ? 'viết' : 'nhắn'} "${cau}"`;
@@ -100,6 +108,6 @@ export async function dongViecMay(env, tc, viec, tin, cau) {
     cauGhiMay(env, tc, { loai: 'may_dong', viecId: viec.id, tieuDe: `Đóng "${viec.tieu_de}": ${loiHo}`, duLieu: { viec: viec.tieu_de, cau, nguoi, tin_nhan_id: tin.id, xong_luc: luc } }, luc, "trang_thai = 'mo'"),
     env.CSDL.prepare("INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, tin_nhan_id, luc) SELECT to_chuc_id, id, 'xong', ?3, ?4, ?5 FROM viec WHERE id = ?1 AND to_chuc_id = ?2 AND trang_thai = 'mo'")
       .bind(viec.id, tc, `Máy đóng việc: ${loiHo}`, tin.id, luc),
-    env.CSDL.prepare("UPDATE viec SET trang_thai = 'xong', xong_luc = ?3, cap_nhat_luc = ?3 WHERE id = ?1 AND to_chuc_id = ?2 AND trang_thai = 'mo'").bind(viec.id, tc, luc),
+    env.CSDL.prepare("UPDATE viec SET trang_thai = 'xong', xong_luc = ?3, cap_nhat_luc = ?3, ghi_chu = replace(ghi_chu, ?4, ?5) WHERE id = ?1 AND to_chuc_id = ?2 AND trang_thai = 'mo'").bind(viec.id, tc, luc, dong, dong.replace(GOI_Y_DONG, DA_DONG)),
   ]);
 }
