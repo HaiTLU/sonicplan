@@ -298,11 +298,14 @@ export async function dongHenDaQua(env, tc, bayGio) {
 // Điều kiện SQL trên bảng viec: lần đóng gần nhất là máy đóng cuộc hẹn đã qua, không phải người dùng bấm xong.
 export const MAY_DONG_HEN = `(SELECT s.loai FROM viec_su_kien s WHERE s.viec_id = viec.id AND s.to_chuc_id = viec.to_chuc_id AND s.loai IN ('xong', 'dong_hen') ORDER BY s.id DESC LIMIT 1) IS 'dong_hen'`;
 
+// Lúc này đã qua chưa: chỉ xét ngày giờ, như một sự kiện trên Lịch. Tên việc, lúc tạo việc hay thiếu giờ không nói lên là chưa qua.
+export const lucDaQua = ({ han_ngay, gio_hen, buoi }, bayGio) => henDaQua({ han_ngay, gio_hen, buoi, nguon: 'lich' }, bayGio);
+
 // Cuộc hẹn máy đã đóng mà nay có ngày giờ mới (moi) chưa qua thì mở lại, nếu không nó vẫn 'xong' và không ai thấy. Người dùng tự bấm xong thì để nguyên.
-// Chỉ xét ngày giờ, như một sự kiện trên Lịch: việc tạo muộn hay thiếu giờ không có nghĩa là chưa qua. Ghi loại riêng, không phải mo_lai: mo_lai là người
-// dùng còn việc phải làm nên cuộc hẹn không tự đóng nữa, còn ở đây giờ mới có khi vừa bắt đầu và hết giờ đó thì vẫn phải đóng.
-export async function moLaiHen(env, tc, id, { han_ngay, gio_hen, buoi }, bayGio) {
-  if (henDaQua({ han_ngay, gio_hen, buoi, nguon: 'lich' }, bayGio)) return false;
+// Ghi loại riêng, không phải mo_lai: mo_lai là người dùng còn việc phải làm nên cuộc hẹn không tự đóng nữa, còn ở đây giờ mới có khi vừa bắt đầu và hết
+// giờ đó thì vẫn phải đóng.
+export async function moLaiHen(env, tc, id, moi, bayGio) {
+  if (lucDaQua(moi, bayGio)) return false;
   const mayDong = `id = ?1 AND to_chuc_id = ?2 AND trang_thai = 'xong' AND ${MAY_DONG_HEN}`;
   const [, kq] = await env.CSDL.batch([
     env.CSDL.prepare(`INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, luc) SELECT to_chuc_id, id, 'mo_lai_hen', 'Có ngày giờ mới: ' || tieu_de, ?3 FROM viec WHERE ${mayDong}`).bind(id, tc, bayGio),
