@@ -189,7 +189,7 @@ export async function apDungTraLoi(env, tc, id, tra, bayGio = new Date().toISOSt
     if (khac) {
       const dx = docDeXuat(r.de_xuat);
       const { themViec } = await import('./viec.js'); // viec.js nạp file này nên nạp lúc dùng
-      const kq = await themViec(env, tc, dx, { tinNhanId: r.tin_nhan_id, duAnId: dx.du_an_id ?? null, nguon: dx.nguon || null });
+      const kq = await themViec(env, tc, dx, { tinNhanId: r.tin_nhan_id, duAnId: dx.du_an_id ?? null, duAnCach: dx.du_an_cach ?? null, nguon: dx.nguon || null });
       thongbao = kq.trung ? 'Việc này đã có sẵn nên em không thêm lại.' : `Đã thêm việc: ${dx.tieu_de}.`;
     } else {
       thongbao = 'Đã bỏ qua tin này.';
