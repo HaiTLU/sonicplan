@@ -327,3 +327,29 @@ test('ngày mới nằm ở tin trước của cuộc trò chuyện: "dời sang
   assert.deepEqual(await chay(`Họp tổ kho sách dời sang ngày ${Number(kia.slice(8))} được không anh`, 'Ok em, vẫn giờ đó nhé', { han_ngay: kia }), [`${kia} 09:00`]);
   assert.deepEqual(await chay(`Báo cáo hạn ${ngay} anh nhé`, 'Họp tổ kho sách chuyển thành 14h nhé', { han_ngay: nay, gio_hen: '14:00' }), [`${mai} 14:00`], 'tin trước nêu ngày khác ngày AI đưa thì không tính');
 });
+
+test('thư trả lời kèm thư cũ: ngày giờ trong đoạn trích không đổi hạn việc đã có, không thành giờ hẹn của việc mới', async () => {
+  const [hanCu, mai] = [congNgay(ngayVN(), 4), congNgay(ngayVN(), 1)];
+  const ngan = (n) => `${Number(n.slice(8))}/${Number(n.slice(5, 7))}`;
+  const chay = async (noi, viec, tieuDe = 'Re: Dự toán kệ sách', truoc = null) => {
+    const { db, env } = moiTruong();
+    db.prepare("INSERT INTO viec (to_chuc_id, tieu_de, han_ngay, trang_thai, nguon, tao_luc, cap_nhat_luc) VALUES ('tc1', 'Gửi dự toán kệ sách cho chị Lan', ?, 'mo', 'gmail', ?, 'x')").run(hanCu, new Date().toISOString());
+    env.AI.run = async () => ({ response: JSON.stringify({ viec: [{ tin_so: 1, nhom: 3, ...viec }] }) });
+    if (truoc) them(db, { nguoi: 'Lan <lan@vi-du.vn>', noi: truoc, ten: tieuDe, daTach: 1 });
+    them(db, { nguoi: 'Lan <lan@vi-du.vn>', noi, ten: tieuDe });
+    db.exec("UPDATE tin_nhan SET nguon = 'gmail'");
+    await tachViecChoToChuc(env, 'tc1');
+    return db.prepare('SELECT tieu_de, han_ngay, gio_hen FROM viec ORDER BY id').all().map((v) => [v.han_ngay, v.gio_hen]);
+  };
+  const trich = `\n\nVào Th 5, 24 thg 12, 2026 vào lúc 14:05 An <an@vi-du.vn> đã viết:\n> Mai em họp rồi, ngày ${ngan(mai)} anh gửi nhé`;
+  const cung = { tieu_de: 'Gửi dự toán kệ sách cho chị Lan', han_ngay: mai };
+  assert.deepEqual(await chay(`Anh gửi giúp em dự toán chưa ạ.${trich}`, cung), [[hanCu, null]]);
+  assert.deepEqual(await chay(`Ngày ${ngan(mai)} anh gửi giúp em nhé.${trich}`, cung), [[mai, null]]);
+  // Thư trước của cuộc trò chuyện cũng vậy: chỉ ngày do người gửi viết trong thư đó mới tính là đã nêu.
+  assert.deepEqual(await chay('Anh gửi giúp em chưa ạ.', cung, undefined, `Em nhắc anh dự toán ạ.${trich}`), [[hanCu, null]]);
+  assert.deepEqual(await chay('Anh gửi giúp em chưa ạ.', cung, undefined, `Ngày ${ngan(mai)} anh gửi giúp em ạ.`), [[mai, null]]);
+  assert.deepEqual((await chay(`Anh ký giúp em phiếu mượn sách.${trich}`, { tieu_de: 'Ký phiếu mượn sách cho Lan' }))[1], [null, null]);
+  // Thư chuyển tiếp: nội dung nằm ở đoạn trích nên vẫn đọc.
+  const tiep = `Anh dự giúp em nhé.\n\n---------- Forwarded message ---------\nTừ: Hoa <hoa@vi-du.vn>\nDate: Th 5, 24 thg 12, 2026 vào lúc 14:05\nSubject: Mời\n\nMời họp 9h ngày ${ngan(mai)}.`;
+  assert.deepEqual((await chay(tiep, { tieu_de: 'Dự họp tổ kho sách' }, 'Fwd: Mời họp'))[1], [mai, '09:00']);
+});

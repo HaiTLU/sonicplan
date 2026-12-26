@@ -10,7 +10,7 @@ import { docLuong } from './luong.js';
 import { KHONG_PHAI_SUA_DU_LIEU } from './nhat-ky-hanh-dong.js';
 import { baoSuKien, dangViecMoi, docTichHop } from './tich-hop.js';
 import { cacGio } from './gio-viet.js';
-import { boSungHan, coGap, laNgayTrongTin, ngayChoGio } from './ngay-viet.js';
+import { boSungHan, chuMoi, coGap, laNgayTrongTin, ngayChoGio } from './ngay-viet.js';
 import { cat, chuanHoa, doGiong, khungGio, lucVN, ngayVN } from './tien-ich.js';
 import { chonDuAn, docDuAn, ghiSuKien } from './du-an.js';
 import { moTaViec, taoThongBao } from './thong-bao.js';
@@ -28,7 +28,7 @@ export const KHOA_HOI_THOAI = `CASE WHEN nguon = 'zalo' THEN COALESCE(NULLIF(ma_
   ELSE nguon || '~' || COALESCE(NULLIF(nguoi_gui, ''), CAST(id AS TEXT)) END`;
 
 // Vài tin đã xử lý của cùng cuộc trò chuyện (gồm cả tin mình gửi), trong 3 ngày, để AI hiểu câu trả lời ngắn như "ok", "đồng ý".
-// dong: dòng đưa cho AI. noi_dung: chữ gốc, để biết cuộc trò chuyện có nêu ngày hay không.
+// dong: dòng đưa cho AI. noi_dung: chữ người gửi viết, để biết cuộc trò chuyện có nêu ngày hay không.
 export async function tinTruocChoLo(env, toChucId, tin, khoa) {
   const ids = tin.map((t) => t.id).filter(Boolean);
   if (!ids.length || !khoa) return [];
@@ -36,7 +36,7 @@ export async function tinTruocChoLo(env, toChucId, tin, khoa) {
     `SELECT nguon, nguoi_gui, nhom, tieu_de, noi_dung, thoi_diem FROM tin_nhan
      WHERE to_chuc_id = ?1 AND da_tach = 1 AND an = 0 AND id < ?2 AND tao_luc >= ?3 AND (${KHOA_HOI_THOAI}) = ?4 ORDER BY id DESC LIMIT 8`,
   ).bind(toChucId, Math.min(...ids), new Date(Date.now() - 3 * 86400000).toISOString(), khoa).all();
-  return results.reverse().map((t) => ({ noi_dung: t.noi_dung, thoi_diem: t.thoi_diem, dong: `[${lucVN(t.thoi_diem)}${t.nhom ? ` nhóm "${t.nhom}"` : ''} từ ${t.nguoi_gui || 'không rõ'}] ${t.tieu_de ? `${t.tieu_de}: ` : ''}${String(t.noi_dung || '').replace(/\s+/g, ' ').slice(0, 300)}` }));
+  return results.reverse().map((t) => ({ noi_dung: chuMoi(t), thoi_diem: t.thoi_diem, dong: `[${lucVN(t.thoi_diem)}${t.nhom ? ` nhóm "${t.nhom}"` : ''} từ ${t.nguoi_gui || 'không rõ'}] ${t.tieu_de ? `${t.tieu_de}: ` : ''}${String(t.noi_dung || '').replace(/\s+/g, ' ').slice(0, 300)}` }));
 }
 
 // Dự án người dùng đã xếp cho cuộc trò chuyện này, xét việc trong 90 ngày. Những lần người dùng tự xếp phải cùng một dự án; việc vừa bị gỡ khỏi dự án là khác,
@@ -469,10 +469,10 @@ async function chayLoTin(env, toChucId, tin, bayGio, khoa = null) {
   const viecRa = [];
   const daGhi = [];
   // Lớp kiểm tra bằng code: ngày giờ viết trong tiêu đề, ghi chú hoặc tin gốc luôn được đọc, kể cả khi AI bỏ sót.
-  // Chữ của cả lô (một cuộc trò chuyện), mỗi tin 4.000 ký tự. Hạn của việc đã có chỉ được đổi khi trong lô có người nói ra ngày: tin hỏi lại ("anh gửi chưa ạ")
+  // Chữ của cả lô (một cuộc trò chuyện), mỗi tin 4.000 ký tự, bỏ đoạn trích thư cũ. Hạn của việc đã có chỉ được đổi khi trong lô có người nói ra ngày: tin hỏi lại ("anh gửi chưa ạ")
   // thì giữ hạn cũ.
-  const chuTin = tin.map((t) => String(t.noi_dung || '').slice(0, 4000));
-  const nguCanh = [...truoc, ...tin].map((t) => t.noi_dung || '');
+  const chuTin = tin.map((t) => chuMoi(t).slice(0, 4000));
+  const nguCanh = [...truoc.map((t) => t.noi_dung), ...chuTin];
   const chuLo = chuTin.join('\n');
   // Giờ của một cuộc hẹn là hạn chót ('han') hay giờ diễn ra ('hen'); không tin nào nhắc giờ đó thì ''. Hạn có thể nằm ở tin khác trong lô ("Trước 17h mai
   // ạ"), nhưng tin gốc hay một tin nào đó đã nói giờ này như giờ hẹn thì hạn kia là của việc khác ("Báo cáo tuần hạn 9h mai").
@@ -487,9 +487,10 @@ async function chayLoTin(env, toChucId, tin, bayGio, khoa = null) {
   };
   const viecDay = ketQua.viec.map((x) => {
     const g = timTinNguon(x, tin);
-    const v = boSungHan(x, g?.noi_dung || '', g?.thoi_diem || bayGio, nguCanh);
+    const chuGoc = g ? chuMoi(g) : '';
+    const v = boSungHan(x, chuGoc, g?.thoi_diem || bayGio, nguCanh);
     const nghia = nghiaLuc(v, g);
-    return { ...v, nguon_tin: g, ngay_ai: Boolean(x.han_ngay), han_chot: nghia === 'han', hen_ro: nghia === 'hen', doi_lich: doiSangBuoi(String(g?.noi_dung || ''), v.buoi) };
+    return { ...v, nguon_tin: g, ngay_ai: Boolean(x.han_ngay), han_chot: nghia === 'han', hen_ro: nghia === 'hen', doi_lich: doiSangBuoi(chuGoc, v.buoi) };
   });
   for (const v of viecDay.filter((x) => (laViecRo(x) || String(x?.tieu_de || '').trim().split(/\s+/).length >= 2 && x.han_ngay) && !laViecVanVat(x)).slice(0, 10)) {
     const nguon = v.nguon_tin;

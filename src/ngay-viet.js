@@ -145,6 +145,21 @@ const [coGapTu, coHomNay, coNgayKhac, coThoiGian] = [CHU_GAP, CHU_HOM_NAY, CHU_N
 // Số ngày ghi trống không: "chuyển sang 29 nhé", "ngày 29", "họp 29 lúc 9h". Số đi với giờ, phút thì không.
 const coSoNgay = (t, ngay, dau = '') => new RegExp(` ${dau}0?${Number(ngay.slice(8))} (?!(?:h|g|giờ|gio|p|phút|phut|tiếng|tieng) )`).test(t);
 
+// Phần người gửi viết lần này của một thư. Thư trả lời kéo theo thư cũ: ngày ở đó đã đọc từ thư trước, còn dòng đầu đoạn trích ghi lúc gửi thư cũ ("Vào Th 5,
+// 24 thg 12, 2026 vào lúc 14:05 ... đã viết:"), đọc vào thì ra giờ hẹn sai. Thư chuyển tiếp, hoặc thư chỉ có đoạn trích, thì nội dung nằm ở đoạn trích đầu tiên:
+// giữ đoạn đó, bỏ dòng ghi lúc gửi. Tin không có đoạn trích thì trả nguyên văn.
+const DAU_TRICH = /(?:^|\n)(?:_{5,40}[ \t]*\n|[ \t>]*-{5,20} ?Forwarded message ?-{5,20}[ \t]*\n)?[ \t>*]*(?:(?:Vào|Ngày|On) [^\n]{0,200}(?:\n[^\n]{0,200}){0,2}?(?:đã viết|wrote)\s*:[ \t]*(?=\n|$)|(?:From|Từ)\s*:[^\n]{0,300}(?:\n[ \t>*]*(?:Sent|Đã gửi)|@[^\n]{0,300}\n[ \t>*]*(?:Date|Ngày))\s*:[^\n]*)/iu;
+export function chuMoi({ tieu_de: tieuDe = '', noi_dung: noiDung = '' } = {}) {
+  const chu = String(noiDung || '').replace(/\r\n?/g, '\n');
+  const dau = DAU_TRICH.exec(chu);
+  if (!dau) return String(noiDung || '');
+  const moi = chu.slice(0, dau.index).trim();
+  const chuyenTiep = /Forwarded message/i.test(dau[0]) || /^\s*(?:fwd?|chuyển tiếp)\s*:/iu.test(tieuDe || '');
+  if (!chuyenTiep && /\p{L}/u.test(moi)) return moi;
+  const trich = chu.slice(dau.index + dau[0].length);
+  return `${moi}\n${trich.slice(0, DAU_TRICH.exec(trich)?.index)}`.trim();
+}
+
 // Nhiều đoạn chữ (tên việc, các tin) thì đọc riêng từng đoạn: tên việc AI viết luôn có dấu còn tin có khi không dấu, ghép lại thì chữ không dấu không nhận ra.
 const cacDoan = (...chu) => chu.flat().filter(Boolean).map(String);
 
