@@ -3,8 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { d1, dungCsdl } from './csdl-thu.js';
-import { chonDuAn, docDuAn, dsDuAnKemSo, suaDuAn, taoDuAn } from '../src/du-an.js';
-import { duyetDeXuat, gomDauVao, luuDeXuat } from '../src/de-xuat-tro-ly.js';
+import { chonDuAn, docDuAn, dsDuAnKemSo, suaDuAn, taoDuAn, xoaDuAn } from '../src/du-an.js';
+import { duyetDeXuat, gomDauVao, hoanTacMayLam, luuDeXuat } from '../src/de-xuat-tro-ly.js';
 import { apDungTraLoi } from '../src/hoi-y-kien.js';
 import { suaViec } from '../src/api/viec.js';
 import { duAnCuaCuoc, tachViecChoToChuc } from '../src/viec.js';
@@ -142,8 +142,18 @@ function moiTruong(ai = null) {
     const v = db.prepare('SELECT id, du_an_id FROM viec WHERE tieu_de = ?').get(ten);
     return [v.du_an_id, db.prepare('SELECT tieu_de FROM de_xuat_tro_ly WHERE khoa LIKE ?').get(`may:xep_du_an:${v.id}:%`)?.tieu_de.match(/\(([^()]*)\)$/)[1] ?? null];
   };
-  return { db, env, tin, viec, tach, xep, macDinh: (khoa = 'nguoi:hoa', tc = 't') => duAnCuaCuoc(env, tc, khoa) };
+  const maViec = (ten) => db.prepare('SELECT id FROM viec WHERE tieu_de = ?').get(ten).id;
+  // Bấm Hoàn tác ở dòng máy báo đã xếp dự án cho việc tên này.
+  const hoanTac = async (ten) => assert.equal((await hoanTacMayLam(env, 't', db.prepare('SELECT id FROM de_xuat_tro_ly WHERE khoa LIKE ?').get(`may:xep_du_an:${maViec(ten)}:%`).id)).ok, true);
+  // Người dùng đổi dự án của một việc; sau: cách lần sửa trước mấy phút.
+  const tayXep = async (id, duAn, { sau = 0 } = {}) => {
+    if (sau) db.prepare("UPDATE viec_su_kien SET luc = strftime('%Y-%m-%dT%H:%M:%fZ', luc, ?)").run(`-${sau} minutes`);
+    assert.equal((await suaViec(env, 't', id, { du_an_id: duAn })).status, 200);
+  };
+  return { db, env, tin, viec, tach, xep, maViec, hoanTac, tayXep, macDinh: (khoa = 'nguoi:hoa', tc = 't') => duAnCuaCuoc(env, tc, khoa) };
 }
+
+const VIEC = (tieu_de, o = {}) => ({ viec: [{ tieu_de, nhom: 3, tin_so: 1, ...o }] });
 
 test('cuộc trò chuyện: người dùng xếp một việc vào dự án thì việc sau của cùng cuộc theo dự án đó', async () => {
   const m = moiTruong();
@@ -209,6 +219,91 @@ test('cuộc trò chuyện: thư nhớ theo người gửi', async () => {
   assert.equal(await m.macDinh('gmail~"Cô Hoa" <hoa@vidu.vn>'), 2);
 });
 
+test('cuộc trò chuyện: hoàn tác lần máy xếp theo tên, theo nhóm hay do AI đoán thì vẫn nhớ dự án đã xếp tay', async () => {
+  const m = moiTruong();
+  const nhom = { nhom: 'Tổ khaosat', cuoc: 'nhom:5' };
+  // AI đoán rồi bị hoàn tác, sau đó người dùng xếp một việc khác: một lần là đủ.
+  await m.tach({}, VIEC('Gửi lại bản đã ký', { du_an: 'Khảo sát bạn đọc 2031' }));
+  assert.deepEqual(m.xep('Gửi lại bản đã ký'), [1, 'AI đoán, anh xem lại']);
+  await m.hoanTac('Gửi lại bản đã ký');
+  assert.equal(await m.macDinh(), null);
+  await m.tayXep(m.viec(), 2);
+  assert.equal(await m.macDinh(), 2);
+  await m.tach({ noi: 'Bên khaosat nhờ anh in phiếu' }, VIEC('In phiếu cho chị Lan'));
+  await m.hoanTac('In phiếu cho chị Lan');
+  assert.equal(await m.macDinh(), 2);
+  await m.tach({ ...nhom, noi: 'Nhờ anh đặt phòng họp' }, VIEC('Đặt phòng họp tầng năm'));
+  await m.hoanTac('Đặt phòng họp tầng năm');
+  await m.tayXep(m.viec(nhom), 2);
+  assert.equal(await m.macDinh('nhom:5'), 2);
+  // Máy xếp theo chính trí nhớ này mà bị hoàn tác thì quên, tới khi người dùng xếp tay lần nữa.
+  await m.tach({ noi: 'Nhờ anh in thẻ gửi xe' }, VIEC('In thẻ gửi xe'));
+  assert.deepEqual(m.xep('In thẻ gửi xe'), [2, 'theo cuộc trò chuyện']);
+  await m.hoanTac('In thẻ gửi xe');
+  assert.equal(await m.macDinh(), null);
+  await m.tayXep(m.viec(), 1);
+  assert.equal(await m.macDinh(), 1);
+});
+
+test('cuộc trò chuyện: chỉ tính các lần xếp tay sau lần gỡ gần nhất; dự án bị xóa hẳn không phải là gỡ', async () => {
+  const m = moiTruong();
+  const [a, b, c] = [m.viec(), m.viec(), m.viec()];
+  await m.tayXep(a, 1);
+  await m.tayXep(b, 1);
+  await m.tayXep(a, null, { sau: 10 });
+  assert.equal(await m.macDinh(), null, 'việc b xếp trước lần gỡ');
+  await m.tayXep(c, 2);
+  assert.equal(await m.macDinh(), 2, 'việc a trống, việc b ở dự án khác nhưng xếp trước lần gỡ');
+  const { id } = await taoDuAn(m.env, 't', { ten: 'Lớp đêm' });
+  await m.tayXep(m.viec(), id);
+  assert.equal(await m.macDinh(), null);
+  await xoaDuAn(m.env, 't', id);
+  assert.equal(await m.macDinh(), 2);
+});
+
+test('cuộc trò chuyện: kéo nhầm trên web rồi bấm Hoàn tác thì nhớ như trước khi kéo', async () => {
+  const m = moiTruong();
+  // Chưa nhớ gì, việc đang ở dự án AI đoán: kéo sang chỗ khác rồi trả lại không phải là người dùng xếp vào dự án đó.
+  const ai = m.viec({ duAn: 1 });
+  await m.tayXep(ai, 2);
+  await m.tayXep(ai, 1);
+  assert.equal(await m.macDinh(), null);
+  await m.tayXep(m.viec(), 2);
+  for (const v of [m.viec(), ai, m.viec({ duAn: 2 })]) {
+    const cu = m.db.prepare('SELECT du_an_id FROM viec WHERE id = ?').get(v).du_an_id;
+    for (const nham of [1, 2, null].filter((x) => x !== cu)) {
+      await m.tayXep(v, nham, { sau: 10 });
+      await m.tayXep(v, cu);
+      assert.equal(await m.macDinh(), 2, `việc ở ${cu} kéo nhầm sang ${nham}`);
+    }
+  }
+  // Hai việc khác nhau sửa liền nhau thì không phải là hoàn tác.
+  const [x, y] = [m.viec(), m.viec({ duAn: 2 })];
+  await m.tayXep(x, 2);
+  await m.tayXep(y, null);
+  assert.equal(await m.macDinh(), null);
+  await m.tayXep(y, 2);
+  assert.equal(await m.macDinh(), 2);
+  // Trả lại sau vài phút thì là người dùng đổi ý.
+  const v = m.viec();
+  await m.tayXep(v, 2);
+  await m.tayXep(v, null, { sau: 5 });
+  assert.equal(await m.macDinh(), null);
+});
+
+test('cuộc trò chuyện: việc xếp tay rồi được dọn dữ liệu sang dự án khác thì lấy dự án hiện tại, trừ khi việc khác của cuộc ở dự án khác nữa', async () => {
+  const m = moiTruong();
+  const [a, b] = [m.viec(), m.viec()];
+  const don = (id, duAn) => suaViec(m.env, 't', id, { du_an_id: duAn, ly_do: '[Sửa dữ liệu] xếp lại dự án' });
+  await m.tayXep(a, 1);
+  await don(a, 2);
+  assert.equal(await m.macDinh(), 2);
+  await don(b, 1);
+  assert.equal(await m.macDinh(), null);
+  await m.tayXep(b, 2);
+  assert.equal(await m.macDinh(), 2);
+});
+
 test('duyệt đề xuất xếp dự án và trả lời ô hỏi dự án cũng là một lần người dùng xếp', async () => {
   const m = moiTruong();
   const a = m.viec();
@@ -230,8 +325,6 @@ test('tách việc: dự án của cuộc trò chuyện thắng tên AI đưa; t
   await tachViecChoToChuc(m.env, 't');
   assert.equal(duAn('Chốt danh sách phỏng vấn'), 1);
 });
-
-const VIEC = (tieu_de, o = {}) => ({ viec: [{ tieu_de, nhom: 3, tin_so: 1, ...o }] });
 
 test('tách việc: nhóm mang từ khóa của một dự án thì người dùng xếp tay một lần là đủ, trước đó máy báo là theo tên nhóm', async () => {
   const m = moiTruong();

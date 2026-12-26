@@ -39,19 +39,54 @@ export async function tinTruocChoLo(env, toChucId, tin, khoa) {
   return results.reverse().map((t) => ({ noi_dung: chuMoi(t), thoi_diem: t.thoi_diem, dong: `[${lucVN(t.thoi_diem)}${t.nhom ? ` nhóm "${t.nhom}"` : ''} từ ${t.nguoi_gui || 'không rõ'}] ${t.tieu_de ? `${t.tieu_de}: ` : ''}${String(t.noi_dung || '').replace(/\s+/g, ' ').slice(0, 300)}` }));
 }
 
-// Dự án người dùng đã xếp cho cuộc trò chuyện này, xét việc trong 90 ngày. Những lần người dùng tự xếp phải cùng một dự án; việc vừa bị gỡ khỏi dự án là khác,
-// còn lần xếp vào dự án nay đã ngừng thì không tính. Chỉ có lần dọn dữ liệu thì mọi việc của cuộc, kể cả việc đã đóng, phải cùng một dự án.
+// Dự án người dùng đã xếp cho cuộc trò chuyện này, xét việc trong 90 ngày. Tính các lần tự xếp sau lần gỡ gần nhất của cuộc, phải cùng một dự án.
+// - Gỡ là người dùng gỡ một việc khỏi dự án, hoặc hoàn tác lần máy xếp theo chính trí nhớ này. Hoàn tác lần máy xếp theo tên, theo nhóm hay AI đoán thì không.
+// - Kéo nhầm rồi bấm Hoàn tác trên web là hai lần sửa liền nhau, lần sau trả đúng dự án cũ: cuộc nhớ như trước khi kéo.
+// - Lấy dự án hiện tại của việc; dự án đã ngừng, đã xóa thì bỏ qua. Việc xếp tay nào cũng đã được dọn dữ liệu sang chỗ khác thì mọi việc có dự án phải cùng
+//   một dự án. Chỉ có lần dọn dữ liệu thì mọi việc của cuộc, kể cả việc đã đóng hay chưa có dự án, phải cùng một dự án.
 export async function duAnCuaCuoc(env, toChucId, khoa) {
   if (!khoa) return null;
-  const coLanXep = (dieuKien) => `EXISTS (SELECT 1 FROM viec_su_kien e WHERE e.viec_id = v.id AND e.to_chuc_id = v.to_chuc_id AND e.loai = 'doi_du_an' AND ${dieuKien})`;
+  // Lịch sử việc chỉ ghi tên dự án mới. ban_dau: dự án của việc trước lần người dùng sửa đầu tiên. go_may: lúc hoàn tác lần máy xếp không theo trí nhớ này
+  // (khóa 'may:xep_du_an:<mã việc>:...', dấu ';' đứng ngay sau ':' nên so khoảng để dùng được chỉ mục).
   const { results } = await env.CSDL.prepare(
-    `SELECT v.du_an_id, d.ngung_luc, ${coLanXep(KHONG_PHAI_SUA_DU_LIEU)} AS tu_xep, ${coLanXep('1')} AS da_xep
+    `SELECT v.id, v.du_an_id, d.ngung_luc, e.noi_dung, e.luc, ${KHONG_PHAI_SUA_DU_LIEU} AS tu_xep,
+       (SELECT g.ten FROM nhat_ky_hanh_dong h LEFT JOIN du_an g ON g.id = h.truoc AND g.to_chuc_id = h.to_chuc_id
+        WHERE h.to_chuc_id = v.to_chuc_id AND h.viec_id = v.id AND h.loai = 'web_doi_du_an' ORDER BY h.id LIMIT 1) AS ban_dau,
+       (SELECT m.xu_ly_luc FROM de_xuat_tro_ly m WHERE m.to_chuc_id = v.to_chuc_id AND m.khoa > 'may:xep_du_an:' || v.id || ':'
+        AND m.khoa < 'may:xep_du_an:' || v.id || ';' AND m.trang_thai = 'bo' AND json_extract(m.du_lieu, '$.cach') <> 'cuoc') AS go_may
      FROM viec v JOIN (SELECT id, ${KHOA_HOI_THOAI} AS khoa FROM tin_nhan WHERE to_chuc_id = ?1) t ON t.id = v.tin_nhan_id
      LEFT JOIN du_an d ON d.id = v.du_an_id AND d.to_chuc_id = v.to_chuc_id
-     WHERE v.to_chuc_id = ?1 AND v.tao_luc >= ?2 AND t.khoa = ?3`,
+     LEFT JOIN viec_su_kien e ON e.viec_id = v.id AND e.to_chuc_id = v.to_chuc_id AND e.loai = 'doi_du_an'
+     WHERE v.to_chuc_id = ?1 AND v.tao_luc >= ?2 AND t.khoa = ?3 ORDER BY e.id`,
   ).bind(toChucId, new Date(Date.now() - 90 * 86400000).toISOString(), khoa).all();
-  const tuXep = results.filter((v) => v.tu_xep && !v.ngung_luc);
-  const xet = tuXep.length || !results.some((v) => v.da_xep) ? tuXep : results;
+  const cacViec = new Map();
+  let nho = new Map(); // mã việc người dùng đã xếp -> true, hay false khi sau đó được dọn dữ liệu
+  let coDon = false;
+  let vuaSua = null; // lần người dùng sửa ngay trước đó và trí nhớ trước lần ấy
+  for (const r of results) {
+    if (!cacViec.has(r.id)) cacViec.set(r.id, { ...r, ten: r.ban_dau || '' });
+    if (!r.luc) continue; // việc chưa đổi dự án lần nào
+    const v = cacViec.get(r.id);
+    const cu = v.ten;
+    v.ten = r.noi_dung.startsWith('Gỡ khỏi') ? '' : r.noi_dung.replace('Chuyển vào dự án ', '').split(' | lý do: ')[0];
+    if (!r.tu_xep) {
+      coDon = true;
+      vuaSua = null;
+      if (nho.has(v.id)) nho = new Map([...nho, [v.id, false]]);
+    } else if (!v.ten && v.go_may && r.luc >= v.go_may) {
+      v.go_may = null;
+    } else if (vuaSua?.v === v && vuaSua.cu === v.ten && Date.parse(r.luc) - Date.parse(vuaSua.luc) < 60000) {
+      nho = vuaSua.nho;
+      vuaSua = null;
+    } else {
+      vuaSua = { v, cu, luc: r.luc, nho };
+      nho = v.ten ? new Map([...nho, [v.id, true]]) : new Map();
+    }
+  }
+  const tatCa = [...cacViec.values()];
+  const dungDuoc = tatCa.filter((v) => v.du_an_id && !v.ngung_luc);
+  const tay = dungDuoc.filter((v) => nho.has(v.id));
+  const xet = tay.some((v) => nho.get(v.id)) ? tay : tay.length ? dungDuoc : coDon ? tatCa : [];
   const ds = new Set(xet.map((v) => v.du_an_id));
   return ds.size === 1 ? [...ds][0] : null;
 }
