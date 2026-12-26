@@ -332,7 +332,7 @@ export async function themViec(env, toChucId, viec, { tinNhanId = null, boQuaTru
 // hợp với lời ấy. Việc đó cũng không được là cuộc hẹn (tới giờ máy tự đóng), không ghi người nhận khác, không đang gộp lời nhờ của người khác, và phải có từ
 // trước câu xác nhận. Đủ thì trả { id, tieu_de, cau }, không thì null và máy chỉ gợi ý. Người dùng chọn mức chặt này ngày 26/12/2026.
 async function xetDong(env, toChucId, viecId, t) {
-  const xn = t.id && ['zalo', 'gmail'].includes(t.nguon) && t.nguoi_gui && t.nguoi_gui !== 'Tôi' ? cauXacNhan(t.noi_dung, { nguon: t.nguon, vatLa: true }) : null;
+  const xn = t.id && ['zalo', 'gmail'].includes(t.nguon) && t.nguoi_gui && t.nguoi_gui !== 'Tôi' ? cauXacNhan(t.noi_dung, { nguon: t.nguon, tieuDe: t.tieu_de, vatLa: true }) : null;
   if (!xn) return null;
   const { results } = await env.CSDL.prepare(
     `WITH cuoc AS (SELECT id, ${KHOA_HOI_THOAI} AS khoa, thoi_diem FROM tin_nhan WHERE to_chuc_id = ?1)

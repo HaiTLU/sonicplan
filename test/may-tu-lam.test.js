@@ -50,6 +50,7 @@ test('câu xác nhận: người nói "ạ" mà chủ ngữ là "anh", "chị", 
   for (const c of ['Cô nhận được rồi em ạ', 'Anh nhận được file rồi nhé', 'Ok a, e nhận được rồi a']) assert.equal(loai(c), 'nhan', c);
 });
 
+const CHUYEN_TIEP = 'Cô nhận được rồi nhé.\n\nFrom: Bình <binh@vi-du.vn>\nSent: Thursday, December 24, 2026 2:05 PM\nTo: Hoa\n\nHợp đồng thiếu trang 3, nhờ gửi lại.';
 test('câu xác nhận: phần còn lại của tin (dưới lời kết thư, dưới dòng kẻ, xen giữa đoạn trích, trong lời chào) có nói thêm thì không tính', () => {
   const TRICH = '\n\nVào Th 5, 24 thg 12, 2026 vào lúc 14:05 An <an@vi-du.vn> đã viết:\n> Em gửi hợp đồng và phụ lục';
   for (const c of ['Em đã nhận được ạ.\nTrân trọng cảm ơn!\nAnh bổ sung giúp em trang 3 còn thiếu nhé.', 'Em nhận được rồi ạ. Trân trọng. Anh gửi thêm phụ lục giúp em nhé.', 'Em đã nhận được ạ.\n\n-- \nLan\nThư viện cần thêm 2 bản nữa',
@@ -63,6 +64,7 @@ test('câu xác nhận: phần còn lại của tin (dưới lời kết thư, d
     `Dear anh Nam,\nEm nhận được rồi ạ.${TRICH}`, 'Chào chị Lan, em nhận được rồi ạ', 'anh nam ơi, em nhận được rồi ạ', 'Chào cả nhà. Em nhận được rồi ạ. Trân trọng, Lan', 'Em đã nhận được ạ.\n-----Original Message-----\nFrom: An <an@vi-du.vn>\nSent: Thursday, December 24, 2026 2:05 PM\nTo: Lan\n\nEm gửi hợp đồng ạ']) assert.equal(loai(c), 'nhan', c);
   const zalo = 'Em đã nhận được ạ.\nNgày 24/12/2026 lúc 9:00 anh Bình đã viết:\n- Hợp đồng sai số tiền';
   assert.deepEqual([loai(zalo), cauXacNhan(zalo, { nguon: 'zalo' })], ['nhan', null], 'tin Zalo không có đoạn trích thư');
+  assert.deepEqual(['Re: Hợp đồng', 'Fwd: Hợp đồng', 'FW: Hợp đồng'].map((tieuDe) => cauXacNhan(CHUYEN_TIEP, { tieuDe })?.loai), ['nhan', undefined, undefined], 'thư chuyển tiếp thì phần chuyển tiếp cũng là lời nhắn');
 });
 
 // Phần lớn "xong rồi" của người khác là nói phần việc của họ.
@@ -318,6 +320,7 @@ test('đóng việc: câu nói về món khác, việc còn người nhận khá
     ['Kiểm tra số liệu mượn sách giúp cô Hoa', 'Cô thấy file rồi nhé'], ['Cập nhật số liệu mượn sách giúp cô Hoa', 'Cô xem được rồi nhé'], ['Rà soát danh mục sách cho cô Hoa', 'Việc kia xong rồi em nhé'], ['Gửi danh sách lớp A cho cô Hoa', 'Anh nhận được file rồi ạ'],
     ['Họp với cô Hoa về hợp đồng', 'Việc này xong rồi em nhé', { han: MAI, gio: '14:00' }],
     ['Gửi danh sách lớp A cho cô Hoa', RO, { gui: luc(0.01) }, { gui: luc(0.05) }],
+    ['Gửi hợp đồng cho cô Hoa', CHUYEN_TIEP, { nguon: 'gmail' }, { nguon: 'gmail', tieuDe: 'Fwd: Hợp đồng' }],
   ];
   for (const [ten, noi, cu, moi] of ca) {
     const m = moiTruong();

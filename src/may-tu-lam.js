@@ -57,9 +57,9 @@ function laChuKy(dong) {
 }
 
 // Trả { cau, loai } và vat khi câu nêu một món cụ thể. vatLa: nhận cả món ngoài danh sách VAT, chỉ dùng khi sau đó đối chiếu vat với tên việc (hopTenViec),
-// vì "phần đầu", "yêu cầu của anh" cũng lọt.
-export function cauXacNhan(noiDung, { nguon = 'gmail', vatLa = false } = {}) {
-  const chu = chuMoi({ nguon, noi_dung: String(noiDung || '').slice(0, 4000).normalize('NFC').replace(/\r/g, '') }).split('\n').filter((d) => !/^\s*(?:>|[_-]{5,})/.test(d)).join('\n');
+// vì "phần đầu", "yêu cầu của anh" cũng lọt. tieuDe: tiêu đề thư, vì phần được chuyển tiếp trong thư "Fwd:" cũng là lời nhắn.
+export function cauXacNhan(noiDung, { nguon = 'gmail', tieuDe = '', vatLa = false } = {}) {
+  const chu = chuMoi({ nguon, tieu_de: tieuDe, noi_dung: String(noiDung || '').slice(0, 4000).normalize('NFC').replace(/\r/g, '') }).split('\n').filter((d) => !/^\s*(?:>|[_-]{5,})/.test(d)).join('\n');
   if (chu.length > 500 || chu.includes('?')) return null;
   const [than, ...ky] = chu.split(KET_THU);
   if (!ky.join('\n').split('\n').every(laChuKy)) return null;
