@@ -59,9 +59,15 @@ test('danh sách cắt cho AI: việc trễ chiếm tối đa một nửa, trừ
 });
 
 test('35 việc trễ: Claude (MCP), lệnh /viec và trang điều hành vẫn thấy việc hôm nay trước', async () => {
-  const { env } = dung();
-  const tq = await CONG_CU.find((c) => c.name === 'sonicplan_tong_quan').chay(env, 'tc1', {});
-  assert.equal(tq.viec_qua_han, 35);
+  const { db, env, homNay } = dung();
+  const xemTongQuan = () => CONG_CU.find((c) => c.name === 'sonicplan_tong_quan').chay(env, 'tc1', {});
+  const tq = await xemTongQuan();
+  assert.deepEqual([tq.viec_dang_mo, tq.viec_qua_han, tq.viec_han_hom_nay], [40, 35, 2]);
+  assert.deepEqual(Object.keys(tq.viec_qua_han_va_hom_nay[0]), ['id', 'tieu_de', 'han_ngay', 'gio_hen']);
+  assert.equal(tq.viec_qua_han_va_hom_nay.length, 20);
+  const hop = db.prepare("INSERT INTO viec (to_chuc_id, tieu_de, trang_thai, han_ngay, gio_hen, sao, tao_luc, cap_nhat_luc) VALUES ('tc1', 'Họp giao ban', 'mo', ?, '09:00', 1, '2026-01-01', 'x') RETURNING id").get(congNgay(homNay, -1)).id;
+  assert.deepEqual(await xemTongQuan(), tq, 'cuộc hẹn đã qua giờ không vào danh sách và số đếm Claude đọc');
+  db.prepare('DELETE FROM viec WHERE id = ?').run(hop);
   assert.deepEqual(tq.viec_qua_han_va_hom_nay.slice(0, 5).map((v) => v.tieu_de), DAU);
   const dong = (await lenhViec(env, 'tc1')).split('\n').slice(1);
   assert.equal(dong.length, 12);
