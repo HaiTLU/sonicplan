@@ -163,6 +163,7 @@ test('AI đưa đúng ngày gửi: buổi nói trống, giờ của việc phả
     ['Cho em xin luôn báo cáo kinh phí với ạ', {}, 'nay'], ['Báo cáo kinh phí em đang cần ạ', {}, 'nay'], ['Anh gửi giúp em báo cáo kinh phí tí anh nhé', {}, 'giữ'], ['Báo cáo kinh phí lùi lại sau giờ họp anh nhé', {}, 'giữ'],
     // Chữ đổi, chuyển ở việc khác không phải lời dời hạn này.
     ['Báo cáo kinh phí anh nộp trước 17h nhé, có gì em trao đổi lại lúc 16h', { gio_hen: '17:00' }, 'nay 17:00'], ['Báo cáo kinh phí 16h em qua lấy nhé, em vừa đổi lịch nghỉ', { gio_hen: '16:00' }, 'nay 16:00'],
+    ['Từ 14h đến 16h em ở văn phòng, anh mang báo cáo kinh phí xuống giúp em nhé', { gio_hen: '14:00' }, 'nay 14:00'], ['Báo cáo kinh phí anh chuyển cho em đến 16h là muộn nhất nhé', { gio_hen: '16:00' }, 'nay 16:00'],
     ['Họp BGH đẩy lên 14h nên anh gửi em báo cáo kinh phí trước 13h nhé', { gio_hen: '13:00' }, 'nay 13:00'], ['Em xin lùi không được anh ạ, báo cáo kinh phí anh gửi em trước 17h nhé', { gio_hen: '17:00' }, 'nay 17:00'],
     ['Lịch họp tổ dời sang 9h thứ 5 ạ. Báo cáo kinh phí anh ký giúp em trước 16h nhé', { gio_hen: '16:00' }, 'nay 16:00'], ['hop BGH day len 14h nen a gui e bao cao kinh phi truoc 13h nhe', { gio_hen: '13:00' }, 'nay 13:00'],
     ['Báo cáo kinh phí đã lùi hai lần rồi, anh gửi em trước 17h nhé', { gio_hen: '17:00' }, 'nay 17:00'], ['Sếp dời lịch bay nên anh gửi báo cáo kinh phí cho em luôn nhé', {}, 'nay'],
