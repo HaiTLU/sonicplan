@@ -1469,6 +1469,7 @@ details.bang-suc-khoe[open] > summary { padding-bottom: 0; }
 .the-nut .nut-nho:last-child { margin-left: auto; }
 .luoi-du-an .sua-du-an { grid-template-columns: 1fr; margin-top: 0; padding-top: 12px; border-top: 1px dashed var(--vach); }
 .luoi-du-an .sua-du-an[hidden] { display: none; }
+.luoi-du-an .sua-du-an .hang-nut { display: flex; flex-wrap: wrap; gap: 8px; }
 .sua-anh { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 14px; align-items: center; }
 .sua-anh .chon-icon { grid-column: 1 / -1; }
 .sua-anh-nut { display: flex; gap: 8px; flex-wrap: wrap; }

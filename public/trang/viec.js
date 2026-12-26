@@ -6,7 +6,7 @@ import { hexMau, mauViec, oChonMau } from '../mau.js';
 import { dongTrinhDon, moTrinhDon } from '../trinh-don.js';
 import { NHOM, S, api, bao, capNhatDem, congNgay, fmt, h, homNay, icon, khungLoi, luc, meo, ngayHienThi, thay, trang, xuong } from './chung.js';
 import { luuTuyChonViec } from './tuy-chon-viec.js';
-import { ganOChonDuAn } from './du-an-viec.js';
+import { DA_NGUNG, DA_NHAN_LAI, ganOChonDuAn, tenDuAn } from './du-an-viec.js';
 import { ganOGiao, nhanGiao } from './viec-giao.js';
 import { moBangLenh } from './bang-lenh.js';
 import { moMuc } from './dieu-huong.js';
@@ -196,13 +196,15 @@ function nutClaudeCot(c) {
 }
 
 function cotTheoDuAn(ds, hn) {
-  const cot = [...S.duAnDs.map((d) => ({ ma: `da-${d.id}`, id: d.id, sao: d.sao, drive_link: d.drive_link, drive_kho_id: d.drive_kho_id, ten: d.ten, mau: d.mau, icon: d.icon, anh_khoa: d.anh_khoa, loc: (x) => x.du_an_id === d.id })), { ma: 'da-khong', ten: 'Chưa xếp dự án', loc: (x) => !x.du_an_id }];
+  // Dự án đã ngừng nhận việc đứng sau, và chỉ có cột khi còn việc.
+  const duAn = [...S.duAnDs.filter((d) => !d.ngung_luc), ...S.duAnDs.filter((d) => d.ngung_luc && ds.some((x) => x.du_an_id === d.id))];
+  const cot = [...duAn.map((d) => ({ ma: `da-${d.id}`, id: d.id, sao: d.sao, drive_link: d.drive_link, drive_kho_id: d.drive_kho_id, ngung_luc: d.ngung_luc, ten: d.ten, mau: d.mau, icon: d.icon, anh_khoa: d.anh_khoa, loc: (x) => x.du_an_id === d.id })), { ma: 'da-khong', ten: 'Chưa xếp dự án', loc: (x) => !x.du_an_id }];
   return cot.map((c) => ({ ...c, ds: ds.filter(c.loc) })).filter((c) => !(trang.viec.anTrong && !c.ds.length && c.ma !== 'da-khong')).map((c) => {
     const muc = () => (c.id ? mucTrinhDonDuAn(c, { ds: c.ds, cot: true }) : [{ nhan: 'Thêm việc chưa xếp dự án', lam: () => moNganViec(null) }]);
     const baCham = h('button', { class: 'nut-ba-cham nut-menu-cot', type: 'button', 'aria-label': `Thao tác với ${c.ten}`, 'aria-haspopup': 'menu', title: 'Thao tác' }, icon('ba-cham'));
     baCham.addEventListener('click', (ev) => { ev.stopPropagation(); const r = baCham.getBoundingClientRect(); moTrinhDon({ x: r.left, y: r.bottom + 4, muc: muc(), nhan: `Thao tác với ${c.ten}` }); });
     const el = h('section', { class: `cot-viec${c.id && S.cotThu.has(c.id) ? ' thu-gon' : ''}`, dataset: { cot: c.ma }, 'aria-label': c.ten, ...(hexMau(c.mau) ? { style: `--mau:${hexMau(c.mau)}` } : {}) },
-      h('header', {}, h('h2', {}, c.id ? anhDuAn(h, c, 'nho') : null, c.ten), h('span', { class: 'dau-cot' }, nutClaudeCot(c), c.id ? nutSao(Boolean(c.sao), `dự án ${c.ten}`, () => saoDuAn(c.id, !c.sao)) : null, h('span', { text: String(c.ds.length) }), baCham)),
+      h('header', {}, h('h2', {}, c.id ? anhDuAn(h, c, 'nho') : null, tenDuAn(c)), h('span', { class: 'dau-cot' }, nutClaudeCot(c), c.id ? nutSao(Boolean(c.sao), `dự án ${c.ten}`, () => saoDuAn(c.id, !c.sao)) : null, h('span', { text: String(c.ds.length) }), baCham)),
       c.ds.length ? h('ul', {}, ...c.ds.map((x) => theViec(x, hn))) : h('p', { class: 'cot-trong', text: 'Kéo việc vào đây.' }),
     );
     el._td = () => ({ muc: muc(), nhan: `Thao tác với ${c.ten}` });
@@ -314,6 +316,7 @@ export function mucTrinhDonDuAn(d, { ds = [], cot = false } = {}) {
     { nhan: d.drive_link ? 'Đổi link thư mục Drive' : 'Dán link thư mục Drive có sẵn', lam: () => driveDuAn(d, 'link') },
     d.drive_kho_id ? { nhan: 'Tắt lưu vào Drive', lam: () => driveDuAn(d, 'tat') } : null,
     { vach: true },
+    { nhan: d.ngung_luc ? 'Nhận việc lại' : 'Ngừng nhận việc', lam: () => suaDuAnNhanh(d, { ngung: !d.ngung_luc }, d.ngung_luc ? DA_NHAN_LAI : DA_NGUNG) },
     { nhan: 'Đổi tên', lam: () => { const ten = (prompt('Tên dự án', d.ten) || '').trim(); if (ten && ten !== d.ten) suaDuAnNhanh(d, { ten }, 'Đã đổi tên dự án.'); } },
     { nhan: 'Đổi biểu tượng', con: [{ node: oChonIcon(h, d.icon || null, (bt) => { dongTrinhDon(); suaDuAnNhanh(d, { icon: bt }, 'Đã đổi biểu tượng dự án.'); }, { nhan: `Biểu tượng của ${d.ten}` }) }] },
     { nhan: d.anh_khoa ? 'Đổi ảnh đại diện…' : 'Tải ảnh đại diện…', lam: () => chonVaTaiAnh(d, { bao, xong: () => moMuc() }) },

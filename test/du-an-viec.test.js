@@ -49,6 +49,17 @@ test('danh sách cũ thiếu dự án của việc: vẫn giữ dự án', () =>
   assert.deepEqual(lay(), {});
 });
 
+test('dự án đã ngừng nhận việc: không có trong danh sách chọn, trừ khi việc đang ở đó', () => {
+  const ds = [...DS, { id: 7, ten: 'C', ngung_luc: '2026-12-26' }];
+  const chon = oChon();
+  mo(chon, { goc: 5, ds });
+  assert.deepEqual(chon.ds.map((o) => o.text), ['Chưa xếp dự án', 'A', 'B']);
+  const lay = mo(chon, { goc: 7, ds });
+  assert.deepEqual(chon.ds.map((o) => o.text), ['Chưa xếp dự án', 'A', 'B', 'C (đã ngừng)']);
+  assert.equal(chon.value, '7');
+  assert.deepEqual(lay(), {});
+});
+
 test('mở việc khác trước khi danh sách về: không dính dự án của việc trước', async () => {
   const chon = oChon();
   const t = hen();

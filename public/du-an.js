@@ -15,6 +15,7 @@ const LOAI = {
 
 import { anhDuAn, boAnh, chonVaTaiAnh, oChonIcon } from './anh-du-an.js';
 import { hexMau, oChonMau } from './mau.js';
+import { DA_NGUNG, DA_NHAN_LAI } from './trang/du-an-viec.js';
 
 export async function veDuAn(goc, thamSo, t) {
   const { h, icon, api, bao, thay, khungLoi, xuong } = t;
@@ -30,7 +31,8 @@ export async function veDuAn(goc, thamSo, t) {
 
 async function veDanhSach(goc, t) {
   const { h, icon, api, bao, thay } = t;
-  const { du_an: ds } = await api('/api/du-an');
+  const { du_an: tatCa } = await api('/api/du-an');
+  const ds = [...tatCa.filter((d) => !d.ngung_luc), ...tatCa.filter((d) => d.ngung_luc)];
   const oTen = h('input', { name: 'ten', placeholder: 'Tên dự án mới…', maxlength: '60', 'aria-label': 'Tên dự án', autocomplete: 'off' });
   const oKhoa = h('input', { name: 'tu_khoa', placeholder: 'Từ khóa, cách nhau bằng dấu phẩy', 'aria-label': 'Từ khóa', autocomplete: 'off' });
   // "Lưu tệp ở": mặc định tự tạo thư mục trong Sonicplan kho; hoặc dán link thư mục Drive có sẵn (chỉ để mở).
@@ -91,6 +93,9 @@ async function veDanhSach(goc, t) {
       if (!confirm(`Gỡ dự án "${d.ten}"? Các việc vẫn còn, chỉ mất nhãn dự án.`)) return;
       try { await api(`/api/du-an/${d.id}`, { method: 'DELETE' }); bao('Đã gỡ dự án.'); veDanhSach(goc, t); } catch (err) { bao(err.message, { loi: true }); }
     } }, 'Gỡ');
+    const ngung = h('button', { class: 'nut nut-phu', type: 'button', onclick: async () => {
+      try { await api(`/api/du-an/${d.id}`, { method: 'PATCH', body: JSON.stringify({ ngung: !d.ngung_luc }) }); bao(d.ngung_luc ? DA_NHAN_LAI : DA_NGUNG); veDanhSach(goc, t); } catch (err) { bao(err.message, { loi: true }); }
+    } }, d.ngung_luc ? 'Nhận việc lại' : 'Ngừng nhận việc');
     const hangDrive = h('div', { class: 'hang-nut hang-drive' },
       d.drive_kho_id
         ? [h('span', { class: 'chip-gio', title: 'Thư, tin Zalo, tệp, kết quả Claude, lịch và lịch sử của dự án tự lưu vào thư mục Drive này', text: 'Đang lưu vào Drive' }),
@@ -111,7 +116,7 @@ async function veDanhSach(goc, t) {
     const nganSua = h('div', { class: 'sua-du-an', hidden: true },
       h('div', { class: 'sua-anh' }, xemTruoc, h('div', { class: 'sua-anh-nut' }, nutTai, nutBoAnh), oChonIcon(h, d.icon, (bt) => doiNgay({ icon: bt }), { nhan: `Biểu tượng của ${d.ten}` })),
       chonMauAnh, ten, khoa, driveLink, driveDuong, hangDrive, d.drive_kho_id ? noiLuuTep(d) : null,
-      h('div', { class: 'hang-nut' }, luu, go));
+      h('div', { class: 'hang-nut' }, luu, ngung, go));
 
     const tong = d.dang_mo + d.de_sau + d.da_xong;
     const tiLe = tong ? Math.round((d.da_xong / tong) * 100) : 0;
@@ -128,6 +133,7 @@ async function veDanhSach(goc, t) {
         h('button', { class: 'nut nut-phu nut-nho', type: 'button', onclick: () => t.themViec(d) }, icon('cong'), 'Thêm việc'),
         d.drive_link ? h('a', { class: 'nut nut-phu nut-nho', href: d.drive_link, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `Mở thư mục Drive của ${d.ten}` }, icon('tep'), 'Drive') : null,
         d.drive_kho_id ? h('span', { class: 'chip-gio', title: 'Mọi thứ của dự án tự lưu vào thư mục Drive riêng', text: 'Đang lưu Drive' }) : null,
+        d.ngung_luc ? h('span', { class: 'chip-gio', title: 'Máy không xếp việc mới vào dự án này; việc và lịch sử cũ vẫn giữ', text: 'Đã ngừng nhận việc' }) : null,
         nutSua),
       nganSua,
     );
@@ -136,7 +142,7 @@ async function veDanhSach(goc, t) {
   };
   thay(goc, form,
     ds.length ? h('ul', { class: 'ds-du-an luoi-du-an' }, ...ds.map(the)) : h('p', { class: 'cot-trong', text: 'Chưa có dự án. Thêm dự án đầu tiên ở trên.' }),
-    h('p', { class: 'ghi-chu-trang', text: 'AI xếp việc mới vào dự án theo tên nhóm, người gửi và nội dung. Từ khóa giúp xếp đúng hơn. Bạn đổi dự án của một việc ở ngăn sửa việc. Bấm chuột phải vào thẻ dự án để đổi ảnh, biểu tượng, màu.' }));
+    h('p', { class: 'ghi-chu-trang', text: 'Việc mới vào dự án có tên hoặc từ khóa nằm trong tin, rồi tới dự án của cuộc trò chuyện đó, cuối cùng mới theo AI. Bạn đổi dự án ở ngăn sửa việc thì việc sau của cùng cuộc trò chuyện cũng vào dự án đó. Bấm chuột phải vào thẻ dự án để đổi ảnh, biểu tượng, màu.' }));
 }
 
 function ngayNhom(iso) {
