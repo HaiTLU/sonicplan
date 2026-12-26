@@ -17,7 +17,7 @@ export const TAC_VU = [
   { ma: 'cham-viec', ten: 'AI chấm độ nặng và thời lượng việc', lich: '*/5 * * * *', bat: true, giai_doan: 2 },
   { ma: 'bao-cao-tuan', ten: 'Báo cáo tuần', lich: '0 * * * *', bat: true, giai_doan: 3 },
   { ma: 'canh-viec', ten: 'Canh việc bị mất hàng loạt', lich: '0 * * * *', bat: true, giai_doan: 3 },
-  { ma: 'don-cuoi-ngay', ten: 'Dời việc chưa xong sang mai', lich: '0 16 * * *', bat: true, giai_doan: 3 },
+  { ma: 'don-cuoi-ngay', ten: 'Đóng sự kiện Lịch đã qua', lich: '0 16 * * *', bat: true, giai_doan: 3 },
   { ma: 'sao-luu', ten: 'Sao lưu dữ liệu hằng đêm', lich: '0 16 * * *', bat: true, giai_doan: 3 },
   { ma: 'gop-ghi-nho', ten: 'Tìm ghi nhớ trùng để đề xuất gộp', lich: '0 16 * * *', bat: true, giai_doan: 3 },
   { ma: 'hoc-hang-ngay', ten: 'Học từ lựa chọn mỗi ngày', lich: '0 16 * * *', bat: true, giai_doan: 3 },

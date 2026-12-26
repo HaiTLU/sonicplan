@@ -13,7 +13,7 @@ import { docHoSo, ghiNhoChoAi, nguCanhNgay } from './ghi-nho.js';
 import { docGoiYLoiDan } from './loi-dan-tuan.js';
 import { laViecRo } from './viec.js';
 import { dsDangCho, tinDangCho } from './dang-cho.js';
-import { CON_HEN_HOI, nhacViecGiao } from './viec-giao.js';
+import { nhacViecGiao } from './viec-giao.js';
 import { khoiClaudeDem } from './giao-claude.js';
 import { khoiLich, lichHomNay } from './lich-hom-nay.js';
 import { baoToChuc, baoToChucNut } from './telegram.js';
@@ -50,15 +50,6 @@ export function dungBanTin(viec, homNay, buoiSang, luuY = '', lich = null) {
   return `${buoiSang ? `Bản tin sáng ${ngayNgan(homNay)}` : 'Việc còn mở cuối ngày'}\n\n${cacKhoi.join('\n\n')}`;
 }
 
-export const SO_LAN_DOI_NHAC = 3;
-
-// Khối "Đã dời nhiều lần" trong bản tin sáng. viec: [{ tieu_de, han_goc, so_lan_doi }].
-export function khoiDoiNhieu(viec) {
-  if (!viec?.length) return '';
-  const dong = viec.map((v) => `- ${v.tieu_de} (dời ${v.so_lan_doi} lần${v.han_goc ? `, hạn gốc ${ngayNgan(v.han_goc)}` : ''})`);
-  return `Đã tự dời từ ${SO_LAN_DOI_NHAC} lần, đến hạn mà chưa xong thì 23h tự đánh dấu xong (muốn giữ thì đổi hạn):\n${dong.join('\n')}`;
-}
-
 export async function banTinNgay(env, bayGio, { ep = false } = {}) {
   const gio = gioVN(bayGio);
   const homNay = ngayVN(bayGio);
@@ -81,19 +72,6 @@ export async function banTinNgay(env, bayGio, { ep = false } = {}) {
     }
     const lich = sang ? await lichHomNay(env, tc.id, homNay).catch((e) => { console.error('Lịch hôm nay lỗi', e); return null; }) : null;
     let noiDung = dungBanTin(results, homNay, sang, luuY, lich);
-    // Việc tự dời từ 3 lần: nhắc riêng buổi sáng để người dùng quyết giữ, đổi hạn hay bỏ.
-    // Khối phụ lỗi (ví dụ cơ sở dữ liệu chưa có cột mới) thì bỏ khối đó, bản tin vẫn gửi.
-    if (sang) {
-      try {
-        const { results: doiNhieu } = await env.CSDL.prepare(
-          `SELECT tieu_de, han_goc, so_lan_doi FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND so_lan_doi >= ?2 AND NOT ${CON_HEN_HOI} ORDER BY so_lan_doi DESC LIMIT 8`,
-        ).bind(tc.id, SO_LAN_DOI_NHAC).all();
-        const khoiDoi = khoiDoiNhieu(doiNhieu);
-        if (khoiDoi) noiDung = noiDung ? `${noiDung}\n\n${khoiDoi}` : `Bản tin sáng ${ngayNgan(homNay)}\n\n${khoiDoi}`;
-      } catch (e) {
-        console.error('Khối việc dời nhiều lần lỗi', e);
-      }
-    }
     if (sang) {
       const khoiClaude = await khoiClaudeDem(env, tc.id, bayGio).catch((e) => { console.error('Khối Claude đêm qua lỗi', e); return ''; });
       if (khoiClaude) noiDung = noiDung ? `${noiDung}\n\n${khoiClaude}` : `Bản tin sáng ${ngayNgan(homNay)}\n\n${khoiClaude}`;

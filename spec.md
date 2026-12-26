@@ -30,7 +30,7 @@ Cập nhật 13/12/2026, viết lại từ mã đang chạy. Thêm hay đổi t�
 |---|---|---|---|
 | CN1 | Nhận tin Zalo, thư Gmail về một hộp | Cùng một tin gửi hai lần chỉ lưu một; tin thiếu mã đúng thì bị từ chối | Sai mã thư: `test/nhan-thu-http.test.js`. Tin trùng, sai mã Zalo: chưa có |
 | CN2 | AI tách việc từ tin | Việc giống việc đang mở được gắn cờ nghi trùng; hết hạn mức AI thì không gọi tiếp | `test/chong-trung-viec.test.js`, `test/het-han-muc-ai.test.js` |
-| CN3 | Quản lý việc theo hạn, dự án, thứ tự | Việc tự dời đủ 3 lần thì 23 giờ tự đóng là xong | `test/luong-phan-viec.test.js` |
+| CN3 | Quản lý việc theo hạn, dự án, thứ tự | Máy không tự đổi hạn việc nào; chạy lượt 23 giờ hai đêm liền thì hạn, giờ, dấu đã nhắc giữ nguyên | `test/luong-phan-viec.test.js` |
 | CN4 | Đồng bộ Lịch Google hai chiều, lịch `.ics` | Lỗi đồng bộ hiện ở trang Kết nối; mã lịch sai trả 404 | Đồng bộ: `test/google-lich.test.js`, `test/dong-bo-lich-loi.test.js`. Lỗi hiện ở trang Kết nối, mã lịch sai: chưa có |
 | CN5 | Telegram: bản tin sáng, nhắc việc, nút Xong, Dời, Bỏ | Không gửi trong giờ yên lặng; bấm nút thì việc đổi đúng và có nhật ký | Giờ yên lặng: `test/luong.test.js`. Nút bấm: `test/rut-kinh-nghiem.test.js` |
 | CN6 | Gửi Zalo khi người dùng bấm | Chỉ chủ tổ chức gửi được; quá 20 lần trong 10 phút thì từ chối; lệnh chờ quá 3 phút thì bỏ | `test/zalo-gui.test.js` |

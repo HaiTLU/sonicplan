@@ -83,6 +83,11 @@ test('nhắc đúng việc tới hẹn, mỗi ngày một lần, chỉ tới Tel
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM zalo_gui').get().n, 0);
   const mai = await voiTelegram(async () => { assert.equal(await nhacViecGiao(env, 't', '2026-12-15T01:00:00.000Z'), 2); });
   assert.equal(mai.length, 2); // hôm sau nhắc lại việc cũ và việc mới tới hẹn
+  assert.match(mai.map((x) => x.b.text).join('\n---\n'), /Nộp hồ sơ[^\n]*\nĐây là lần nhắc cuối/);
+  // Hai ngày sau ngày hẹn thì thôi: trước đây lời nhắc dừng nhờ 23h tự ghi xong, nay việc vẫn mở nên phải tự dừng.
+  const kia = await voiTelegram(async () => { assert.equal(await nhacViecGiao(env, 't', '2026-12-16T01:00:00.000Z'), 1); });
+  assert.match(kia[0].b.text, /Chưa tới hẹn/);
+  await voiTelegram(async () => { for (const n of ['17', '18', '25']) assert.equal(await nhacViecGiao(env, 't', `2026-12-${n}T01:00:00.000Z`), 0); });
 });
 
 test('Telegram lỗi thì trả chỗ để lượt sau nhắc lại', async () => {
@@ -115,17 +120,20 @@ test('không chắc Telegram đã nhận hay chưa thì không gửi lại trong
   await voiTelegram(async () => { assert.equal(await nhacViecGiao(env, 't', SANG), 1); });
 });
 
-test('quá 8 việc tới hẹn: việc chưa được nhắc không bị 23h tự đóng, hôm sau được nhắc trước', async () => {
+test('quá 8 việc tới hẹn: việc chưa được nhắc thì hôm sau được nhắc trước; lỡ cả hai ngày thì vẫn nhắc một lần', async () => {
   const { db, env, viec } = await moi();
   for (let i = 1; i <= 10; i++) viec(`V${i}`, { cho: 'Lan', hoi: '2026-12-14', han: '2026-12-14', doi: 3 });
   await voiTelegram(async () => { assert.equal(await nhacViecGiao(env, 't', SANG), 8); });
-  await CAC_TAC_VU['don-cuoi-ngay'](env, '2026-12-14T16:00:00.000Z');
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM viec WHERE trang_thai = 'mo'").get().n, 10); // mới nhắc đúng ngày hẹn cũng chưa đóng
-  const da = await voiTelegram(async () => { await nhacViecGiao(env, 't', '2026-12-15T01:00:00.000Z'); });
-  assert.match(da[0].b.text, /V9.*\nChưa bấm nút nào thì 23h/);
+  const da = await voiTelegram(async () => { assert.equal(await nhacViecGiao(env, 't', '2026-12-15T01:00:00.000Z'), 8); });
+  assert.match(da[0].b.text, /V9.*\nĐây là lần nhắc cuối/);
   await CAC_TAC_VU['don-cuoi-ngay'](env, '2026-12-15T16:00:00.000Z');
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM viec WHERE trang_thai = 'mo'").get().n, 2); // hôm sau nhắc lại 8 việc mà không bấm gì
-
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM viec WHERE trang_thai = 'mo' AND han_ngay = '2026-12-14'").get().n, 10); // không bấm gì cũng không bị đóng hay đổi hạn
+  // Telegram hỏng suốt hai ngày hẹn: nối lại thì nhắc đúng một lần.
+  viec('Lỡ hẹn', { cho: 'Lan', hoi: '2026-12-10' });
+  await voiTelegram(async () => {
+    assert.equal(await nhacViecGiao(env, 't', '2026-12-16T01:00:00.000Z'), 1);
+    assert.equal(await nhacViecGiao(env, 't', '2026-12-17T01:00:00.000Z'), 0);
+  });
 });
 
 test('nối Zalo theo tên: so toàn bộ cuộc trò chuyện, chuẩn hóa tên, trùng thì không đoán', async () => {
@@ -200,15 +208,16 @@ test('nút hẹn lại: đổi ngày, không đụng việc của tổ chức kh
   assert.ok(nutHoiLai({ id: 1, giao_khoa: null }, 'https://x').flat().every((n) => n.callback_data)); // chưa nối Zalo thì không có nút mở khung soạn
 });
 
-test('dọn cuối ngày: việc đã giao còn hẹn hỏi lại thì không tự đóng, hết hẹn thì theo quy tắc chung', async () => {
+test('dọn cuối ngày: sự kiện Lịch đã giao người khác còn hẹn hỏi lại thì không tự đóng, hết hẹn thì đóng; việc thường không đóng', async () => {
   const { db, env, viec } = await moi();
   const con = viec('Còn hẹn', { cho: 'Lan', hoi: '2026-12-20', han: '2026-12-14', doi: 3 });
   const het = viec('Hết hẹn', { cho: 'Lan', hoi: '2026-12-14', han: '2026-12-14', doi: 3 });
-  db.exec(`UPDATE viec SET hoi_lai_nhac = '2026-12-14', hoi_lai_ngay = '2026-12-13' WHERE id = ${het}`); // sáng đã nhắc lại
   const thuong = viec('Việc thường', { han: '2026-12-14', doi: 3 });
+  db.exec(`UPDATE viec SET nguon = 'lich' WHERE id IN (${con}, ${het})`);
+  db.exec(`UPDATE viec SET hoi_lai_nhac = '2026-12-14', hoi_lai_ngay = '2026-12-13' WHERE id = ${het}`); // sáng đã nhắc lại
   await CAC_TAC_VU['don-cuoi-ngay'](env, '2026-12-14T16:00:00.000Z');
   const tt = (id) => db.prepare('SELECT trang_thai AS t FROM viec WHERE id = ?').get(id).t;
-  assert.deepEqual([tt(con), tt(het), tt(thuong)], ['mo', 'xong', 'xong']);
+  assert.deepEqual([tt(con), tt(het), tt(thuong)], ['mo', 'xong', 'mo']);
 });
 
 test('không có đường tự gửi: chỉ API do người dùng bấm mới gọi được lệnh gửi Zalo', () => {
@@ -225,13 +234,12 @@ test('câu hỏi soạn sẵn chỉ chứa tên việc và hạn', () => {
   assert.equal(nhapHoiTienDo({ tieu_de: 'Nộp hồ sơ', han_ngay: '2026-12-16' }), 'Cho mình hỏi việc "Nộp hồ sơ" (hạn 16/12) đến đâu rồi, có vướng gì cần hỗ trợ không?');
 });
 
-test('hạn do máy tự dời thì không nêu trong câu hỏi; bản tin sáng không báo sắp tự đóng việc còn hẹn', async () => {
+test('hạn từng bị máy tự dời thì không nêu trong câu hỏi; bản tin sáng không còn khối "đã dời nhiều lần"', async () => {
   assert.doesNotMatch(nhapHoiTienDo({ tieu_de: 'Nộp hồ sơ', han_ngay: '2026-12-20', so_lan_doi: 2 }), /hạn/);
   const { env, viec } = await moi();
-  viec('Còn hẹn hỏi', { cho: 'Lan', hoi: '2026-12-20', han: '2026-12-14', doi: 3 });
   viec('Dời thường', { han: '2026-12-14', doi: 3 });
   const da = await voiTelegram(async () => { await banTinNgay(env, SANG); });
-  const khoi = da.map((x) => x.b.text || '').join('\n').split('Đã tự dời từ')[1] || '';
-  assert.match(khoi, /Dời thường/);
-  assert.doesNotMatch(khoi, /Còn hẹn hỏi/);
+  const chu = da.map((x) => x.b.text || '').join('\n');
+  assert.match(chu, /Dời thường/);
+  assert.doesNotMatch(chu, /tự dời|đánh dấu xong/);
 });

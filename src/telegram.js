@@ -130,7 +130,7 @@ export async function apDungNutViec(env, tc, { viec_id: id, hanh_dong: hanhDong 
 
 // Đặt hạn mới cho một việc (nút dời hạn, đề xuất của trợ lý). v: { id, han_ngay, trang_thai } đã đọc theo to_chuc_id.
 export async function doiHanViec(env, tc, v, moi, bayGio, { nguon, loai }) {
-  // can_dong_bo = 1: Google Tasks và Lịch dời theo. so_lan_doi = 0: người dùng chủ động hoãn thì đếm lại, không để việc bị tự đánh dấu xong.
+  // can_dong_bo = 1: Google Tasks và Lịch dời theo. so_lan_doi = 0: hạn này do người dùng chọn, không còn là hạn máy tự dời.
   await env.CSDL.prepare(`UPDATE viec SET han_ngay = ?3, so_lan_doi = 0, cap_nhat_luc = ?4, can_dong_bo = 1 WHERE id = ?1 AND to_chuc_id = ?2`).bind(v.id, tc, moi, bayGio).run();
   // Hạn đổi thì lời nhắc cũ hết nghĩa: xóa dấu đã nhắc để nhắc lại theo hạn mới.
   await env.CSDL.prepare('DELETE FROM nhac_da_gui WHERE viec_id = ?1').bind(v.id).run();
