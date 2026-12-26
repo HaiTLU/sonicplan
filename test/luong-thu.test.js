@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { d1, dungCsdl } from './csdl-thu.js';
-import { docLuong, locTepTheoLuong, luongTheoQuyTac, phanLuongThu } from '../src/luong-thu.js';
+import { luuHoSo } from '../src/ghi-nho.js';
+import { docLuong, hoiAi, locTepTheoLuong, luongTheoQuyTac, phanLuongThu } from '../src/luong-thu.js';
 import { dsDinhKemTuDong } from '../src/tho-claude.js';
 
 function dung() {
@@ -64,4 +65,16 @@ test('danh sách tệp ở khung giao: tệp thư Kết nối doanh nghiệp đ�
   const ds = await dsDinhKemTuDong(env, 'tc1', [{ id: 10, tin_nhan_id: 2 }, { id: 11, tin_nhan_id: 3 }], hoi);
   const theo = Object.fromEntries(ds.map((t) => [t.ten, { luong: t.luong, bo_san: t.bo_san }]));
   assert.deepEqual(theo, { 'danh-sach.pdf': { luong: 'dao_tao', bo_san: false }, 'hop-dong.pdf': { luong: 'doanh_nghiep', bo_san: true } });
+});
+
+test('xếp luồng theo hồ sơ của tổ chức: AI nhận hồ sơ, lời nhắc không ghi sẵn người dùng phụ trách mảng nào', async () => {
+  const { env, thu } = dung();
+  thu(2, 'k@congty.vn', 'Kế hoạch khảo sát', 'Gửi anh bảng hỏi');
+  await luuHoSo(env, 'tc1', 'Tôi quản lý dự án khảo sát cùng công ty K.');
+  let nhac = '';
+  env.AI = { run: async (_, { messages }) => { nhac = messages[0].content; return { response: '[{"id":2,"luong":"khong_ro"}]' }; } };
+  assert.equal((await phanLuongThu(env, 'tc1', [2], hoiAi(env, 'tc1'))).get(2), 'khong_ro');
+  assert.match(nhac, /Tôi quản lý dự án khảo sát cùng công ty K\./);
+  assert.doesNotMatch(nhac, /PM phụ trách/);
+  assert.match(nhac, /dự án hoặc việc người dùng đang phụ trách[^.]*"khong_ro"/);
 });

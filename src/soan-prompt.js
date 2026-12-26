@@ -3,7 +3,7 @@
 // Phần bối cảnh (việc, tin gốc, người, dự án, hạn, tệp) ghép bằng mã từ dữ liệu có sẵn; AI chỉ viết phần yêu cầu xử lý.
 // Model do PM chọn 19/10/2026: Haiku 5.5 effort medium; việc khó (tờ trình, hợp đồng, phân tích) Sonnet 5.5; không Opus.
 import { chayAi, tramCodex } from './ai.js';
-import { nguCanhNgay } from './ghi-nho.js';
+import { docHoSo, nguCanhNgay } from './ghi-nho.js';
 import { ngayVN } from './tien-ich.js';
 import { chonModelChoViec, docCauHinhTho, layGhiNhoSonicplan, layTinNguCanh, timDinhKem } from './tho-claude.js';
 
@@ -139,9 +139,10 @@ export async function soanPrompt(env, tc, viecIds, { dan = '', tepTuy = null, go
   } catch (e) {
     aiLoi = String(e.message || e).slice(0, 150);
   }
+  const hoSo = (await docHoSo(env, tc)).trim();
   const noiDung = [
-    `Hãy xử lý ${viecList.length > 1 ? `${viecList.length} việc` : 'việc'} dưới đây giúp tôi. Tôi là Nguyễn Nam Hải, Quản lý Dự án kiêm Trưởng mảng Đào tạo ngắn hạn, Trường Đại học Thăng Long.`,
-    '', boiCanh, ...(danGon ? ['', '## Tôi dặn thêm', danGon] : []), '', '## Yêu cầu', yeuCau, '', LUAT,
+    `Hãy xử lý ${viecList.length > 1 ? `${viecList.length} việc` : 'việc'} dưới đây giúp tôi.`,
+    ...(hoSo ? ['', '## Về tôi', hoSo] : []), '', boiCanh, ...(danGon ? ['', '## Tôi dặn thêm', danGon] : []), '', '## Yêu cầu', yeuCau, '', LUAT,
   ].join('\n').slice(0, 30000);
   const luc = new Date().toISOString();
   const { meta } = await env.CSDL.prepare('INSERT INTO prompt_claude (to_chuc_id, viec_id, viec_ids, noi_dung, model, dan, tao_luc) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)')

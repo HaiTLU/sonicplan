@@ -5,6 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { d1, dungCsdl } from './csdl-thu.js';
 import { dsPrompt, dungBoiCanh, soanPrompt } from '../src/soan-prompt.js';
+import { luuHoSo } from '../src/ghi-nho.js';
 import { xuLyApi } from '../src/api.js';
 
 function dung() {
@@ -140,4 +141,16 @@ test('dungBoiCanh: việc tự thêm không có tin gốc vẫn có bối cảnh
   assert.match(nd, /Việc tự thêm/);
   assert.match(nd, /không có tin gốc/);
   assert.match(nd, /chưa xếp dự án/);
+});
+
+test('phần giới thiệu trong prompt lấy từ hồ sơ của tổ chức; chưa có hồ sơ thì không nêu tên hay chức vụ ai', async () => {
+  const { env, viec } = dung();
+  viec(10, 'Soạn thư mời', null);
+  viec(20, 'Việc của tổ chức khác', null, 'tc2');
+  await luuHoSo(env, 'tc1', 'Tôi là Trần Văn Bình, quản lý dự án tòa nhà mới.');
+  const co = (await soanPrompt(env, 'tc1', [10], {}, async () => AI_TOT)).noi_dung;
+  assert.match(co, /^Hãy xử lý việc dưới đây giúp tôi\.\n\n## Về tôi\nTôi là Trần Văn Bình, quản lý dự án tòa nhà mới\.\n\n/);
+  const khong = (await soanPrompt(env, 'tc2', [20], {}, async () => AI_TOT)).noi_dung;
+  assert.doesNotMatch(khong, /Tôi là|Về tôi|Trưởng mảng/);
+  assert.match(khong, /^Hãy xử lý việc dưới đây giúp tôi\.\n\n/);
 });
