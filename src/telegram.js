@@ -127,7 +127,13 @@ export async function apDungNutViec(env, tc, { viec_id: id, hanh_dong: hanhDong 
   const goc = v.han_ngay && v.han_ngay > ngayVN(bayGio) ? v.han_ngay : ngayVN(bayGio);
   const moi = congNgay(goc, hanhDong === 'mai' ? 1 : 7);
   // Bấm Dời trên tin cũ của việc đã đóng là muốn làm tiếp: mở lại trước, nếu không việc đóng chỉ đổi ngày mà không ai thấy.
+  // Riêng việc đã gộp vào một việc còn mở thì mở lại là có hai việc trùng.
   const daDong = Boolean(v.trang_thai) && v.trang_thai !== 'mo';
+  const giu = v.trang_thai === 'huy' && await env.CSDL.prepare(
+    `SELECT k.id, k.tieu_de FROM viec_su_kien e JOIN viec k ON k.to_chuc_id = e.to_chuc_id AND k.trang_thai = 'mo' AND e.ly_do LIKE '%Trùng%#' || k.id
+     WHERE e.to_chuc_id = ?2 AND e.viec_id = ?1 AND e.id = (SELECT MAX(id) FROM viec_su_kien WHERE to_chuc_id = ?2 AND viec_id = ?1 AND loai = 'huy')`,
+  ).bind(id, tc).first();
+  if (giu) return `Việc này đã gộp vào việc #${giu.id} "${giu.tieu_de}". Bạn dời ở việc đó.`;
   if (daDong) {
     await env.CSDL.prepare("UPDATE viec SET trang_thai = 'mo', xong_luc = NULL, cap_nhat_luc = ?3 WHERE id = ?1 AND to_chuc_id = ?2").bind(id, tc, bayGio).run();
     await ghiSuKien(env, tc, id, 'mo_lai', v.tieu_de).catch(() => {});

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { d1, dungCsdl } from './csdl-thu.js';
-import { docViecDaSua, khacDuAn, themViec, timNghiTrung, timTrung, viecGiongKhiThemTay } from '../src/viec.js';
+import { docViecDaSua, doiHanKhiTrung, khacDuAn, themViec, timNghiTrung, timTrung, viecGiongKhiThemTay } from '../src/viec.js';
 import { congNgay, doGiong, ngayVN } from '../src/tien-ich.js';
 
 function moiTruong() {
@@ -454,6 +454,16 @@ test('hai tên chỉ khác số thứ tự hoặc tên riêng là hai việc; s�
   assert.deepEqual([phong.r.trung, phong.so], [true, 1]);
 });
 
+test('số phòng không phải số thứ tự: một bên ghi phòng thì so như thường; hai bên khác phòng thì là việc mới, gắn cờ có thể trùng', async () => {
+  const cu = { tieu_de: 'Họp giao ban tuần Trung tâm', han_ngay: MAI, gio_hen: '09:00' };
+  const mot = await thuTin(cu, { tieu_de: 'Họp giao ban tuần Trung tâm P301', han_ngay: KIA, gio_hen: '14:00' });
+  assert.equal(mot.r.trung, true);
+  const kieu = await thuTin(cu, { tieu_de: 'Họp giao ban Trung tâm tại phòng 301', han_ngay: KIA, gio_hen: '14:00' });
+  assert.equal(kieu.r.trung, true, 'chữ "tuần" bên này và số phòng bên kia không phải hai số thứ tự');
+  const hai = await thuTin({ ...cu, tieu_de: 'Họp giao ban tuần Trung tâm P201' }, { tieu_de: 'Họp giao ban tuần Trung tâm P301', han_ngay: KIA, gio_hen: '14:00' });
+  assert.deepEqual([hai.r.trung, hai.r.nghi_trung?.id], [false, hai.id]);
+});
+
 test('khác tên riêng mà giống gần hết thì gắn cờ có thể trùng; khác số thứ tự thì không gắn', async () => {
   const ten = await thuTin({ tieu_de: 'Họp với NIX về bảng hỏi', han_ngay: MAI, gio_hen: '09:00' }, { tieu_de: 'Họp với NixLab về bảng hỏi', han_ngay: MAI, gio_hen: '14:00' });
   assert.equal(ten.r.nghi_trung?.id, ten.id);
@@ -480,6 +490,7 @@ test('tin nhắc chuyện của một ngày đã qua: giờ trong tin không th�
   assert.deepEqual([qua.cu.han_ngay, qua.cu.gio_hen, qua.so], [MAI, '09:00', 1]);
   const chuaCoHan = await thuTin({ tieu_de: 'Họp khoa' }, { tieu_de: 'Họp khoa', han_ngay: homQua, gio_hen: '14:00' });
   assert.deepEqual([chuaCoHan.cu.han_ngay, chuaCoHan.cu.gio_hen], [null, null]);
+  assert.deepEqual(doiHanKhiTrung({ han_ngay: homQua, gio_hen: '09:00' }, { han_ngay: homQua, gio_hen: '14:00' }), { han_ngay: homQua, gio_hen: '14:00' }, 'nói lại giờ của chính ngày đó');
   // Ngày do AI tự đặt (tin không nêu ngày) thì giờ trong tin vẫn là giờ mới.
   const tuDat = await thuTin(cu, { tieu_de: 'Họp khoa', han_ngay: homQua, gio_hen: '14:00' }, { hanRo: false });
   assert.deepEqual([tuDat.cu.han_ngay, tuDat.cu.gio_hen], [MAI, '14:00']);
@@ -509,6 +520,22 @@ test('việc của tổ chức khác không bao giờ được so trùng, kể c
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM viec_su_kien WHERE to_chuc_id = 'tc2' AND loai <> 'tao'").get().n, 0);
 });
 
+// Tin gốc không nói rõ 15h là giờ hẹn ("phòng họp 2 mở cửa đến 15h"): khi gộp tin vẫn coi là cuộc hẹn, không thì tin mới bị nuốt hay cuộc khác bị đổi giờ.
+test('cuộc hẹn đã xong mà tin gốc không rõ giờ hẹn: tin xin thêm một buổi là việc mới; cuộc khác đang chờ tên gần giống giữ nguyên ngày giờ', async () => {
+  const { db, env } = moiTruong();
+  const tin = (id, noi) => db.prepare("INSERT INTO tin_nhan (id, to_chuc_id, nguon, ma_goc, nhom, noi_dung, thoi_diem, tao_luc) VALUES (?1, 'tc1', 'zalo', 'g' || ?1, 'Phòng', ?2, ?3, 'x')").run(id, noi, bay());
+  const them = (v, tinNhanId, hanRo = true) => themViec(env, 'tc1', v, { tinNhanId, hanRo });
+  tin(1, 'Phòng họp 2 mở cửa đến 15h'); tin(2, 'Họp dự án Hòa Lạc với tư vấn lúc 10h nhé'); tin(3, 'Họp dự án Hòa Lạc với nhà thầu lần nữa nhé');
+  const a = await them({ tieu_de: 'Họp dự án Hòa Lạc với nhà thầu', han_ngay: congNgay(ngayVN(), -1), gio_hen: '15:00' }, 1);
+  db.prepare("UPDATE viec SET trang_thai = 'xong', xong_luc = ?, tao_luc = ? WHERE id = ?").run(bay(), ngayTruoc(2), a.id);
+  const b = await them({ tieu_de: 'Họp dự án Hòa Lạc với tư vấn', han_ngay: MAI, gio_hen: '10:00' }, 2);
+  const lanSau = await them({ tieu_de: 'Họp dự án Hòa Lạc với nhà thầu', han_ngay: KIA, gio_hen: '09:00' }, 3);
+  assert.deepEqual([b.trung, lanSau.trung], [false, false]);
+  assert.deepEqual({ ...db.prepare('SELECT han_ngay, gio_hen FROM viec WHERE id = ?').get(b.id) }, { han_ngay: MAI, gio_hen: '10:00' });
+  db.prepare('DELETE FROM viec WHERE id <> ?').run(a.id);
+  assert.equal((await them({ tieu_de: 'Họp dự án Hòa Lạc với nhà thầu' }, 3, false)).trung, false);
+});
+
 test('bấm Gộp: ngày giờ mới chuyển sang việc cũ đang mở, việc mới hủy kèm số việc cũ; việc cũ đã xong thì chỉ hủy', async () => {
   const dung = async (trangThai) => {
     const t = await thuTin({ tieu_de: 'Gửi hợp đồng cho đối tác', han_ngay: MAI, gio_hen: '09:00' }, { tieu_de: 'Gửi bản hợp đồng đã ký cho phòng kế toán', han_ngay: KIA, gio_hen: '14:00' });
@@ -531,6 +558,16 @@ test('bấm Gộp: ngày giờ mới chuyển sang việc cũ đang mở, việc
   assert.equal((await goiApi(mo.env, `/api/viec/${mo.id}/gop`, { method: 'POST' })).ma, 409);
   assert.equal((await goiApi(mo.env, `/api/viec/${mo.r.id}/gop`, { method: 'POST' })).ma, 404);
   const khac = await thuTin({ tieu_de: 'Gửi hợp đồng cho đối tác', han_ngay: MAI }, { tieu_de: 'Gửi bản hợp đồng đã ký cho phòng kế toán', han_ngay: KIA });
-  khac.db.exec("INSERT INTO to_chuc (id, ten, tao_luc) VALUES ('tc2', 'K', '2026-01-01'); UPDATE viec SET to_chuc_id = 'tc2'");
+  khac.db.exec(`INSERT INTO to_chuc (id, ten, tao_luc) VALUES ('tc2', 'K', '2026-01-01'); UPDATE viec SET to_chuc_id = 'tc2' WHERE id = ${khac.id}`);
+  assert.equal((await goiApi(khac.env, `/api/viec/${khac.r.id}/gop`, { method: 'POST' })).ma, 409, 'việc kia thuộc tổ chức khác');
+  assert.deepEqual(khac.db.prepare('SELECT trang_thai, han_ngay FROM viec ORDER BY id').all().map((v) => ({ ...v })), [{ trang_thai: 'mo', han_ngay: MAI }, { trang_thai: 'mo', han_ngay: KIA }]);
+  khac.db.exec("UPDATE viec SET to_chuc_id = 'tc2'");
   assert.equal((await goiApi(khac.env, `/api/viec/${khac.r.id}/gop`, { method: 'POST' })).ma, 404);
+});
+
+test('bấm Gộp rồi Hoàn tác (hai lệnh như trang web gửi): cả hai việc về đúng ngày giờ cũ', async () => {
+  const t = await thuTin({ tieu_de: 'Gửi hợp đồng cho đối tác', han_ngay: MAI, gio_hen: '09:00' }, { tieu_de: 'Gửi bản hợp đồng đã ký cho phòng kế toán', han_ngay: KIA, gio_hen: '14:00' });
+  const { du } = await goiApi(t.env, `/api/viec/${t.r.id}/gop`, { method: 'POST' });
+  for (const [id, than] of [[t.r.id, { trang_thai: 'mo' }], [du.viec_id, du.truoc]]) assert.equal((await goiApi(t.env, `/api/viec/${id}`, { method: 'PATCH', body: JSON.stringify(than) })).ma, 200);
+  assert.deepEqual(t.db.prepare('SELECT trang_thai, han_ngay, gio_hen, buoi FROM viec ORDER BY id').all().map((v) => Object.values(v)), [['mo', MAI, '09:00', null], ['mo', KIA, '14:00', null]]);
 });

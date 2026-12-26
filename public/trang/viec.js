@@ -419,8 +419,12 @@ function moSuaHan(v, neo) {
 // thì ghi nhận hai việc khác nhau.
 function dongNghiTrung(v) {
   if (!v.nghi_trung || v.trang_thai !== 'mo') return null;
+  let dangLam = false; // bấm đúp chỉ tính một lần: lần sau gặp việc đã hủy thì máy chủ báo lỗi
   const lamXong = async (viecLam) => {
+    if (dangLam) return;
+    dangLam = true;
     try { await viecLam(); await S.napLaiViec?.(); } catch (e) { bao(e.message, { loi: true }); }
+    dangLam = false;
   };
   return h('div', { class: 'nghi-trung', role: 'group', 'aria-label': 'Có thể trùng việc khác' },
     h('span', { class: 'nghi-trung-chu', text: v.nghi_trung }),
