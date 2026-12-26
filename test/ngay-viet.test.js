@@ -67,3 +67,80 @@ test('giờ 1-6 viết trống không là buổi chiều: "a 5h30 nhé" gửi 11
   assert.deepEqual(boSungHan({ tieu_de: 'Qua tập với Văn', gio_hen: '05:30' }, 'a 5h30 nhé', luc), { tieu_de: 'Qua tập với Văn', gio_hen: '17:30', han_ngay: '2026-10-18' });
   assert.equal(boSungHan({ tieu_de: 'Chạy bộ', gio_hen: '05:30' }, '5h30 sáng mai chạy', luc).gio_hen, '05:30');
 });
+
+// ---- Sửa 26/12/2026: đọc trên chữ còn dấu, tên người, năm gõ nhầm, giờ đã qua, ngày AI tự điền ----
+
+test('chữ khác dấu không bị đọc thành ngày: một, thương mại, khuyến mãi, thu hai khoản', () => {
+  for (const chu of [
+    'nhờ xác nhận thêm một số điểm về tiêu chí', 'gửi một bản cho phòng', 'có hai mươi mốt người', 'rà chương trình Thương mại điện tử', 'làm bài khuyến mãi',
+    'để mãi chưa xong', 'lợp lại mái nhà', 'gửi thư ba mẹ học sinh', 'thu hai khoản phí', 'thu 3 triệu tiền cọc', 'thuong mai dien tu', 'chi can mot ban',
+    'sinh viên năm thứ 3 cần nộp', 'gửi bên thứ ba rà', 'nhắc lần thứ hai',
+  ]) assert.equal(docNgayGio(chu, T2).han_ngay, null, chu);
+  for (const [chu, han] of [
+    ['mốt anh qua', '2026-10-14'], ['chieu nay gui', '2026-10-12'], ['sang mai hop', '2026-10-13'], ['hop thu 3', '2026-10-13'], ['họp T5 nhé', '2026-10-15'], ['chieu mai gửi nhé', '2026-10-13'],
+    ['mọi người thứ 5 họp nhé', '2026-10-15'], ['a tập thứ 5 nhé', '2026-10-15'], ['chi Lan thu 3 hop nhe', '2026-10-13'], ['đổi buổi thứ 3 tuần sau', '2026-10-20'],
+  ]) assert.equal(docNgayGio(chu, T2).han_ngay, han, chu);
+  assert.equal(docNgayGio('các lỗi phát hiện hnay em ghi trong bảng', T2).han_ngay, null, '"hnay" hay dùng để kể chuyện, không đọc thành hạn');
+});
+
+test('"Mai" viết hoa giữa câu là tên người; đầu câu hoặc sau chữ chỉ buổi thì vẫn là ngày mai', () => {
+  for (const chu of ['gửi chị Mai bản kế hoạch', 'Nhờ cô Mai ký giúp', 'Báo lại cho Mai', 'Họp với Thanh Mai về hồ sơ', 'Phường Hoàng Mai, Hà Nội']) assert.equal(docNgayGio(chu, T2).han_ngay, null, chu);
+  for (const chu of ['Mai họp nhé', 'Vâng ạ. Mai em gửi', 'Em chào chị\nMai em nộp', 'Lan: Mai 10h chị qua nhé', 'Sáng Mai họp', 'MAI HỌP GẤP', 'chị mai gửi nhé']) assert.equal(docNgayGio(chu, T2).han_ngay, '2026-10-13', chu);
+});
+
+test('ngày nằm trong đường dẫn không phải là hạn', () => {
+  assert.equal(docNgayGio('Nhắc báo cáo - Thứ Năm, 22 tháng 10 lúc 15:00 - https://vi.du/media/2018/8/3/anh.png', T2).han_ngay, '2026-10-22');
+  assert.equal(docNgayGio('Xem tệp https://vi.du/2026/8/3/a.pdf', T2).han_ngay, null);
+});
+
+test('gõ nhầm năm quanh Tết dương: thứ trong tuần khớp năm sau thì lấy năm sau', () => {
+  const luc = '2026-12-25T02:46:00Z'; // thứ Sáu 25/12/2026
+  for (const [chu, han] of [
+    ['sáng thứ Sáu 08/01/2026 từ 10h35-11h35', '2027-01-08'], // 08/01/2026 là thứ Năm, 08/01/2027 là thứ Sáu
+    ['08/01/2026 (thứ Sáu) phỏng vấn', '2027-01-08'],
+    ['Chủ nhật, ngày 3/1/2026', '2027-01-03'],
+    ['thứ Hai 28/12 họp', '2026-12-28'],
+    ['thứ Ba 28/12 họp', '2026-12-28'], // gõ nhầm thứ của một ngày sắp tới (28/12/2027 mới là thứ Ba): giữ năm nay
+    ['thứ Sáu 24/12 đã họp', '2026-12-24'], // vừa hôm qua
+    ['đổi quà chiều 24/12 thứ sáu, 25 Tháng 12, 2026', '2026-12-24'], // thứ thuộc ngày viết sau
+    ['08/01/2026 thứ Sáu, 25/12/2026', '2026-01-08'],
+    ['thứ Năm 08/01/2026', '2026-01-08'], // thứ khớp đúng năm đã ghi: giữ
+    ['thứ Ba 08/01/2026', '2026-01-08'], // không năm nào khớp: giữ như đã ghi
+  ]) assert.equal(docNgayGio(chu, luc).han_ngay, han, chu);
+  // AI trả đúng ngày tháng nhưng sai năm: lấy năm đọc từ tin.
+  assert.deepEqual(boSungHan({ tieu_de: 'Tham gia phỏng vấn', han_ngay: '2026-01-08', gio_hen: '10:35' }, 'Lịch phỏng vấn: sáng thứ Sáu 08/01/2026 từ 10h35-11h35', luc), { tieu_de: 'Tham gia phỏng vấn', han_ngay: '2027-01-08', gio_hen: '10:35' });
+  // Thư dài không đọc bằng mã: hạn AI đưa lùi gần một năm so với ngày gửi là quên sang năm mới.
+  assert.equal(boSungHan({ tieu_de: 'Nộp hồ sơ', han_ngay: '2026-01-15' }, 'x'.repeat(400), luc).han_ngay, '2027-01-15');
+  assert.equal(boSungHan({ tieu_de: 'Nộp hồ sơ', han_ngay: '2026-11-15' }, 'x'.repeat(400), luc).han_ngay, '2026-11-15');
+});
+
+test('giờ hẹn đã qua lúc gửi: quá 3 giờ và không ai nêu ngày thì mới là ngày mai', () => {
+  const luc = '2026-10-12T14:00:00Z'; // 21:00 giờ Việt Nam
+  const v = { tieu_de: 'Có mặt ở sân trường', han_ngay: '2026-10-12', gio_hen: '07:00' }; // AI điền ngày gửi
+  assert.equal(boSungHan(v, 'mọi người có mặt 7h nhé', luc).han_ngay, '2026-10-13');
+  assert.equal(boSungHan(v, 'hôm nay mọi người có mặt 7h mà thiếu nhiều quá', luc).han_ngay, '2026-10-12');
+  assert.equal(boSungHan(v, 'hnay mọi người có mặt 7h mà thiếu nhiều quá', luc).han_ngay, '2026-10-12');
+  assert.equal(boSungHan(v, 'mọi người có mặt 7h nhé', luc, 'Chốt hôm nay tập trung ở sân trường').han_ngay, '2026-10-12', 'tin trước đã nêu ngày');
+  assert.equal(boSungHan({ ...v, gio_hen: '19:30' }, 'họp 19h30', luc).han_ngay, '2026-10-12', 'mới qua 1 giờ rưỡi: tin đến muộn, vẫn là hôm nay');
+  assert.equal(boSungHan({ ...v, han_ngay: '2026-10-15' }, 'có mặt 7h nhé', luc).han_ngay, '2026-10-15', 'AI đọc ra ngày khác thì giữ');
+  // Không có ngày nào: trong 3 giờ thì hôm nay, quá 3 giờ thì mai. Người dùng tự nhập giờ đã qua thì là mai.
+  assert.equal(boSungHan({ tieu_de: 'Họp nhóm' }, 'họp 19h30', luc).han_ngay, '2026-10-12');
+  assert.equal(boSungHan({ tieu_de: 'Họp nhóm' }, 'họp 15h', luc).han_ngay, '2026-10-13');
+  assert.equal(boSungHan({ tieu_de: 'Họp nhóm' }, 'họp 15h nhé', luc, 'mai họp nhé').han_ngay, '2026-10-13', 'AI không đưa ngày: chỉ xét giờ, tin trước có nêu ngày cũng không giữ hôm nay');
+  assert.equal(ngayChoGio('19:30', luc), '2026-10-13');
+});
+
+test('AI tự điền ngày gửi mà không ai nêu thời gian thì để trống hạn', () => {
+  const v = { tieu_de: 'Xác nhận thư về thanh toán', han_ngay: '2026-10-12' };
+  assert.equal(boSungHan(v, 'Anh xem rồi xác nhận giúp em thư về thanh toán nhé', T2).han_ngay, null);
+  assert.equal(boSungHan({ ...v, buoi: 'chieu' }, 'Anh xem giúp em nhé', T2).buoi, null, 'không còn ngày thì bỏ luôn buổi');
+  for (const chu of ['Anh xác nhận trong hôm nay nhé', 'gấp anh ơi', 'anh xem ngay giúp em', 'chiều anh xác nhận nhé', '16h anh gửi em', 'nay anh xem nhé', 'hạn 12/10', 'please confirm ASAP', 'mai họp rồi, anh gửi trước giúp em',
+    'thứ 2 này anh gửi nhé', '12/10 anh gửi', 'Please reply by Monday', `${'Nội dung thư. '.repeat(30)} Anh dự lúc 16h30 giúp em`]) {
+    assert.equal(boSungHan(v, chu, T2).han_ngay, '2026-10-12', chu);
+  }
+  for (const truoc of ['Em cần trong chiều nay ạ', 'hnay bên em chốt', 'gấp lắm ạ', '16h họp rồi']) assert.equal(boSungHan(v, 'Anh xem giúp em nhé', T2, truoc).han_ngay, '2026-10-12', `tin trước đã nêu: ${truoc}`);
+  assert.equal(boSungHan(v, 'Anh xem giúp em nhé', T2, 'Em gửi luôn vào nhóm rồi, trước giờ vẫn thế').han_ngay, null, 'chữ chung chung ở tin khác không tính');
+  assert.equal(boSungHan(v, '', T2).han_ngay, '2026-10-12', 'không rõ tin gốc thì giữ ngày AI đưa');
+  assert.equal(boSungHan({ ...v, tieu_de: 'Xác nhận thư hôm nay' }, 'Anh xem giúp em nhé', T2).han_ngay, '2026-10-12');
+  assert.equal(boSungHan({ ...v, han_ngay: '2026-10-14' }, 'Anh xem giúp em nhé', T2).han_ngay, '2026-10-14', 'AI đưa ngày khác ngày gửi thì giữ');
+});
