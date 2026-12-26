@@ -16,7 +16,7 @@ import { baoToChucNut, doiHanViec } from './telegram.js';
 import { docTichHop } from './tich-hop.js';
 import { cat, chuanHoa, congNgay, doGiong, gioVN, ngayCoThat, ngayVN } from './tien-ich.js';
 import { NGUONG_TRUNG, NGUONG_TRUNG_CUNG_NGUON, themViec } from './viec.js';
-import { COT_HEN, coTheLaHen, henDaQua, laCuocHen, TU_VIEC } from './viec-qua-gio.js';
+import { COT_HEN, henDaQua, laCuocHen, laHen, TU_VIEC } from './viec-qua-gio.js';
 
 export const LOAI_DE_XUAT = {
   nhap_tra_loi: 'Soạn nháp trả lời',
@@ -208,9 +208,9 @@ export function kiemDeXuat(x, dv) {
       return doGiong(y.tieu_de, tieuDe) >= (cungLoai ? NGUONG_TRUNG_CUNG_NGUON : NGUONG_TRUNG) || Boolean(cungLoai && hen && x.gio && y.gio_hen === x.gio && y.han_ngay === x.han_moi);
     };
     if ((t.da_co || []).some(daCo)) return null;
-    // Cuộc hẹn của ngày trước, hoặc hôm nay đã qua giờ: không còn gì để làm, trừ khi giờ đó là hạn chót ("gặp cô trước 13h").
+    // Cuộc hẹn của ngày trước, hoặc hôm nay đã qua giờ: không còn gì để làm, trừ khi giờ đó là hạn chót ("gặp cô trước 13h") hoặc không rõ là giờ gì.
     const daQua = ngayCoThat(x.han_moi) && (x.han_moi < dv.homNay || (x.han_moi === dv.homNay && RE_GIO.test(String(x.gio || '')) && x.gio <= dv.gioNay));
-    if (daQua && coTheLaHen({ tieu_de: tieuDe, gio_hen: x.gio, tin_goc: t.chu })) return null;
+    if (daQua && laHen({ tieu_de: tieuDe, gio_hen: x.gio, tin_goc: t.chu })) return null;
     const han = hanHopLe(x.han_moi, dv.homNay) ? x.han_moi : null;
     const gio = han && gioHopLe(han, x.gio, dv.homNay, dv.gioNay) ? x.gio : null;
     return ra({ tieu_de: tieuDe, han_ngay: han, gio_hen: gio, tin_nhan_id: t.id, nguoi: t.nguoi, trich: cat(t.chu, 200) }, `tao_viec:tin:${t.id}`);
