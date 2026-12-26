@@ -211,6 +211,50 @@ test('cuộc họp 9h và tin nói "chiều" cùng ngày là hai cuộc; cùng b
   assert.deepEqual(await doi({ buoi: 'sang' }, { buoi: 'chieu' }), [true, null, 'chieu'], 'việc cũ mới ghi buổi thì đổi buổi');
 });
 
+const HAI_NGAY_NUA = ngayVN(ngayTruoc(-2));
+const TUAN_SAU = { han_ngay: ngayVN(ngayTruoc(-6)), gio_hen: '09:00' };
+// Hai việc của cùng nhóm Zalo: a (cuộc hẹn đã qua hôm qua 9h, còn mở hay đã xong) và b đang chờ hai ngày nữa lúc 14h, rồi một tin mới của nhóm đó.
+function haiViec(tenA, tenB, { trangThai = 'mo', duAnA = null, gioB = '14:00', ngayA = ngayVN(ngayTruoc(1)) } = {}) {
+  const { db, env } = moiTruong();
+  db.exec("INSERT INTO tin_nhan (id, to_chuc_id, nguon, ma_goc, nhom, noi_dung, thoi_diem, tao_luc) VALUES (1, 'tc1', 'zalo', 'a', 'Phòng', 'x', 'x', 'x'), (2, 'tc1', 'zalo', 'b', 'Phòng', 'x', 'x', 'x')");
+  db.exec("INSERT INTO du_an (id, to_chuc_id, ten, tao_luc) VALUES (1, 'tc1', 'A', 'x'), (2, 'tc1', 'B', 'x')");
+  const a = themSan(db, tenA, { trangThai, xongLuc: trangThai === 'xong' ? ngayTruoc(1) : null, taoLuc: ngayTruoc(4) });
+  const b = themSan(db, tenB, { taoLuc: ngayTruoc(3) });
+  db.prepare("UPDATE viec SET han_ngay = ?, gio_hen = '09:00', tin_nhan_id = 1, du_an_id = ? WHERE id = ?").run(ngayA, duAnA, a);
+  db.prepare('UPDATE viec SET han_ngay = ?, gio_hen = ?, tin_nhan_id = 1 WHERE id = ?').run(HAI_NGAY_NUA, gioB, b);
+  return { b, them: (v, o) => themViec(env, 'tc1', v, { tinNhanId: 2, ...o }), gioB: () => { const v = db.prepare('SELECT han_ngay, gio_hen FROM viec WHERE id = ?').get(b); return [v.han_ngay, v.gio_hen]; } };
+}
+
+test('lần hẹn sau của cuộc đã qua hoặc vừa xong là việc mới, không chiếm giờ của một cuộc hẹn khác đang chờ có tên gần giống', async () => {
+  for (const trangThai of ['mo', 'xong']) for (const [tenA, tenB] of [['Gặp cô Hoa', 'Gặp cô Hà'], ['Họp giao ban tuần', 'Họp giao ban tháng']]) {
+    for (const [o, noi] of [[TUAN_SAU, 'tuần sau'], [{ han_ngay: HAI_NGAY_NUA, gio_hen: '09:00' }, 'cùng ngày với cuộc kia mà khác giờ']]) {
+      const m = haiViec(tenA, tenB, { trangThai });
+      assert.equal((await m.them({ tieu_de: tenA, ...o })).trung, false, `${tenA}, ${trangThai}, ${noi}`);
+      assert.deepEqual(m.gioB(), [HAI_NGAY_NUA, '14:00'], `${tenB} giữ nguyên giờ`);
+    }
+  }
+  // Cuộc đã qua thuộc dự án khác với tin mới vẫn là dấu hiệu tin không nói về cuộc đang chờ.
+  const khac = haiViec('Gặp cô Hoa', 'Gặp cô Hà', { duAnA: 1 });
+  assert.equal((await khac.them({ tieu_de: 'Gặp cô Hoa', ...TUAN_SAU }, { duAnId: 2 })).trung, false);
+  assert.deepEqual(khac.gioB(), [HAI_NGAY_NUA, '14:00']);
+});
+
+test('tin nói đúng cuộc đang chờ thì vẫn vào việc đó: lần sau đã có sẵn, nhắc lại cùng lúc, có việc phải làm tên giống hơn', async () => {
+  for (const trangThai of ['mo', 'xong']) {
+    const co = haiViec('Họp giao ban tuần', 'Họp giao ban tuần', { trangThai });
+    assert.equal((await co.them({ tieu_de: 'Họp giao ban tuần', ...TUAN_SAU })).id, co.b, 'đổi giờ lần sau đã có trong danh sách');
+    assert.deepEqual(co.gioB(), [TUAN_SAU.han_ngay, '09:00']);
+    for (const [gioB, gio] of [['14:00', '14:00'], ['14:00', null], [null, '14:00']]) {
+      const nhac = haiViec('Họp giao ban tuần', 'Họp giao ban tháng', { trangThai, gioB });
+      assert.equal((await nhac.them({ tieu_de: 'Họp giao ban tuần', han_ngay: HAI_NGAY_NUA, gio_hen: gio })).id, nhac.b, `${trangThai}: ${gioB} và ${gio}`);
+    }
+  }
+  const viec = haiViec('Chuẩn bị họp giao ban tuần 52', 'Họp giao ban Trung tâm tuần 52');
+  assert.equal((await viec.them({ tieu_de: 'Họp giao ban tuần 52', ...TUAN_SAU })).id, viec.b, 'việc phải làm quanh cuộc họp không phải là cuộc hẹn giống hơn');
+  const hop = haiViec('Họp giao ban tuần', 'Chuẩn bị cho buổi họp giao ban của cả tuần', { ngayA: ngayVN(ngayTruoc(-3)) });
+  assert.equal((await hop.them({ tieu_de: 'Chuẩn bị họp giao ban tuần' })).id, hop.b, 'tin là việc phải làm thì cuộc họp cùng tên không cản');
+});
+
 test('hiện trạng: việc đã xong quá 3 ngày thì tạo việc mới', async () => {
   const { db, env } = moiTruong();
   themSan(db, 'Nộp báo cáo kinh phí quý 3', { trangThai: 'xong', xongLuc: ngayTruoc(5) });
