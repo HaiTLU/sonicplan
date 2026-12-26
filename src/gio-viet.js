@@ -8,22 +8,23 @@ const KHONG_DAU = ['sang', 'trua', 'chieu', 'toi', 'dem'];
 const DON_VI = '(?:h|giờ|gio)';
 const SO = '(?:[01]?\\d|2[0-3])';
 // Cụm chỉ ngày đứng sau buổi hoặc sau giờ: "nay", "mai", "thứ 7", "ngày 29/12".
-const NGAY = `(?:nay|mai|mốt|kia|qua|sớm|som|hôm (?:nay|qua)|hom (?:nay|qua)|(?:thứ|thu) ?(?:hai|ba|tư|tu|năm|nam|sáu|sau|bảy|bay|[2-7])|t[2-7]|cn|chủ nhật|chu nhat|(?:ngày |ngay )?\\d{1,2} ?[/.-] ?\\d{1,2}(?: ?[/.-] ?\\d{2,4})?|(?:ngày|ngay) \\d{1,2}(?: (?:tháng|thang) \\d{1,2})?|(?:tuần|tuan) (?:này|nay|sau|tới|toi))`;
+const NGAY = `(?:nay|mai|mốt|kia|qua|sớm|som|hôm (?:nay|qua)|hom (?:nay|qua)|(?:thứ|thu) ?(?:hai|ba|tư|tu|năm|nam|sáu|sau|bảy|bẩy|bay|[2-7])|t[2-7]|cn|chủ nhật|chu nhat|(?:ngày |ngay )?\\d{1,2} ?[/.-] ?\\d{1,2}(?: ?[/.-] ?\\d{2,4})?|(?:ngày|ngay) \\d{1,2}(?: (?:tháng|thang) \\d{1,2})?|(?:tuần|tuan) (?:này|nay|sau|tới|toi))`;
 
-// Số của ngày, thứ và khoảng thời gian ("thứ 4", "28/12", "trong 2h", "2h nữa", "8h/ngày") không phải giờ hẹn.
+// Số của ngày, thứ và khoảng thời gian ("thứ 4", "28/12", "trong 2h", "2h nữa", "8h/ngày") không phải giờ hẹn; "cả ngày 8h-17h", "8h00/ngày 28/12" thì phải.
 const MOC_GIO = new RegExp(
-  `(?<![\\p{L}\\d]|\\d[/.:,]|(?:thứ|thu|ngày|ngay|trong|suốt|vòng|mất) )(${SO})(?:`
+  `(?<![\\p{L}\\d]|\\d[/.:,]|(?:thứ|thu|(?<!(?:cả|ca) )(?:ngày|ngay)|trong|suốt|vòng|mất) )(${SO})(?:`
   + `:([0-5]\\d)(?!\\d|\\s*${DON_VI}${HET})`
-  + `|\\s*(?:hh?|giờ|gio)${HET}(?:\\s*(?:([0-5]\\d)(?!\\d|[/.]\\d{1,2}(?!\\d|\\s*${DON_VI}${HET})|\\s*${DON_VI}${HET})|(rưỡi|ruoi)${HET}))?`
+  + `|\\s*(?:hh?|giờ|gio)${HET}(?:(?::|\\s*)(?:([0-5]\\d)(?!\\d|[/.]\\d{1,2}(?!\\d|\\s*${DON_VI}${HET})|\\s*${DON_VI}${HET})|(rưỡi|ruoi)${HET}))?`
   + `|g(?:([0-5]\\d)(?!\\d)|(?=\\s*(?:${TEN_BUOI})${HET}))`
   + `|\\s*(rưỡi|ruoi)(?=\\s+(?:${TEN_BUOI}|${NGAY})${HET})`
   + `|(?=\\s*-\\s*${SO}(?:\\s*${DON_VI}${HET}|:[0-5]\\d))|(?<=(?:từ|tu) \\d{1,2})(?=\\s+(?:đến|tới|den|toi)\\s+${SO}(?:\\s*${DON_VI}${HET}|:[0-5]\\d))`
-  + `)(?!\\s*(?:\\d{2})?\\s*(?:nữa|nua|đồng hồ|dong ho|/\\s*(?:ngày|tuần|buổi|ngay|tuan|buoi)))`, 'gu');
+  + `)(?!\\s*(?:\\d{2})?\\s*(?:nữa|nua|đồng hồ|dong ho|/\\s*(?:ngày|tuần|buổi|ngay|tuan|buoi)(?!\\s*\\d)))`, 'gu');
 // "8hsáng", "9hmai": viết liền giờ với chữ sau.
 const VIET_LIEN = new RegExp(`(\\d\\s?hh?)(?=(?:${TEN_BUOI}|mai|nay|nhé|nhe|nha|rưỡi|ruoi|thứ|thu|họp|hop)${HET})`, 'gu');
 const NOI_KHOANG = /^\s*(?:-|đến|tới|den|toi)\s*$/;
 
 const NGAY_DAU = new RegExp(`^(?:[\\s(]*${NGAY}${HET})+`, 'u');
+const NGAY_GIUA = new RegExp(`(?<!\\p{L})${NGAY}${HET}`, 'u');
 const BUOI_SAU = new RegExp(`^([\\s,;:(-]*)(${TEN_BUOI})${HET}`, 'u');
 const BUOI_CUOI = new RegExp(`(?<!\\p{L})(?:${TEN_BUOI})${HET}`, 'gu');
 const CO_SANG = new RegExp(`(?<!\\p{L})(?:buổi sáng|buoi sang|(?:sáng|sang)\\s+${NGAY})${HET}`, 'u');
@@ -67,7 +68,8 @@ function buoiSau(t, moc, ke) {
   return coViec(t.slice(0, moc.dau).split(HET_CAU).pop()) && coViec(sauNgay.split(HET_CAU)[0]) ? null : b;
 }
 
-// Buổi đứng trước mốc giờ trong cùng câu: "Tối nay 8h", "tối thứ 7 lúc 8h", "Tối nay, 8h họp".
+// Buổi đứng trước mốc giờ trong cùng câu: "Tối nay 8h", "tối thứ 7 lúc 8h", "Tối nay, 8h họp". Giữa hai bên có việc khác ("Tối nay họp online lúc 8h") thì
+// buổi phải kèm ngày và là ngày gần giờ nhất: "Tối nay em gửi tài liệu mai 8h họp" là 8 giờ sáng. xa: đọc được theo cách này, kém chắc hơn.
 function buoiTruoc(t, moc, tu) {
   const truoc = t.slice(Math.max(tu, moc.dau - 200), moc.dau);
   const cuoi = [...truoc.matchAll(BUOI_CUOI)].pop();
@@ -78,7 +80,11 @@ function buoiTruoc(t, moc, tu) {
   const sat = !coViec(giua);
   if (/[,;:\n]/.test(giua) && (!sat || b.qua)) return null; // "Tối em gửi, 9h họp": hai ý
   if (b.ngay && NGAY_DAU.test(t.slice(moc.cuoi))) return null; // "Tối nay gửi trước 9h mai": hai ngày
-  return sat || (b.ngay && (b.ten !== 'sang' || moc.g >= 5)) ? b : null;
+  if (sat) return b;
+  if (!b.ngay || b.qua || NGAY_GIUA.test(giua)) return null;
+  // "Sáng mai em nộp bài 3h họp": 3 giờ chiều. "Sáng mai xe đón lúc 4h30": 4 rưỡi sáng.
+  const hopGio = b.ten !== 'sang' || moc.g >= 5 || (moc.g === 4 && /(?:lúc|luc|vào|vao|tầm|tam|khoảng|khoang)\s*$/.test(giua));
+  return hopGio ? { ...b, xa: true } : null;
 }
 
 const dinhDang = (g, p) => (g === 24 && !p ? '23:59' : `${String(g % 24).padStart(2, '0')}:${String(p).padStart(2, '0')}`);
@@ -90,10 +96,13 @@ function doMoc(t, cacMoc, i) {
   const [moc, ke, ba] = cacMoc.slice(i);
   const khoang = ke && NOI_KHOANG.test(t.slice(moc.cuoi, ke.dau));
   const buoiKe = ke && buoiSau(t, ke, ba);
+  // Giờ đầu theo buổi của giờ cuối ("2h-4h chiều"), trừ khi vì thế mà nó qua giờ cuối: "7h30 đến 5h chiều" bắt đầu lúc 7h30 sáng.
+  const quaGioCuoi = (g) => { const het = gioTheoBuoi(buoiKe.ten, ke.g) ?? ke.g; return g * 60 + moc.p >= (buoiKe.ten === 'dem' && het <= 4 ? het + 24 : het) * 60 + ke.p; };
   for (const b of [buoiSau(t, moc, ke), khoang ? buoiKe : null, buoiTruoc(t, moc, cacMoc[i - 1]?.cuoi || 0)]) {
     if (!b || (b.mo && b.ten === 'sang' && moc.g <= 4)) continue; // "3h sang phong em": sang là đi sang
     const g = gioTheoBuoi(b.ten, moc.g);
-    if (g !== null) return { gio: dinhDang(g, moc.p), buoi: b.ten, doan: false };
+    if (g === null || (khoang && b === buoiKe && quaGioCuoi(g))) continue;
+    return { gio: dinhDang(g, moc.p), buoi: b.ten, doan: false, xa: Boolean(b.xa) };
   }
   let doan = !moc.haiCham && moc.g >= 1 && moc.g <= 6;
   if (doan) {
@@ -101,12 +110,13 @@ function doMoc(t, cacMoc, i) {
     const laSang = moc.g >= 5 && (CO_SANG.test(t) || (!coDau(t) && / sang /.test(` ${t} `)));
     if (laSang || ((khoang || moc.g >= 5) && gioKe >= 10 && moc.g + 12 > gioKe)) doan = false;
   }
-  return { gio: dinhDang(doan ? moc.g + 12 : moc.g, moc.p), buoi: null, doan };
+  return { gio: dinhDang(doan ? moc.g + 12 : moc.g, moc.p), buoi: null, doan, xa: false };
 }
 
-// Mốc giờ đầu tiên trong chữ: { gio: 'HH:MM', buoi, doan, khac }, không có thì null. khac: giờ của các mốc còn lại (tối đa 5 mốc).
+// Mốc giờ đầu tiên trong chữ: { gio: 'HH:MM', buoi, doan, xa, khac, sangTu }, không có thì null. khac: giờ của các mốc còn lại (tối đa 5 mốc). sangTu: tin có
+// nói tới buổi sáng thì từ giờ này trở đi có thể là giờ sáng ("sáng mai", "buổi sáng": mọi giờ; chỉ có chữ "sáng": từ 5 giờ); không nói thì 24.
 export function docGio(chu) {
-  const t = String(chu || '').normalize('NFC').toLowerCase().replace(/[–—]/g, '-').replace(VIET_LIEN, '$1 ');
+  const t = String(chu || '').normalize('NFC').toLowerCase().replace(/[–—]/g, '-').replace(/\s+/g, (c) => (c.includes('\n') ? '\n' : ' ')).replace(VIET_LIEN, '$1 ');
   const cacMoc = [];
   for (const m of t.matchAll(MOC_GIO)) {
     cacMoc.push({ dau: m.index, cuoi: m.index + m[0].length, g: Number(m[1]), p: m[4] || m[6] ? 30 : Number(m[2] || m[3] || m[5] || 0), haiCham: m[2] !== undefined });
@@ -114,7 +124,8 @@ export function docGio(chu) {
   }
   if (!cacMoc.length) return null;
   const [dau, ...khac] = cacMoc.map((_, i) => doMoc(t, cacMoc, i));
-  return { ...dau, khac: khac.map((x) => x.gio) };
+  const sangTu = CO_SANG.test(t) ? 1 : [...t.matchAll(/(?<!\p{L})sáng(?!\p{L})/gu)].some((m) => docBuoi(t, m.index, 'sáng')) ? 5 : 24;
+  return { ...dau, khac: khac.map((x) => x.gio), sangTu };
 }
 
 // Mọi giờ nêu trong chữ, tối đa 6 mốc đầu.

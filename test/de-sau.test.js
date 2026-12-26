@@ -88,6 +88,13 @@ test('tin mới nói tới việc đang ở Để sau: AI vẫn thấy việc đ
   assert.equal(db.prepare('SELECT de_sau_luc FROM viec').get().de_sau_luc, null);
 });
 
+test('bấm Gộp một việc vào việc đang ở Để sau: việc đó về lại danh sách, dù không nhận hạn mới', async () => {
+  const { db, goi, doc } = moi({ tieu_de: 'Báo giá máy chiếu', han_ngay: congNgay(NAY, -20), de_sau_luc: DEM }, { tieu_de: 'Xin báo giá máy chiếu mới' });
+  db.exec(`INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, luc) VALUES ('t', 2, 'nghi_trung', 'Có thể trùng việc #1 "Báo giá máy chiếu" (giống 80%)', 'x')`);
+  assert.equal((await goi(xuLyViec, '/api/viec/2/gop', 'POST')).ok, true);
+  assert.deepEqual([doc('trang_thai', 1), doc('de_sau_luc', 1), doc('han_ngay', 1), doc('trang_thai', 2)], ['mo', null, congNgay(NAY, -20), 'huy']);
+});
+
 test('không nhắc giờ, không nhắc hỏi lại, không nâng ưu tiên việc trong Để sau', async () => {
   const { db, env } = moi(...doi({ han_ngay: '2026-12-16', gio_hen: '10:00' }), ...doi({ han_ngay: '2026-12-16', giao_cho: 'Lan', hoi_lai_ngay: '2026-12-16' }));
   env.KHOA_MA_HOA = Buffer.alloc(32, 7).toString('base64');
@@ -104,6 +111,19 @@ test('không nhắc giờ, không nhắc hỏi lại, không nâng ưu tiên vi�
   assert.doesNotMatch(tin.join('\n'), /Đã cất/);
   await CAC_TAC_VU['don-cuoi-ngay'](env, '2026-12-16T16:00:00.000Z');
   assert.deepEqual(db.prepare("SELECT DISTINCT tieu_de FROM viec WHERE uu_tien = 'cao'").all().map((v) => v.tieu_de), ['Còn làm']);
+});
+
+test('giao việc sang GitHub: việc trong Để sau không được mở issue', async () => {
+  const { db, env } = moi(...doi({ nhom: 'claude_tu_lam' }));
+  env.KHOA_MA_HOA = Buffer.alloc(32, 7).toString('base64');
+  await ghiCaiDat(env, 't', 'tich_hop_github', await maHoa({ token: 'x', repo: 'a/b', nhan: 'viec' }, env.KHOA_MA_HOA));
+  await ghiCaiDat(env, 't', 'luong_bat_giao-github', '1');
+  const mo = [];
+  const that = globalThis.fetch;
+  globalThis.fetch = async (_u, o) => { mo.push(JSON.parse(o.body).title); return Response.json({ number: 5, html_url: 'https://github.com/a/b/issues/5' }); };
+  try { await CAC_TAC_VU['giao-github'](env); } finally { globalThis.fetch = that; }
+  assert.deepEqual(mo, ['Còn làm']);
+  assert.deepEqual(db.prepare('SELECT github_issue AS x FROM viec ORDER BY id').all().map((v) => v.x), [5, null]);
 });
 
 test('trang Việc và MCP vẫn thấy việc đã cất, xếp sau mọi việc hằng ngày, kèm lúc cất', async () => {

@@ -214,6 +214,20 @@ test('bấm Dời trên Telegram khi việc đã đóng: mở lại rồi mới 
   assert.equal(await apDungNutViec(env, 'tc2', { viec_id: 1, hanh_dong: 'mai' }, '2026-10-14T03:00:00.000Z'), null);
 });
 
+test('bấm Dời trên tin cũ của việc đã gộp vào việc khác: không mở lại, chỉ sang việc đang giữ; việc kia cũng đã đóng thì mở lại như thường', async () => {
+  const { db, env } = moiTruong();
+  const giu = themDong(db, '2026-10-14'), trung = themDong(db, '2026-10-14');
+  db.prepare("UPDATE viec SET trang_thai = 'huy' WHERE id = ?").run(trung);
+  db.prepare("INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, luc, ly_do) VALUES ('tc1', ?, 'huy', 'x', '2026-10-13', ?)").run(trung, `[Sửa dữ liệu] Trùng việc #${giu}`);
+  const bam = () => apDungNutViec(env, 'tc1', { viec_id: trung, hanh_dong: 'mai' }, '2026-10-14T03:00:00.000Z');
+  const doc = (id) => ({ ...db.prepare('SELECT trang_thai, han_ngay FROM viec WHERE id = ?').get(id) });
+  assert.equal(await bam(), `Việc này đã gộp vào việc #${giu} "${db.prepare('SELECT tieu_de FROM viec WHERE id = ?').get(giu).tieu_de}". Bạn dời ở việc đó.`);
+  assert.deepEqual([doc(trung), doc(giu)], [{ trang_thai: 'huy', han_ngay: '2026-10-14' }, { trang_thai: 'mo', han_ngay: '2026-10-14' }]);
+  db.prepare("UPDATE viec SET trang_thai = 'xong' WHERE id = ?").run(giu);
+  assert.equal(await bam(), 'Đã mở lại và dời sang 15/10.');
+  assert.equal(doc(trung).trang_thai, 'mo');
+});
+
 test('kế hoạch ngày: bỏ dòng tiêu đề treo ở cuối, không gửi bản tin cụt', async () => {
   const { gonKeHoach } = await import('../src/ai.js');
   assert.equal(gonKeHoach('- Gửi thư Khoa (hạn hôm nay)\n- Làm trước:'), '- Gửi thư Khoa (hạn hôm nay)');
@@ -261,8 +275,13 @@ test('dọn cuối ngày: sự kiện Lịch mà người dùng mở lại sau g
   const caNgay = lich('2026-10-13', null);
   const nham = lich('2026-10-14', '15:00'); // bấm xong nhầm lúc trưa rồi mở lại, họp 15:00 vẫn diễn ra: tối tự đóng như thường
   moLai(nham, '2026-10-14T05:00:00.000Z');
+  const con = lich('2026-10-14', '14:00'); // họp 14:00, mở lại lúc 16:00 cùng ngày (09:00 giờ UTC) vì còn việc
+  moLai(con, '2026-10-14T09:00:00.000Z');
+  const chieu = lich('2026-10-14', null); // chỉ ghi buổi chiều, mở lại từ sáng: chưa tới buổi hẹn
+  db.prepare("UPDATE viec SET buoi = 'chieu' WHERE id = ?").run(chieu);
+  moLai(chieu, '2026-10-14T03:00:00.000Z');
   await CAC_TAC_VU['don-cuoi-ngay'](env, '2026-10-14T16:00:00.000Z');
-  assert.deepEqual([hop, caNgay, nham].map(trangThai), ['xong', 'xong', 'xong']);
+  assert.deepEqual([hop, caNgay, nham, con, chieu].map(trangThai), ['xong', 'xong', 'xong', 'mo', 'xong']);
   // 23:30 cùng đêm, người dùng mở lại hai việc vì còn phải làm tiếp.
   for (const id of [hop, caNgay]) { db.prepare("UPDATE viec SET trang_thai = 'mo', xong_luc = NULL WHERE id = ?").run(id); moLai(id, '2026-10-14T16:30:00.000Z'); }
   for (const ngay of ['15', '16']) await CAC_TAC_VU['don-cuoi-ngay'](env, `2026-10-${ngay}T16:00:00.000Z`);

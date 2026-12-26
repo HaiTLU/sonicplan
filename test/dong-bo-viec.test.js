@@ -78,7 +78,7 @@ function googleGia({ suKien = {}, task = {} } = {}) {
     globalThis.fetch = goiThat;
     try { return await dongBoViec(env, 'tc1', 'tok'); } finally { globalThis.fetch = that; }
   };
-  return { goi, suKien, task, chay };
+  return { goi, suKien, task, chay, goiThat };
 }
 function dung(viec) {
   const db = dungCsdl();
@@ -169,4 +169,22 @@ test('việc mở lại: Tasks trả danh sách chưa kịp đổi thì vẫn kh
     : Response.json(String(u).includes('/events/') ? g.suKien.ev : { items: [{ id: 'gt', status: 'completed' }] }));
   try { await dongBoViec(env, 'tc1', 'tok'); } finally { globalThis.fetch = that; }
   assert.deepEqual([doc().trang_thai, doc().google_task_xong], ['mo', 0]);
+});
+
+test('việc mở lại: một Task lỗi thì giữ cờ để lượt sau thử lại, không chặn việc khác; việc của tổ chức khác thì không đụng', async () => {
+  const { db, env, id, doc } = dung({ google_task_xong: 1, can_dong_bo: 0 });
+  const them = (tc, task) => Number(db.prepare("INSERT INTO viec (to_chuc_id, tieu_de, han_ngay, trang_thai, tao_luc, cap_nhat_luc, google_task_id, google_task_xong, can_dong_bo) VALUES (?, 'Họp nhóm', '2026-12-28', 'mo', 'x', 'x', ?, 1, ?)").run(tc, task, tc === 'tc1' ? 1 : 0).lastInsertRowid);
+  db.exec("INSERT INTO to_chuc (id, ten, tao_luc) VALUES ('tc2', 'K', 'x')");
+  const hai = them('tc1', 'gt2'), khac = them('tc2', 'gt3');
+  const g = googleGia({ suKien: { ev: { id: 'ev', ...gio('2026-12-28', '09:00', '09:30') } }, task: { gt: { id: 'gt', status: 'completed' }, gt2: { id: 'gt2', status: 'completed' }, gt3: { id: 'gt3', status: 'completed' } } });
+  const that = globalThis.fetch;
+  const loi = async (u, o = {}) => (String(u).endsWith('/tasks/gt') && o.method === 'PATCH' ? Response.json({ error: { message: 'Yêu cầu hỏng' } }, { status: 400 }) : g.goiThat(u, o));
+  globalThis.fetch = loi;
+  try { await dongBoViec(env, 'tc1', 'tok').catch(() => {}); } finally { globalThis.fetch = that; }
+  const co = (x) => { const v = db.prepare('SELECT trang_thai, google_task_xong AS co, can_dong_bo AS day FROM viec WHERE id = ?').get(x); return [v.trang_thai, v.co, v.day]; };
+  assert.deepEqual(co(id), ['mo', 1, 0], 'chưa mở được bên Tasks thì còn cờ, lượt kéo cũng không đóng việc');
+  assert.deepEqual(co(hai), ['mo', 0, 0], 'việc khác vẫn mở lại và vẫn được đẩy sang Google');
+  assert.deepEqual([co(khac)[1], g.task.gt3.status], [1, 'completed']);
+  await g.chay(env);
+  assert.deepEqual([doc().trang_thai, doc().google_task_xong, g.task.gt.status], ['mo', 0, 'needsAction']);
 });

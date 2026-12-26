@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { boSungHan, docNgayGio, gioTuChu, ngayChoGio } from '../src/ngay-viet.js';
+import { boSungHan, docNgayGio, gioTuChu, laNgayTrongTin, ngayChoGio } from '../src/ngay-viet.js';
 
 const T2 = '2026-10-12T05:12:00Z'; // thứ Hai 12/10/2026, 12:12 giờ Việt Nam
 
@@ -80,7 +80,7 @@ test('chữ khác dấu không bị đọc thành ngày: một, thương mại, 
   for (const chu of [
     'nhờ xác nhận thêm một số điểm về tiêu chí', 'gửi một bản cho phòng', 'có hai mươi mốt người', 'rà chương trình Thương mại điện tử', 'làm bài khuyến mãi',
     'để mãi chưa xong', 'lợp lại mái nhà', 'gửi thư ba mẹ học sinh', 'thu hai khoản phí', 'thu 3 triệu tiền cọc', 'thuong mai dien tu', 'chi can mot ban',
-    'sinh viên năm thứ 3 cần nộp', 'gửi bên thứ ba rà', 'nhắc lần thứ hai',
+    'sinh viên năm thứ 3 cần nộp', 'gửi bên thứ ba rà', 'nhắc lần thứ hai', 'mấy hôm nay chưa thấy anh gửi',
   ]) assert.equal(docNgayGio(chu, T2).han_ngay, null, chu);
   for (const [chu, han] of [
     ['mốt anh qua', '2026-10-14'], ['chieu nay gui', '2026-10-12'], ['sang mai hop', '2026-10-13'], ['hop thu 3', '2026-10-13'], ['họp T5 nhé', '2026-10-15'], ['chieu mai gửi nhé', '2026-10-13'],
@@ -249,4 +249,78 @@ test('AI đã đọc ra 6 giờ sáng và tin có nhiều mốc giờ thì khôn
   assert.equal(gio('06:00', '6h chiều tập trung, 7h xuất phát'), '18:00', 'chữ ghi rõ buổi thì theo chữ');
   assert.equal(gio('08:00', '8h tối nay học online, 8h sáng mai giao ban'), '08:00', 'giờ AI đọc ra có ghi trong tin ở mốc sau');
   assert.equal(boSungHan({ tieu_de: 'Ăn cơm', han_ngay: '2026-10-17', buoi: 'chieu' }, '11h30 trưa ăn cơm', T2).gio_hen, '11:30');
+});
+
+// ---- Giờ AI đã đọc đúng thì mã không được sửa sai: đổi 07:30 thành 19:30 là người dùng lỡ buổi tập huấn, lỡ chuyến xe ----
+
+test('khoảng giờ từ sáng tới chiều: buổi của giờ cuối không kéo giờ đầu qua giờ cuối', () => {
+  for (const [cau, gio] of [
+    ['Thứ 4 tập huấn từ 7h30 đến 5h chiều nhé', '07:30'], ['Khám sức khỏe từ 7h đến 16h chiều mai', '07:00'], ['Sáng mai 7h - 5h chiều tập huấn', '07:00'], ['Coi thi 7h - 1h chiều ngày 28/12', '07:00'], ['Hội thảo 8h-5h chiều ngày 28/12', '08:00'],
+    ['5h-7h chiều thứ 5 đá bóng', '17:00'], ['1h-3h chiều mai họp', '13:00'], ['7h-9h tối nay học online', '19:00'], ['Trực từ 10h đến 2h đêm thứ 7', '22:00'],
+  ]) {
+    assert.equal(gioTuChu(cau), gio, cau);
+    if (gio < '12:00') assert.equal(boSungHan({ tieu_de: 'Việc cần làm', han_ngay: '2026-10-14', gio_hen: gio }, cau, T2).gio_hen, gio, `AI đọc đúng: ${cau}`);
+  }
+});
+
+test('buổi nói về việc trước hoặc ngày trước không đi với giờ của việc sau, kể cả khi tin không có dấu câu', () => {
+  for (const [cau, gio] of [
+    ['Tối qua em gửi file rồi ạ 9h mình họp anh nhé', '09:00'], ['Đêm qua mưa ngập đường nên 9h30 mới họp nhé', '09:30'], ['Tối nay em gửi tài liệu mai 8h họp ạ', '08:00'], ['Chiều nay họp xong rồi ạ mai 7h thầy ra sân bay', '07:00'],
+    ['Tối thứ 4 em về Hà Nội thứ 5 9h em qua trường', '09:00'], ['Chiều nay anh Bình báo 28/12 7h xe đón nhé thầy', '07:00'], ['Tối nay họp online lúc 8h', '20:00'], ['Tối qua lúc 8h em gửi rồi', '20:00'],
+  ]) assert.equal(gioTuChu(cau), gio, cau);
+  // Buổi ở xa giờ mà ngày của nó khác ngày AI đọc ra thì giờ thuộc việc khác: giữ giờ AI.
+  const gio = (han_ngay, chu) => boSungHan({ tieu_de: 'Việc cần làm', han_ngay, gio_hen: '08:00' }, chu, T2).gio_hen;
+  assert.equal(gio('2026-10-13', 'Tối nay em gửi file 8h họp nhé anh'), '08:00');
+  assert.equal(gio('2026-10-12', 'Tối nay họp online lúc 8h'), '20:00');
+});
+
+test('giờ đi sớm: tin có nói buổi sáng thì giữ 4h30, 6h sáng AI đã đọc ra', () => {
+  const gio = (g, chu) => boSungHan({ tieu_de: 'Việc cần làm', han_ngay: '2026-10-13', gio_hen: g }, chu, T2).gio_hen;
+  for (const [g, cau] of [
+    ['04:30', 'Sáng mai xe đón thầy ra sân bay lúc 4h30 ạ'], ['04:30', 'Sáng thứ 3 đoàn xuất phát lúc 4h30 tại cổng trường'], ['04:00', 'Sáng mai bay sớm, xe đón thầy lúc 4h nhé'], ['04:30', '4h30 xe đón thầy ở nhà sáng mai nhé'],
+    ['03:00', 'Xe đón thầy 3h sáng mai ạ'], ['06:00', 'Mai 6h xe đón thầy, mình ăn sáng dọc đường nhé'], ['06:00', 'Mai đi khảo sát ạ, sáng xe đón thầy lúc 6h'], ['06:30', 'Thầy ơi mai 6h30 xe đón ạ, sáng họp luôn'], ['05:30', 'Thứ 3 đi xa, 5h30 xe chạy, buổi sáng họp, buổi chiều về'],
+  ]) assert.equal(gio(g, cau), g, cau);
+  assert.equal(gio('03:00', 'Sáng em gửi rồi, 3h họp nhé anh'), '15:00', 'sáng nói về việc khác: 3 giờ là buổi chiều');
+  assert.equal(gio('03:00', 'Họp nhóm Sáng tạo 3h nhé'), '15:00');
+  assert.equal(gio('06:00', 'Mai 6h ăn cơm nhé'), '18:00', 'không nói buổi nào thì theo cách nói quen');
+  assert.equal(gioTuChu('Sáng mai xe đón thầy ra sân bay lúc 4h30 ạ'), '04:30');
+});
+
+test('cả ngày 8h-17h, 8h00/ngày 28/12, 9h:30, Thứ Bẩy, Dạ Mai', () => {
+  for (const [cau, gio] of [['Thứ 7 tập huấn cả ngày 8h-17h tại hội trường', '08:00'], ['Thời gian: 8h00/ngày 28/12/2026', '08:00'], ['9h:30 mai họp nhé', '09:30'], ['làm 8h/ngày', null], ['ngày 8 h', null], ['9h: 30 bạn có mặt', '09:00']]) assert.equal(gioTuChu(cau), gio, cau);
+  for (const [cau, han] of [['Thứ Bẩy họp khoa', '2026-10-17'], ['thứ bẩy tuần sau 9h họp', '2026-10-24'], ['Dạ Mai 8h họp khoa ạ', '2026-10-13'], ['Họp dời sang Mai nhé cả nhà', '2026-10-13'], ['Gửi Mai bản kế hoạch', null], ['Chuyển sang cô Mai ký', null]]) assert.equal(docNgayGio(cau, T2).han_ngay, han, cau);
+  assert.equal(gioTuChu('Tối thứ Bẩy lúc 8h liên hoan'), '20:00');
+});
+
+test('"7h30 - 5h chiều" không phải ngày 30/5; "30/12" nhắc vào đầu tháng 1 là của năm vừa qua', () => {
+  assert.equal(docNgayGio('Họp hội đồng 7h30 - 5h chiều thứ 5', T2).han_ngay, '2026-10-15');
+  assert.equal(docNgayGio('từ 7h15 - 10 giờ thứ 5', T2).han_ngay, '2026-10-15');
+  assert.equal(docNgayGio('nộp trước 13-10 nhé', T2).han_ngay, '2026-10-13');
+  const dauNam = '2027-01-02T02:00:00Z';
+  for (const [cau, han] of [['Nộp báo cáo năm hạn 30/12', '2026-12-30'], ['họp ngày 15 tháng 12', '2026-12-15'], ['họp 1/1', '2027-01-01'], ['nộp trước 30/6', '2027-06-30']]) assert.equal(docNgayGio(cau, dauNam).han_ngay, han, cau);
+  assert.equal(boSungHan({ tieu_de: 'Nộp báo cáo năm hạn 30/12', han_ngay: '2026-12-30' }, '', dauNam).han_ngay, '2026-12-30');
+});
+
+test('việc nhờ làm ngay trong hôm nay: 30p nữa, 1 tiếng nữa, tí nữa, đang chờ thì giữ hạn hôm nay', () => {
+  const han = (chu) => boSungHan({ tieu_de: 'Ký tờ trình mua sắm', han_ngay: '2026-10-12' }, chu, T2).han_ngay;
+  for (const cau of ['30p nữa em qua lấy tờ trình, anh ký giúp em nhé', 'Anh ký giúp em trong 1 tiếng nữa nhé', 'Tí nữa em qua lấy tờ trình ạ', 'Chút nữa em qua lấy ạ', 'Anh ký giúp em trong buổi này nhé', 'Thầy đang chờ, anh ký giúp em nhé', 'Anh ký giúp em cái này bh nhé',
+    'anh ky giup em trong 1 tieng nua nhe', 'ti nua em qua lay to trinh', 'thay dang cho anh ky giup em']) assert.equal(han(cau), '2026-10-12', cau);
+  for (const cau of ['Anh ký giúp em chút ạ', 'Anh dịch giúp em bản tiếng Anh nhé', 'Anh gửi em thêm bản nữa nhé', 'anh giup em ti nhe']) assert.equal(han(cau), null, cau);
+  // Ghi số ngày trống không ("họp 12 lúc 9h") vẫn là có nêu ngày: giờ đã qua cũng không đẩy sang mai.
+  assert.equal(boSungHan({ tieu_de: 'Họp khoa', han_ngay: '2026-10-12', gio_hen: '09:00' }, 'Họp 12 lúc 9h, anh gửi biên bản giúp em', '2026-10-12T08:00:00Z').han_ngay, '2026-10-12');
+});
+
+test('số ghi trống không là số ngày, số đi với giờ, phút thì không', () => {
+  const co = (chu) => laNgayTrongTin('2026-10-15', [chu], { mocGui: T2 });
+  for (const chu of ['Họp tổ kho sách chuyển sang 15 nhé', 'họp ngày 15 lúc 9h nhé']) assert.equal(co(chu), true, chu);
+  for (const chu of ['Họp tổ kho sách chuyển thành 15 giờ nhé', 'Họp tổ kho sách lùi 15 phút nhé', 'hop to kho sach luc 15 h nhe']) assert.equal(co(chu), false, chu);
+});
+
+test('chuỗi rất dài đọc xong ngay: chữ liền không dấu cách, khoảng trắng dài', () => {
+  for (const chu of ['a'.repeat(80000), 'ấ'.repeat(80000), `8h${' '.repeat(80000)}x`, `8h${' \n'.repeat(40000)}x`, `Mai${' '.repeat(80000)}`, '8 '.repeat(40000), 'thứ '.repeat(20000), 'tối '.repeat(20000), '8h '.repeat(26000), '8-'.repeat(40000), '1/'.repeat(40000)]) {
+    const luc = performance.now();
+    docNgayGio(chu, T2);
+    laNgayTrongTin('2026-10-15', chu, { mocGui: T2 });
+    assert.ok(performance.now() - luc < 1000, `${JSON.stringify(chu.slice(0, 12))}: ${Math.round(performance.now() - luc)} ms`);
+  }
 });

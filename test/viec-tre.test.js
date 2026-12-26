@@ -81,6 +81,13 @@ test('sáng hôm sau hỏi các việc chưa hỏi trước; hỏi hết vòng t
   assert.equal(ten(await ghiLai(env, () => banTinNgay(env, vn('2026-12-18', '08:00')))), '64512');
 });
 
+test('chưa nối Telegram: không gửi được tin nào nên không việc nào bị ghi là đã hỏi hay đã liệt kê', async () => {
+  const { db, env } = await moiTruong({ han_ngay: '2026-12-10' }, { han_ngay: '2026-12-01', de_sau_luc: vn('2026-12-15', '23:00') });
+  db.exec("DELETE FROM cai_dat WHERE khoa = 'telegram_chat_id'");
+  await ghiLai(env, async () => { await banTinNgay(env, SANG); await baoCaoTuan(env, vn('2026-12-21', '08:00')); });
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM nhac_da_gui').get().n, 0);
+});
+
 test('17h: chỉ nêu việc hôm nay và số việc trễ; không còn việc hôm nay thì không gửi', async () => {
   const tre = [15, 14].map((n) => ({ han_ngay: `2026-12-${n}` }));
   const co = await moiTruong({ han_ngay: '2026-12-16' }, ...tre);

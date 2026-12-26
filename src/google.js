@@ -491,9 +491,11 @@ export async function dongBoViec(env, tc, token) {
   const moLai = (await env.CSDL.prepare(
     `SELECT id, google_task_id FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND google_task_id IS NOT NULL AND google_task_xong = 1 LIMIT 25`,
   ).bind(tc).all()).results;
-  for (const v of moLai) {
+  const daMo = [];
+  for (const v of moLai) await thu(v, async () => {
     await goiGoogle(token, `tasks.googleapis.com/tasks/v1/lists/@default/tasks/${v.google_task_id}`, { method: 'PATCH', body: { status: 'needsAction', completed: null } }).catch((e) => { if (e.trangThai !== 404) throw e; });
-  }
+    daMo.push(v.id);
+  });
 
   // Việc bấm xong bên Google Tasks thì xong ở đây. Chỉ đọc trạng thái, không đọc tiêu đề nên nhãn không lẫn vào tên việc.
   const moc = await docCaiDat(env, tc, 'google_tasks_moc');
@@ -508,7 +510,7 @@ export async function dongBoViec(env, tc, token) {
       `INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, luc) SELECT to_chuc_id, id, 'xong', tieu_de, ?1 FROM viec WHERE to_chuc_id = ?2 AND google_task_id = ?3`,
     ).bind(bayGio, tc, t.id).run().catch(() => {});
   }
-  for (const v of moLai) await env.CSDL.prepare('UPDATE viec SET google_task_xong = 0 WHERE id = ?1 AND to_chuc_id = ?2').bind(v.id, tc).run();
+  for (const id of daMo) await env.CSDL.prepare('UPDATE viec SET google_task_xong = 0 WHERE id = ?1 AND to_chuc_id = ?2').bind(id, tc).run();
   await ghiCaiDat(env, tc, 'google_tasks_moc', new Date(Date.now() - 5 * 60000).toISOString());
 
   // Nhãn đổi theo ngày (Hôm nay thành Quá hạn), theo trạng thái (Xong) hoặc do cấu hình: đánh dấu việc cần đẩy lại.
