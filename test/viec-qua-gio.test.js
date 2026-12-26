@@ -52,6 +52,27 @@ test('tên việc phải làm không bao giờ bị nhận là cuộc hẹn', ()
   for (const t of ['', null, undefined, '[Zalo]']) assert.equal(laCuocHen(t), false);
 });
 
+// Danh sách viết tay, không lấy từ src: xóa nhầm chữ nào khỏi luật là biết ngay.
+const tach = (chu) => chu.split(/[|\n]/);
+const DONG_TU = tach(`nộp|lấy|ký|kí|gửi|trả|nhận|rút|mua|xin|photo|in|công chứng|chuẩn bị|soạn|lập|chốt|đăng ký|hoàn thành|hoàn thiện|thanh toán|bảo dưỡng|sửa|đổi|duyệt|kiểm tra|rà soát|rà|tổng hợp|cập nhật
+xác nhận|phản hồi|báo|nhắn|gọi|hỏi|nhờ|đặt|đưa|chuyển|tìm|bổ sung|điền|đăng|theo dõi|xong|rồi|đóng|giao|lùi|dời|huỷ|hủy|mang|nhắc|mời|thông báo`);
+const DONG_TU_NHOM_GAP = tach(`viết|làm|xem|quyết toán|hoàn ứng|tạm ứng|thanh lý|đối chiếu|đối soát|mượn|thuê|cài|lắp|tắt|dọn|xử lý|khắc phục|giải quyết|scan|chọn|bố trí|sắp xếp|chỉnh|so sánh|góp ý|cung cấp|liên hệ
+tóm tắt|book|chụp ảnh|thu tiền|thu học phí|thu phí|thu nợ|thu lại|thu hồi|trình hồ sơ|trình văn bản|trình ký|trình duyệt|mở tài khoản|mở lớp|mở thẻ|mở khóa|kiểm kê|kiểm đếm|tải|tạo`);
+const DONG_TU_SAU_DAU = tach(`viết|làm|xem|đọc|tạo|tải|scan|thu tiền|thu học phí|thu phí|thu quỹ|bố trí|sắp xếp|dựng|tính|xử lý|dọn|thuê|book|chọn|quay|up|liên hệ|góp ý|tóm tắt|cài|chỉnh|dịch|cung cấp|so sánh|thiết kế
+phân ca|phân công|nhập|thay|thêm|đánh giá|tra cứu|review|trình`);
+const CHU_HAN = tach('trước|trc|truoc|hạn|hạn chót|hạn cuối|muộn nhất|chậm nhất|không quá|deadline|đến kỳ|chưa');
+
+test('mỗi động từ việc, mỗi chữ hạn chót tự nó đã đủ chặn', () => {
+  const ten = [
+    ...DONG_TU.flatMap((d) => [`Họp khoa: ${d} hồ sơ`, `Gặp cô Mai ${d} hồ sơ`, `Hội thảo ${d} hồ sơ`]),
+    ...DONG_TU_NHOM_GAP.flatMap((d) => [`Gặp cô Mai ${d} hồ sơ`, `Hội thảo ${d} hồ sơ`]),
+    ...DONG_TU_SAU_DAU.flatMap((d) => [`Họp khoa: ${d} hồ sơ`, `Họp khoa, ${d} hồ sơ`]),
+    ...CHU_HAN.flatMap((h) => [`Họp khoa ${h} 20/12`, `Gặp cô Mai ${h} 20/12`, `Hội thảo ${h} 20/12`]),
+    ...['Chuẩn bị', 'Soạn', 'Nộp', 'Gửi', 'Làm', 'Viết', 'In', 'Đăng ký'].map((n) => `[${n}] Họp khoa`),
+  ];
+  assert.deepEqual(ten.filter((t) => laCuocHen(t)), []);
+});
+
 test('tin gốc ghi "trước" ngay trước giờ hẹn thì giờ đó là hạn chót', () => {
   assert.equal(gioLaHanChot('Anh gửi giúp em trước 17h ngày 25/12 nhé', '17:00'), true);
   assert.equal(gioLaHanChot('Anh gặp cô Mai trước 8 giờ 30', '08:30'), true);
@@ -76,7 +97,8 @@ test('giờ diễn ra: tin còn nhắc giờ đó mà không kèm chữ "trướ
 
 test('hạn chót viết cách khác cũng nhận: trc, chậm nhất, muộn nhất, hạn, deadline, không quá', () => {
   for (const t of ['A gặp cô Hoa trc 17h nhé', 'gặp chị ấy truoc 17h', 'chậm nhất 17h', 'chậm nhất là 17h', 'muộn nhất vào 17h', 'hạn 17h chiều nay', 'Hạn: 17h', 'hạn chót 17h', 'deadline 17h', 'Deadline: 17:00',
-    'không quá 17h', 'trước 17.00', 'trước tầm 17h', 'trước 17h30', 'trước 17 giờ']) assert.equal(gioLaHanChot(t, '17:00'), true, t);
+    'không quá 17h', 'trước 17.00', 'trước tầm 17h', 'trước 17h30', 'trước 17 giờ', 'gặp cô trước lúc 17h', 'gặp cô trước khoảng 17 giờ', 'gặp cô trước 17:00', 'gặp cô trước 17g',
+    'Gửi tài liệu trước 7h, gặp cô trước 17h', 'gặp cô trước 17 giờ'.normalize('NFD')]) assert.equal(gioLaHanChot(t, '17:00'), true, t);
   // Số giờ của việc khác, hoặc không phải giờ, thì không tính.
   for (const [t, gio] of [['gửi tài liệu trước 21h tối nay', '09:00'], ['đăng ký trước 22h thứ Năm', '10:00'], ['báo trước 2 hôm', '14:00'], ['trước 2 giảng viên phản biện', '14:00'], ['nộp trước 14.12', '14:00'],
     ['trước ngày 9', '09:00'], ['đến trước 15p', '15:00'], ['Khóa ngắn hạn 9h khai giảng', '09:00']]) assert.equal(gioLaHanChot(t, gio), false, t);
@@ -123,6 +145,7 @@ test('AI đã xếp là việc AI làm hoặc AI chuẩn bị thì không phải
 test('không giấu: việc con, việc đã giao còn hẹn hỏi lại, việc tạo sau giờ hẹn, việc mở lại sau giờ hẹn', () => {
   assert.equal(henDaQua(viec({ viec_cha_id: 5 }), CHIEU), false);
   assert.equal(henDaQua(viec({ giao_cho: 'Lan', hoi_lai_ngay: '2026-12-16' }), CHIEU), false);
+  assert.equal(henDaQua(viec({ giao_cho: 'Lan', hoi_lai_ngay: '2026-12-14', hoi_lai_nhac: '2026-12-14' }), CHIEU), false, 'sáng nay vừa nhắc thì mai còn nhắc lần cuối');
   assert.equal(henDaQua(viec({ giao_cho: 'Lan', hoi_lai_ngay: '2026-12-12', hoi_lai_nhac: '2026-12-13' }), CHIEU), true, 'đã nhắc sau ngày hẹn thì hết chờ');
   // Tin tới 14:00 mà hẹn 9:00 cùng ngày: nhiều khả năng máy đọc nhầm ngày, phải để người dùng thấy.
   assert.equal(henDaQua(viec({ tao_luc: '2026-12-14T07:00:00.000Z' }), CHIEU), false);
