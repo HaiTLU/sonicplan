@@ -16,7 +16,7 @@ const MOC_GIO = new RegExp(
   + `:([0-5]\\d)(?!\\d|\\s*${DON_VI}${HET})`
   + `|\\s*(?:hh?|giờ|gio)${HET}(?:(?::|\\s*)(?:([0-5]\\d)(?!\\d|[/.]\\d{1,2}(?!\\d|\\s*${DON_VI}${HET})|\\s*${DON_VI}${HET})|(rưỡi|ruoi)${HET}))?`
   + `|g(?:([0-5]\\d)(?!\\d)|(?=\\s*(?:${TEN_BUOI})${HET}))`
-  + `|\\s*(rưỡi|ruoi)(?=\\s+(?:${TEN_BUOI}|${NGAY})${HET})`
+  + `|\\s*(rưỡi|ruoi)(?=\\s+(?:${TEN_BUOI}|${NGAY}|họp|hop|gặp|gap|có mặt|co mat|nhé|nhe|nha|ạ)${HET})|(?<=(?:trước|truoc|lúc|luc|tầm|tam|khoảng|khoang|đến|den|tới|từ|hồi|vào|vao|hẹn|hen|họp|hop|gặp|gap) \\d{1,2})\\s*(rưỡi|ruoi)${HET}`
   + `|(?=\\s*-\\s*${SO}(?:\\s*${DON_VI}${HET}|:[0-5]\\d))|(?<=(?:từ|tu) \\d{1,2})(?=\\s+(?:đến|tới|den|toi)\\s+${SO}(?:\\s*${DON_VI}${HET}|:[0-5]\\d))`
   + `)(?!\\s*(?:\\d{2})?\\s*(?:nữa|nua|đồng hồ|dong ho|/\\s*(?:ngày|tuần|buổi|ngay|tuan|buoi)(?!\\s*\\d)))`, 'gu');
 // "8hsáng", "9hmai": viết liền giờ với chữ sau.
@@ -49,7 +49,7 @@ function docBuoi(t, dau, ten) {
   const ngay = sau.match(NGAY_DAU);
   if (BUOI[ten] === 'sang' && /^ (?:kiến|tạo|lập|tác|chế|kien|tao|lap|tac|che)(?!\p{L})/u.test(sau)) return null;
   if (BUOI[ten] === 'toi' && /^ (?:đa|thiểu|ưu|giản|da|thieu|uu|gian)(?!\p{L})/u.test(sau)) return null;
-  if (ten === 'toi' && /^ (?:phong|nha|cho|truong|khoa|tang|hoi truong|van phong|co quan|ben|day|cong|san)(?!\p{L})/u.test(sau)) return null; // "toi phong em": tới phòng
+  if (ten === 'toi' && /^ (?:phong|truong|khoa|tang|hoi truong|van phong|co quan)(?!\p{L})/u.test(sau)) return null; // "toi phong em": tới phòng; "8h toi nha" là 8 giờ tối nha
   if (!ngay && KHONG_DAU.includes(ten) && coDau(t)) return null;
   if (!ngay && ten === 'sáng' && /(?<!\p{L})(?:anh|em|chú|bác|ông|thầy|cậu|bạn) $/u.test(t.slice(Math.max(0, dau - 6), dau))) return null;
   return { ten: BUOI[ten], ngay: Boolean(ngay), qua: / qua$/.test(ngay?.[0] || ''), mo: !ngay && KHONG_DAU.includes(ten), cuoi: dau + ten.length };
@@ -123,7 +123,7 @@ export function docGio(chu) {
   const t = String(chu || '').normalize('NFC').toLowerCase().replace(/[–—]/g, '-').replace(/\s+/g, (c) => (c.includes('\n') ? '\n' : ' ')).replace(VIET_LIEN, '$1 ');
   const cacMoc = [];
   for (const m of t.matchAll(MOC_GIO)) {
-    cacMoc.push({ dau: m.index, cuoi: m.index + m[0].length, g: Number(m[1]), p: m[4] || m[6] ? 30 : Number(m[2] || m[3] || m[5] || 0), haiCham: m[2] !== undefined });
+    cacMoc.push({ dau: m.index, cuoi: m.index + m[0].length, g: Number(m[1]), p: m[4] || m[6] || m[7] ? 30 : Number(m[2] || m[3] || m[5] || 0), haiCham: m[2] !== undefined });
     if (cacMoc.length === 6) break;
   }
   if (!cacMoc.length) return null;

@@ -141,20 +141,34 @@ const CHU_LAT_NUA = 'bh|bgio|bây giờ|(?:trong|cuối|hết) ngày(?! (?:mai|m
   + '|(?:tí|tý|chút|xíu|lúc|lát|tiếng|chốc) nữa|lát(?! (?:gạch|nền|sàn|đường|đá|cắt) )';
 const CHU_NGAY_KHAC = `mai|mốt|kia|cn|mùng|mồng|tết|nữa|(?:một|hai|ba|bốn|năm|mấy|vài|ít) (?:ngày|hôm|bữa|tuần|tháng)|(?:ngày|hôm|bữa|tuần|tháng|năm|quý|kỳ|đợt) (?:sau|tới|khác|này|mới|kế)`
   + `|(?:đầu|giữa|cuối|trong|sang|qua) (?:tuần|tháng|năm|quý|kỳ)|${CHU_ANH}`;
+// "Tí thầy gửi em", "chút em qua lấy", không phải lời nói lễ phép "giúp em tí anh nhé".
+const CHU_TI = '(?:tí|tý|xíu|chút) (?:anh|em|chị|thầy|cô|mình|bác|chú|e|a|c)(?! (?:nhé|nha|nhá|ạ|ơi|với) )';
 const CHU_THOI_GIAN = 'nay|mai|mốt|sáng|trưa|chiều|tối|đêm|khuya|hôm|ngày|tuần|tháng|giờ|phút|lát|gấp|khẩn|ngay|luôn|liền|sớm|kịp|(?<!(?:ngắn|dài|trung|giới|quyền|hữu) )hạn|trước|muộn|chậm'
-  + `|[0-9]+ ?(?:p|ph|h|tiếng)|(?:một|hai|ba|vài|nửa) tiếng|đang (?:chờ|đợi|cần)|${CHU_NAY}|${CHU_LAT_NUA}|${CHU_GAP}|${CHU_ANH}`;
-// Dời lịch, đổi giờ: ngày mới hay giờ mới là của chính cuộc đang có.
-const CHU_DOI = '(?:dời|lùi|hoãn)|(?:chuyển|đổi|đẩy)(?: [^ ]+){0,3} (?:sang|thành|về|xuống|qua|lên|lại|tới|đến)|(?:đổi|chuyển) (?:giờ|lịch)|(?:sang|thành) [0-9]+ ?(?:h|giờ)';
+  + `|[0-9]+ ?(?:p|ph|h|tiếng)|(?:một|hai|ba|vài|nửa) tiếng|đang (?:chờ|đợi|cần)|rưỡi|${CHU_TI}|${CHU_NAY}|${CHU_LAT_NUA}|${CHU_GAP}|${CHU_ANH}`;
+// Có vẻ cần trong ngày: "trước khi về", "đang cần luôn", "vài phút nữa". Rộng có chủ đích, chỉ dùng khi AI cũng đưa đúng hôm nay cho một việc phải làm: bỏ sót thì
+// việc của hôm nay nằm lại ở ngày cũ, tin thừa thì việc chỉ hiện sớm hơn. Buổi, "gấp" có danh sách riêng vì hay nằm trong chữ khác ("tối ưu", "gấp đôi").
+const CHU_GAN = `luôn(?! (?:luôn|cả) )|liền(?! (?:kề|mạch|tù) )|ngay(?! (?:cả|ngắn|thẳng|từ) )|(?<!(?:hôm|bữa|tuần|tháng|năm|lần|đợt|kỳ|buổi|như|từ) )trước(?! (?:đây|đó|kia|nay|tiên|mắt) )|sớm|kịp`
+  + `|đang (?:chờ|đợi|cần)|(?:đến|tới|hết|sát) hạn|(?:đầu|cuối) tuần|hôm ni|(?<!(?:bao|mấy) )giờ|(?:[0-9]+|một|hai|ba|nửa|vài|mấy|ít) ?(?:phút|tiếng)|${CHU_TI}`;
+// Dời lịch, đổi giờ: ngày mới hay giờ mới là của chính cuộc đang có. Sau "sang, về, lên, lại" phải là giờ, ngày hay buổi: "chuyển về phòng em", "đẩy lên hệ thống",
+// "trao đổi lại" không phải là dời.
+const SO_LUC = '[0-9]+(?: ?(?:h|g|giờ|rưỡi)[0-9]*| [0-9]+|(?= (?:$|(?:nhé|nha|nhá|ạ|em|anh|chị|thầy|cô|mọi|cả|được|thì|cho|luôn|tháng|rồi) )))';
+const SAU_DOI = `(?:(?:lúc|khoảng|tầm|buổi|đầu|cuối|giữa|giờ|lịch|ngày|hôm|ca) )*(?:${SO_LUC}|(?:thứ|mùng|mồng) [^ ]+|t[2-7]|cn|chủ nhật|sáng|trưa|chiều|tối|đêm|mai|mốt|kia|nay|sau|(?:sớm|muộn|trễ) hơn`
+  + '|(?:tuần|tháng|năm|bữa|ngày|kỳ|quý) (?:sau|tới|này|khác)|khác|(?:[0-9]+|một|hai|ba|bốn|vài|mấy|ít) (?:giờ|phút|tiếng|ngày|hôm|bữa|tuần|tháng))';
+const CHU_DOI = `(?<!(?:không|đừng|chưa|khỏi|ko|k)(?: (?:được|cho|thể|phải|có|cần|bị))* )(?:dời|lùi|hoãn)|(?:chuyển|(?<!(?:trao|chuyển) )đổi|đẩy)(?: [^ ]+){0,3} (?:sang|thành|về|xuống|qua|lên|lại|tới|đến) ${SAU_DOI}`
+  + `|(?<!(?:trao|chuyển) )đổi ${SAU_DOI}`;
+// Riêng cuộc hẹn: "đổi lịch họp nhé", "họp khoa sang 15h nhé" (không phải "em sang 15h"), "15h nhé, em nhắn nhầm".
+const CHU_DOI_HEN = `${CHU_DOI}|(?<!(?:trao|chuyển) )(?:đổi|chuyển) (?:giờ|lịch)(?! (?:công tác|trực|giảng|dạy|coi thi|làm việc) )|(?<! (?:em|anh|chị|thầy|cô|mình|bác|chú|cháu|con|tôi|đoàn|khách|xe|e|a|c) )(?:sang|thành) [0-9]+ ?(?:h|giờ)`
+  + '|thay vì|đính chính|(?:nhắn|ghi|gửi|báo|viết|nói|gõ) nhầm';
 const boDau = (chu) => chu.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
 const mauChu = (ds) => { const [dau, khongDau] = [ds, boDau(ds)].map((x) => new RegExp(` (?:${x})(?= )`)); return (t) => (coDau(t) ? dau : khongDau).test(t); };
-const [coGapTu, coLien, coNay, coLatNua, coNgayKhac, coThoiGian, coDoi] = [CHU_GAP, CHU_LIEN, CHU_NAY, CHU_LAT_NUA, CHU_NGAY_KHAC, CHU_THOI_GIAN, CHU_DOI].map(mauChu);
+const [coGapTu, coLien, coNay, coLatNua, coGan, coNgayKhac, coThoiGian, coDoiViec, coDoi] = [CHU_GAP, CHU_LIEN, CHU_NAY, CHU_LAT_NUA, CHU_GAN, CHU_NGAY_KHAC, CHU_THOI_GIAN, CHU_DOI, CHU_DOI_HEN].map(mauChu);
 // Buổi nói trống, không kèm ngày nào: "chiều anh gửi nhé" là chiều nay. Không tính "chiều mai", "mai chiều", "chiều 29/12", "ăn trưa", "chiều hướng", "tối đa", "sáng kiến".
 const NGAY_CANH_BUOI = 'mai|mốt|kia|kìa|qua(?! (?:phòng|nhà|chỗ|bên|đây|trường|khoa|em|anh|chị|thầy|cô|lấy|gặp|họp|đón|xem|ký) )|hôm|ngày|thứ|t ?[2-7]|cn|chủ nhật|mùng|mồng|(?:đầu|cuối) tuần';
 const BUOI_TRONG = `(?<! (?:${NGAY_CANH_BUOI}|(?:thứ|ngày|mùng|mồng) [^ ]+|[0-9]+ [0-9]+|ăn|cơm|bữa|tiệc|ánh|chiếu|thắp|tươi|theo|(?:một|hai|nhiều|đa)(?= chiều)) )`
   + `(?:chiều(?! (?:dài|cao|rộng|sâu|ngang|dọc|hướng|chuộng|ý|lòng|theo) )|tối(?! (?:đa|thiểu|ưu|giản|hậu|mật|tân|cao|kỵ|nghĩa) )|(?<! (?:trong|anh|chú|bác|ông|cậu|bạn) )sáng(?! (?:tạo|kiến|lập|tác|chế|suốt|sủa|tỏ|giá|mắt|rõ) )|trưa|đêm(?! (?:nhạc|hội|diễn|gala|thơ) )|khuya)`
   + `(?! (?:${NGAY_CANH_BUOI}|[0-9]+(?! giờ| h | rưỡi)) )`;
 // Tin không dấu: "toi", "sang" còn là "tôi", "tới", "sang" (đi sang) nên chỉ nhận ở đầu câu, trước người làm: "toi a gui e nhe".
-const BUOI_KHONG_DAU = `(?<! (?:${boDau(NGAY_CANH_BUOI)}|(?:thu|ngay) [^ ]+|[0-9]+ [0-9]+|an|com|bua|theo|mot|hai|nhieu) )(?:chieu(?! (?:dai|cao|rong|huong|theo) )|trua)(?! (?:${boDau(NGAY_CANH_BUOI)}|[0-9]+(?! gio| h | ruoi)) )|(?<=^ )(?:toi|sang) (?:a|anh|e|em|c|chi|thay|co)`;
+const BUOI_KHONG_DAU = `(?<! (?:${boDau(NGAY_CANH_BUOI)}|(?:thu|ngay) [^ ]+|[0-9]+ [0-9]+|an|com|bua|theo|mot|hai|nhieu) )(?:chieu(?! (?:dai|cao|rong|huong|theo) )|trua)(?! (?:${boDau(NGAY_CANH_BUOI)}|[0-9]+(?! gio| h | ruoi)) )|(?<=^ )(?:toi|sang) (?:a|anh|e|em|c|chi|thay|co)|toi (?:a|anh|e|em|c|chi|thay|co) (?:gui|nop|ky|lam|xem|chuyen|duyet|sua|bao|goi)`;
 const [MAU_BUOI, MAU_BUOI_KHONG_DAU] = [BUOI_TRONG, BUOI_KHONG_DAU].map((x) => new RegExp(`(?<= )(?:${x})(?= )`, 'g'));
 // Với cuộc họp thì "dời sang chiều" là chiều của chính ngày họp, "3h chiều" là một giờ (xét riêng), nên cả hai không phải là buổi nói trống.
 const DICH_DOI = / (?:sang|xuống|qua|về|thành|xuong|ve|thanh)(?: (?:cuối|đầu|buổi|giờ|cuoi|dau|buoi|gio))* $/, SAU_GIO = /(?:[0-9] ?h[0-9]*|[0-9] (?:giờ|gio)|rưỡi|ruoi) $/;
@@ -162,24 +176,36 @@ const buoiTrong = (t, laHen) => [...t.matchAll(coDau(t) ? MAU_BUOI : MAU_BUOI_KH
 // Số của đúng ngày đó ghi trống không: "chuyển sang 29 nhé", "ngày 29", "họp 29 lúc 9h". Số đi với giờ, phút, hay số của thứ khác ("quý 3", "tổ 3") thì không.
 const TRUOC_SO_NGAY = 'ngày|hôm|bữa|mùng|mồng', TRUOC_SO_TRONG = `${TRUOC_SO_NGAY}|sang|qua|đến|tới|vào|xuống|lên|về|lại|hết|hạn|trước|kịp|để|họp|gặp|hẹn`;
 const coSoNgay = (t, ngay, dau = TRUOC_SO_TRONG) => new RegExp(` (?:${dau}|${boDau(dau)}) 0?${Number(ngay.slice(8))} (?!(?:h|g|giờ|gio|p|phút|phut|tiếng|tieng) )`).test(t);
+// Tên thứ của đúng ngày đó: "nộp trong thứ 2 này" gửi vào thứ Hai là hôm nay, dù đọc riêng chữ "thứ 2" thì mã hiểu là tuần sau.
+const TEN_CUA_THU = ['cn|chủ nhật', ...['2|hai', '3|ba', '4|tư', '5|năm', '6|sáu', '7|bảy|bẩy'].map((x) => `thứ ?(?:${x})|t${x[0]}`)].map((x) => mauChu(`(?:${x})(?! tuần (?:sau|tới|trước|qua) )`));
+const coTenThu = (t, ngay) => TEN_CUA_THU[homDo(ngay)](t);
 
 // Nhiều đoạn chữ (tên việc, các tin) thì đọc riêng từng đoạn: tên việc AI viết luôn có dấu còn tin có khi không dấu, ghép lại thì chữ không dấu không nhận ra.
 const cacDoan = (...chu) => chu.flat().filter(Boolean).map(String);
 
-// Tin nhờ làm ngay: chỉ được kéo hạn về hôm nay, không đẩy hạn đã trễ đi.
+// Tin nhờ làm ngay, hay với việc phải làm là có vẻ cần trong ngày mà không nêu ngày khác: chỉ được kéo hạn về hôm nay, không đẩy hạn đã trễ đi.
 const coGap = (chu) => cacDoan(chu).map(tachTu).some(coGapTu);
-export const canNgay = (chu, laHen = false) => coGap(chu) || (!laHen && cacDoan(chu).map(tachTu).some(coLien));
+export const canNgay = (chu, laHen = false, mocGui = new Date()) => coGap(chu)
+  || (!laHen && cacDoan(chu).some((c) => { const t = tachTu(c); return coLien(t) || (coGan(t) && !coDoiViec(t) && !docNgayGio(c, mocGui).han_ngay); }));
 
 // Tin có nói dời lịch, đổi giờ không.
 export const noiDoiLich = (chu) => cacDoan(chu).map(tachTu).some(coDoi);
+
+// Tin có nhắc giờ này không. Tin có con số mà mã không đọc ra giờ nào ("2pm", "8g") thì tin AI.
+export const nhacGio = (chu, gio) => { const ds = cacGio(chu); return ds.length ? ds.includes(gio) : /[0-9]|rưỡi|giờ/i.test(chu); };
 
 // Tin chỉ hỏi lại ("anh gửi chưa ạ") trong khi cả cuộc trò chuyện không có con số, chữ chỉ thời gian hay lời dời lịch nào: ngày AI đưa chắc chắn là tự đặt.
 const [laHoiLai, coHen] = ['chưa|(?:đến|tới) đâu|(?:thế nào|sao|đâu) rồi|nhắc', 'để|hẹn|sang|sau|lễ|khi|dịp|chờ|đợi'].map(mauChu);
 const chiHoiLai = (lo, khac) => lo.some(laHoiLai) && ![...lo, ...khac].some((t) => /[0-9]/.test(t) || [coThoiGian, coNgayKhac, coDoi, coHen].some((co) => co(t)));
 
+// Có con số, giờ, buổi hay ngày nào không. Không có gì thì tin chỉ là lời đáp ("ok em").
+const coLuc = (c) => /[0-9]/.test(c) || coThoiGian(c) || coNgayKhac(c);
+export const coNoiLuc = (chu) => coLuc(tachTu(chu));
+
 // Ngày sắp ghi vào một việc đã có hạn là do tin nói ra, hay do AI tự đặt cho một tin nhắc lại? Theo lời nhắc, AI chỉ tự điền đúng NGÀY GỬI, nên:
 // - AI đưa ngày khác ngày gửi: tin. Có nhiều cách nói ngày mã không đọc được ("sau lễ", "như tiêu đề thư"), bỏ qua là người dùng tới họp nhầm ngày.
-// - Ngày gửi (hoặc ngày mã tự điền theo giờ, aiDua = false): trong tin phải có chữ nói tới hôm nay. Không có thì giữ hạn cũ.
+// - Ngày gửi (hoặc ngày mã tự điền theo giờ, aiDua = false): trong tin phải có chữ nói tới hôm nay. Không có thì giữ hạn cũ. Việc phải làm còn được
+//   kéo hạn về hôm nay khi tin có vẻ cần trong ngày (xem canNgay).
 // lo: các tin đang xét { noi_dung, thoi_diem } (hoặc chữ, coi như gửi lúc mocGui). tinTruoc: các tin trước của cuộc trò chuyện, chỉ tính khi nêu đúng ngày đó.
 // gio: giờ của việc. laHen: là cuộc hẹn, khi đó tin chỉ nói giờ ("chuyển sang 14h nhé") là giờ mới của cuộc đang có, không phải của hôm nay.
 export function laNgayTrongTin(ngay, lo, { tieuDe = '', mocGui = new Date(), bayGio = mocGui, tinTruoc = [], aiDua = true, laHen = false, gio = null } = {}) {
@@ -189,12 +215,13 @@ export function laNgayTrongTin(ngay, lo, { tieuDe = '', mocGui = new Date(), bay
   if (aiDua && ![ngayVN(mocGui), ngayVN(bayGio)].includes(ngay)) return !chiHoiLai(chu, [tachTu(tieuDe), ...tin.map((t) => tachTu(t.tieu_de)), ...tinTruoc.map((t) => tachTu(t.noi_dung))]);
   const dungNgay = (t) => docNgayGio(t.noi_dung, t.thoi_diem).han_ngay === ngay;
   if (docNgayGio(tieuDe, mocGui).han_ngay === ngay || tin.some(dungNgay) || tinTruoc.some((t) => dungNgay(t) || coSoNgay(tachTu(t.noi_dung), ngay, TRUOC_SO_NGAY))) return true;
-  return tin.some((t, i) => {
-    const c = chu[i], doi = coDoi(c);
-    if (coNay(c) || coSoNgay(c, ngay) || (coLatNua(c) && !(laHen && doi)) || buoiTrong(c, laHen)) return true;
+  // Tin chỉ đáp "ok em" thì AI lấy ngày từ tin trước: xét cả tin trước gửi trong chính ngày đó ("chiều thầy gửi em được không").
+  return [...tin, ...(chu.some(coLuc) ? [] : tinTruoc.filter((t) => ngayVN(t.thoi_diem) === ngay))].some((t) => {
+    const c = tachTu(t.noi_dung), doi = (laHen ? coDoi : coDoiViec)(c);
+    if (coNay(c) || coSoNgay(c, ngay) || coTenThu(c, ngay) || (coLatNua(c) && !(laHen && doi)) || buoiTrong(c, laHen)) return true;
     // Dời cuộc họp mà tin nêu cả ngày khác ("họp mai dời lên chiều nhé") mà AI vẫn chọn hôm nay thì là AI đọc ra.
     if (laHen) return doi && aiDua && Boolean(docNgayGio(t.noi_dung, t.thoi_diem).han_ngay);
-    return Boolean(gio) && !doi && cacGio(t.noi_dung).includes(gio); // "gửi em trước 17h nhé"
+    return Boolean(gio) && !doi && nhacGio(t.noi_dung, gio); // "gửi em trước 17h nhé"
   });
 }
 
