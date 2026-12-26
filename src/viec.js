@@ -148,9 +148,12 @@ export async function viecGiongKhiThemTay(env, toChucId, tieuDe, duAnId = null) 
 // Chỉ nhận ngày không lùi về quá khứ để AI đọc nhầm ngày cũ trong tin không kéo việc về trước.
 export function doiHanKhiTrung(cu, moi, homNay = ngayVN()) {
   const han = moi.han_ngay && moi.han_ngay >= homNay ? moi.han_ngay : cu.han_ngay || null;
-  const gio = moi.gio_hen || cu.gio_hen || null;
+  // Hạn cũ đã qua mà tin hẹn ngày khác thì là lần hẹn khác: mang giờ 09:00 tuần trước sang hôm nay là cuộc hẹn bị coi đã qua giờ ngay.
+  const doiNgay = han !== (cu.han_ngay || null);
+  const lanKhac = doiNgay && Boolean(cu.han_ngay) && cu.han_ngay < homNay;
+  const gio = moi.gio_hen || (lanKhac || (doiNgay && moi.buoi) ? null : cu.gio_hen) || null;
   // Có giờ cụ thể thì bỏ buổi (giờ thắng buổi).
-  const buoi = gio ? null : moi.buoi || cu.buoi || null;
+  const buoi = gio ? null : moi.buoi || (lanKhac ? null : cu.buoi) || null;
   if (han === (cu.han_ngay || null) && gio === (cu.gio_hen || null) && buoi === (cu.buoi || null)) return null;
   return { han_ngay: han || (gio ? ngayChoGio(gio) : null), gio_hen: gio, ...(buoi ? { buoi } : {}) };
 }

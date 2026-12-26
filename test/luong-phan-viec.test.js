@@ -59,6 +59,16 @@ test('việc trùng: tin mới đổi hạn hoặc giờ thì cập nhật việ
   assert.equal(doiHanKhiTrung({ han_ngay: null, gio_hen: null }, { han_ngay: null, gio_hen: null }, '2026-10-14'), null);
 });
 
+test('việc trùng mà hạn cũ đã qua: tin mới hẹn ngày khác thì không mang giờ cũ sang, nếu không cuộc hẹn mới bị coi là đã qua giờ', () => {
+  const cu = { han_ngay: '2026-10-12', gio_hen: '09:00' };
+  assert.deepEqual(doiHanKhiTrung(cu, { han_ngay: '2026-10-20', gio_hen: null, buoi: 'chieu' }, '2026-10-20'), { han_ngay: '2026-10-20', gio_hen: null, buoi: 'chieu' });
+  assert.deepEqual(doiHanKhiTrung(cu, { han_ngay: '2026-10-22', gio_hen: null }, '2026-10-20'), { han_ngay: '2026-10-22', gio_hen: null });
+  assert.deepEqual(doiHanKhiTrung({ ...cu, gio_hen: null, buoi: 'sang' }, { han_ngay: '2026-10-22', gio_hen: null }, '2026-10-20'), { han_ngay: '2026-10-22', gio_hen: null });
+  assert.equal(doiHanKhiTrung(cu, { han_ngay: null, gio_hen: null }, '2026-10-20'), null, 'tin không nói ngày thì giữ nguyên');
+  // Hạn cũ chưa tới: dời sang ngày khác thì giữ giờ, trừ khi tin mới nói buổi.
+  assert.deepEqual(doiHanKhiTrung(cu, { han_ngay: '2026-10-14', gio_hen: null, buoi: 'chieu' }, '2026-10-10'), { han_ngay: '2026-10-14', gio_hen: null, buoi: 'chieu' });
+});
+
 test('themViec trùng có hạn mới: không tạo việc thứ hai, hạn việc cũ đổi và đồng bộ lại', async () => {
   const { db, env } = moiTruong();
   const id = themDong(db, '2099-01-01');
