@@ -48,7 +48,7 @@ Mỗi đêm lúc 23:00 máy đổi hạn của mọi việc chưa xong sang ngà
   - [x] Ba bước máy tự làm rồi báo kèm nút Hoàn tác: xếp dự án, gộp tin trùng, đóng việc khi người nhờ xác nhận.
   - [x] Trang Trợ lý có danh sách máy đã làm; kiểm nền sáng, nền tối, cỡ điện thoại.
   - [x] Phản biện (ba người đọc): tám lỗi chặn, đã sửa kèm bài thử; hai người kiểm phần sửa: duyệt.
-  - [x] Một người đọc bản gộp với phần 3: duyệt; năm góp ý nhỏ đã sửa, một người đọc lại phần sửa.
+  - [x] Một người đọc bản gộp với phần 3: duyệt. Phần sửa các góp ý nhỏ bị một người đọc khác trả về vì đóng nhầm việc; đã tách bước đếm và bước đóng, bỏ hai chỗ vá, một người đọc lại.
   - [ ] Biên nhận, gộp, kiểm trên bản chạy thật.
 
 ## Cách làm mỗi phần
