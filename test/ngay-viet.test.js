@@ -352,6 +352,11 @@ test('AI đưa đúng ngày gửi hay ngày xử lý thì phải có tin nói t�
   assert.deepEqual([co('2026-10-12', 'ok anh, 14h nhé', truoc('Thứ 2 họp được không anh')), co('2026-10-12', 'ok anh, 14h nhé', truoc('Họp ngày 12 được không anh')), co('2026-10-12', 'ok anh, 14h nhé', truoc('Phòng họp 12 người được không anh'))], [true, true, false]);
 });
 
+test('tin chỉ đáp "vâng ạ" thì ngày nằm ở tin trước gửi trong chính ngày đó; tin đã tự nêu lúc khác thì tin trước không tính', () => {
+  const co = (chu, lucTruoc) => laNgayTrongTin('2026-10-12', chu, { mocGui: T2, tinTruoc: [{ noi_dung: 'Báo cáo chiều anh gửi em nhé', thoi_diem: lucTruoc }] });
+  assert.deepEqual([co('Vâng ạ, em cảm ơn anh', '2026-10-12T00:30:00Z'), co('Vâng ạ, em cảm ơn anh', '2026-10-11T00:30:00Z'), co('Thứ 6 anh gửi cũng được ạ', '2026-10-12T00:30:00Z')], [true, false, false]);
+});
+
 test('tên thứ của chính ngày gửi: "trong thứ 2 này" gửi vào thứ Hai là hôm nay', () => {
   const co = (chu, o = {}) => laNgayTrongTin('2026-10-12', chu, { mocGui: T2, ...o });
   for (const chu of ['Anh nộp trong thứ 2 này giúp em nhé', 'thu 2 nay anh nop giup em', 'Thứ hai này họp khoa nhé anh', 'T2 này anh nộp giúp em nhé']) assert.equal(co(chu), true, chu);

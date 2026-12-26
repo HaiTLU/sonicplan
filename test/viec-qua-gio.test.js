@@ -254,13 +254,13 @@ test('"từ 14h sang 15h30", danh sách ca chỉ có giờ và tên: giờ mới
   for (const [t, luc] of [['Họp bộ môn chuyển từ 14h sang 15h30 nhé', '15:30'], ['Dời lịch họp khoa từ 9h sang 15h nhé', '15:00'], ['Đổi giờ họp khoa từ 9h thứ 3 thành 15h thứ 5 nhé', '15:00'], ['Họp khoa dời từ 9h xuống 15h nhé', '15:00'],
     ['Phỏng vấn mai: 9h bạn An, 10h bạn Bình, 15h bạn Chi', '15:00'], ['Họp khoa 2 ca: 9h khối A, 15h khối B', '15:00'], ['Khám sức khỏe: 8h khoa Kinh tế, 15h khoa Toán', '15:00'], ['Họp khoa 15h chốt luôn nhé', '15:00']]) assert.equal(gioLaHanChot(t, luc), false, t);
   for (const [t, luc] of [['Hạn nộp hồ sơ họp khoa dời từ 9h sang 15h nhé', '15:00'], ['Họp khoa 9h, 15h cô Hoa phải có danh sách', '15:00'], ['Họp khoa 9h, 15h phòng Đào tạo nộp báo cáo', '15:00'], ['Hạn nộp: 9h khối A, 15h khối B', '15:00'], ['Họp khoa mai nhé, 15h phòng Tài vụ', '15:00'],
-    ['Số người dự họp chốt 15h nhé các phòng', '15:00'], ['Họp khoa 15h chốt danh sách nhé', '15:00']]) assert.equal(gioLaHanChot(t, luc), true, t);
+    ['Số người dự họp chốt 15h nhé các phòng', '15:00'], ['Họp khoa 15h chốt danh sách nhé', '15:00'], ['Phỏng vấn mai: 9h bạn An, 15h bạn Chi phải về', '15:00']]) assert.equal(gioLaHanChot(t, luc), true, t);
 });
 
 test('"phải", "cần" chen giữa chữ hẹn và giờ là đòi một thứ; "10h thầy phải lên lớp" là giờ người kia đi', () => {
   for (const [t, luc] of [['Em qua gặp thầy sớm nhé, 10h thầy phải lên lớp', '10:00'], ['Em xuống gặp chị Hoa nhé, 15h chị ấy phải sang kho bạc', '15:00'], ['Em gặp thầy trước nhé, 9h30 thầy phải sang Hòa Lạc', '09:30'],
     ['Cuộc họp hội đồng trường: tài liệu phải lên hệ thống lúc 15h chiều nay', '15:00'], ['Họp khoa thứ 5 cô cần 15h nay có danh sách', '15:00'], ['Chiều nay họp BGH em phải in tài liệu cho thầy lúc 13h30', '13:30']]) assert.equal(gioLaHanChot(t, luc), true, t);
-  for (const [t, luc] of [['15h anh phải qua phòng cô Hoa họp nhé', '15:00'], ['Họp khoa các thầy cô phải có mặt lúc 9h nhé', '09:00']]) assert.equal(gioLaHanChot(t, luc), false, t);
+  for (const [t, luc] of [['15h anh phải qua phòng cô Hoa họp nhé', '15:00'], ['Họp khoa các thầy cô phải có mặt lúc 9h nhé', '09:00'], ['Họp khoa các thầy cô cần có mặt lúc 9h nhé', '09:00'], ['Mai em gặp cô Hoa nhé, 15h em sang phòng cô', '15:00']]) assert.equal(gioLaHanChot(t, luc), false, t);
 });
 
 test('tin gõ không dấu: có chữ hẹn thì là giờ hẹn, có chữ hạn hay việc phải làm thì không', () => {
