@@ -4,13 +4,13 @@ import { moKhungSoanPrompt, veKhoiClaude } from '../claude.js';
 import { batKeoTha } from '../keo-tha.js';
 import { hexMau, mauViec, oChonMau } from '../mau.js';
 import { dongTrinhDon, moTrinhDon } from '../trinh-don.js';
-import { NHOM, S, api, bao, capNhatDem, congNgay, h, homNay, icon, khungLoi, luc, meo, ngayHienThi, thay, trang, xuong } from './chung.js';
+import { NHOM, S, api, bao, capNhatDem, congNgay, fmt, h, homNay, icon, khungLoi, luc, meo, ngayHienThi, thay, trang, xuong } from './chung.js';
 import { luuTuyChonViec } from './tuy-chon-viec.js';
 import { ganOChonDuAn } from './du-an-viec.js';
 import { ganOGiao, nhanGiao } from './viec-giao.js';
 import { moBangLenh } from './bang-lenh.js';
 import { moMuc } from './dieu-huong.js';
-import { doiXong, huyViec, moTinhChinh, moTrinhDonViec, mucTrinhDonViec } from './tong-quan.js';
+import { doiXong, huyViec, moTinhChinh, moTrinhDonViec, mucTrinhDonViec, suaNhanh, DA_DUA_VE } from './tong-quan.js';
 
 // =====================================================================
 // Việc
@@ -123,8 +123,9 @@ export async function veViec(goc) {
     try {
       const [{ viec: tatCa, hom_nay: hn }, dsDa] = await Promise.all([api(`/api/viec?trang_thai=${v.tab}`), api('/api/du-an').catch(() => ({ du_an: [] }))]);
       S.duAnDs = dsDa.du_an;
-      if (v.tab === 'mo') capNhatDem(null, tatCa.length);
-      veLoc(tatCa);
+      const hangNgay = tatCa.filter((x) => !x.de_sau_luc);
+      if (v.tab === 'mo') capNhatDem(null, hangNgay.length);
+      veLoc(hangNgay);
       const hn2 = hn;
       const hanKhop = { 'qua-han': (x) => x.han_ngay && x.han_ngay < hn2, 'hom-nay': (x) => x.han_ngay === hn2, tuan: (x) => x.han_ngay && x.han_ngay >= hn2 && x.han_ngay <= congNgay(hn2, 7), khong: (x) => !x.han_ngay }[v.han];
       const viec = tatCa.filter((x) => (v.duAn === 'tat-ca' || (v.duAn === 'khong' ? !x.du_an_id : x.du_an_id === v.duAn))
@@ -133,7 +134,8 @@ export async function veViec(goc) {
       cacViec = new Map(tatCa.map((x) => [x.id, x]));
       homNayCuaViec = hn;
       vung.classList.toggle('an-nhan', Boolean(v.anNhan));
-      thay(vung, ...(v.tab === 'mo' ? (v.xem === 'du-an' ? cotTheoDuAn(viec, hn) : cotTheoHan(viec, hn)) : [cotXong(viec)]));
+      const cot = v.xem === 'du-an' ? cotTheoDuAn : cotTheoHan;
+      thay(vung, ...(v.tab === 'mo' ? [...cot(viec.filter((x) => !x.de_sau_luc), hn), cotDeSau(viec.filter((x) => x.de_sau_luc), hn)] : [cotXong(viec)]));
     } catch (e) {
       thay(vung, khungLoi(e, napViec));
     }
@@ -178,6 +180,14 @@ function cotTheoHan(ds, hn) {
     ));
 }
 
+// Việc đã cất vào Để sau: một cột riêng ở cả hai cách xem. Kéo thẻ vào là cất, kéo ra hoặc bấm "Đưa về" là trở lại danh sách hằng ngày.
+function cotDeSau(ds, hn) {
+  return ds.length ? h('section', { class: 'cot-viec', dataset: { cot: 'de-sau' }, 'aria-label': 'Để sau' },
+    h('header', {}, h('h2', { text: 'Để sau' }), h('span', { text: String(ds.length) })),
+    h('ul', {}, ...ds.map((x) => theViec(x, hn))),
+  ) : null;
+}
+
 // Nút Claude ở đầu cột dự án: soạn một prompt cho các việc đang mở của dự án (bấm mới soạn).
 function nutClaudeCot(c) {
   const mo = c.ds.filter((x) => x.trang_thai === 'mo');
@@ -200,13 +210,13 @@ function cotTheoDuAn(ds, hn) {
   });
 }
 
-// Thả thẻ vào cột: đổi hạn (xem theo hạn) hoặc đổi dự án (xem theo dự án), rồi lưu thứ tự cột đích.
+// Thả thẻ vào cột: đổi hạn (xem theo hạn), đổi dự án (xem theo dự án) hoặc cất vào Để sau, rồi lưu thứ tự cột đích.
 async function khiThaViec({ id, tuCot, denCot, ids }, v, napLai) {
   const x = cacViec.get(id);
   if (!x) return napLai();
   const hn = homNayCuaViec;
   const cuaDuAn = denCot.startsWith('da-');
-  const sua = {};
+  const sua = tuCot !== denCot && [tuCot, denCot].includes('de-sau') ? { de_sau: denCot === 'de-sau' } : {};
   if (cuaDuAn) {
     const moi = denCot === 'da-khong' ? null : Number(denCot.slice(3));
     if (moi !== (x.du_an_id || null)) sua.du_an_id = moi;
@@ -217,8 +227,8 @@ async function khiThaViec({ id, tuCot, denCot, ids }, v, napLai) {
   try {
     if (Object.keys(sua).length) await api(`/api/viec/${id}`, { method: 'PATCH', body: JSON.stringify(sua) });
     if (!cuaDuAn) await api('/api/viec/sap-xep', { method: 'POST', body: JSON.stringify({ ids }) });
-    const ten = { 'hom-nay': 'Hôm nay', 'ngay-mai': 'Ngày mai', tuan: '7 ngày tới', sau: 'Sau đó', khong: 'Chưa có hạn' }[denCot] || S.duAnDs.find((d) => `da-${d.id}` === denCot)?.ten || 'Chưa xếp dự án';
-    const cu = { han_ngay: x.han_ngay || null, du_an_id: x.du_an_id || null };
+    const ten = { 'hom-nay': 'Hôm nay', 'ngay-mai': 'Ngày mai', tuan: '7 ngày tới', sau: 'Sau đó', khong: 'Chưa có hạn', 'de-sau': 'Để sau' }[denCot] || S.duAnDs.find((d) => `da-${d.id}` === denCot)?.ten || 'Chưa xếp dự án';
+    const cu = { han_ngay: x.han_ngay || null, du_an_id: x.du_an_id || null, de_sau: Boolean(x.de_sau_luc) };
     if (Object.keys(sua).length) bao(`Đã chuyển sang ${ten}.`, { hanhDong: { nhan: 'Hoàn tác', lam: async () => { await api(`/api/viec/${id}`, { method: 'PATCH', body: JSON.stringify(Object.fromEntries(Object.keys(sua).map((k) => [k, cu[k]]))) }); napLai(); } } });
   } catch (err) {
     bao(err.message, { loi: true });
@@ -448,6 +458,7 @@ function theViec(v, hn) {
       dongNghiTrung(v),
       h('div', { class: 'chan' },
         chipHan(v, hn),
+        v.de_sau_luc ? h('button', { class: 'nhan-giao', type: 'button', 'aria-label': `Đưa về danh sách hằng ngày: ${v.tieu_de}`, ...meo(`Vào Để sau từ ${ngayHienThi(fmt.ngayISO.format(new Date(v.de_sau_luc)))}. Bấm để đưa việc về danh sách hằng ngày, hạn giữ nguyên.`), onclick: () => suaNhanh(v, { de_sau: false }, DA_DUA_VE) }, 'Đưa về') : null,
         nhanGiao(v, hn),
         v.so_lan_doi ? h('span', { class: v.so_lan_doi >= 3 ? 'tre' : '', ...meo(`Trước ngày 26/12/2026 máy đã tự dời hạn việc này ${v.so_lan_doi} lần. Hạn gốc ${v.han_goc ? ngayHienThi(v.han_goc) : 'không rõ'}. Sửa hạn thì dấu này mất.`) }, `Dời ${v.so_lan_doi} lần`) : null,
         h('span', { class: `nguon ${nhanNguon(v).ma}`, title: `Nguồn: ${v.tin_nhom || v.tin_nguoi_gui || nhanNguon(v).chu}` }, icon(nhanNguon(v).icon), nhanNguon(v).chu),

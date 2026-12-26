@@ -8,6 +8,9 @@ const LOAI = {
   huy: { nhan: 'Hủy việc', icon: 'dong' },
   doi_du_an: { nhan: 'Đổi dự án', icon: 'du-an' },
   doi_han: { nhan: 'Đổi hạn', icon: 'viec' },
+  dong_hen: { nhan: 'Cuộc hẹn đã qua', icon: 'lich' },
+  de_sau: { nhan: 'Cất vào Để sau', icon: 'dong-ho' },
+  dua_ve: { nhan: 'Đưa về từ Để sau', icon: 'viec' },
 };
 
 import { anhDuAn, boAnh, chonVaTaiAnh, oChonIcon } from './anh-du-an.js';
@@ -110,7 +113,7 @@ async function veDanhSach(goc, t) {
       chonMauAnh, ten, khoa, driveLink, driveDuong, hangDrive, d.drive_kho_id ? noiLuuTep(d) : null,
       h('div', { class: 'hang-nut' }, luu, go));
 
-    const tong = d.dang_mo + d.da_xong;
+    const tong = d.dang_mo + d.de_sau + d.da_xong;
     const tiLe = tong ? Math.round((d.da_xong / tong) * 100) : 0;
     const nutSua = h('button', { class: 'nut nut-phu nut-nho', type: 'button', 'aria-expanded': 'false', onclick: () => { nganSua.hidden = !nganSua.hidden; nutSua.setAttribute('aria-expanded', String(!nganSua.hidden)); } }, 'Sửa');
     const li = h('li', { class: 'the-du-an', ...(hexMau(d.mau) ? { style: `--mau:${hexMau(d.mau)}` } : {}) },
@@ -118,7 +121,7 @@ async function veDanhSach(goc, t) {
         thePhoto,
         h('span', { class: 'the-noi-dung' },
           h('b', { class: 'the-ten', text: d.ten }),
-          h('span', { class: 'the-so' }, `${d.dang_mo} đang mở`, d.qua_han ? h('em', { class: 'qua-han', title: 'Việc đang mở đã quá hạn', text: `${d.qua_han} quá hạn` }) : null),
+          h('span', { class: 'the-so' }, `${d.dang_mo} đang mở${d.de_sau ? `, ${d.de_sau} để sau` : ''}`, d.qua_han ? h('em', { class: 'qua-han', title: 'Việc đang mở đã quá hạn', text: `${d.qua_han} quá hạn` }) : null),
           h('span', { class: 'tien-do', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(tiLe), 'aria-label': `Đã xong ${d.da_xong} trên ${tong} việc` }, h('i', { style: `width:${tiLe}%` })),
           h('span', { class: 'the-phu', text: tong ? `${d.da_xong}/${tong} việc xong${d.xong_7_ngay ? `, ${d.xong_7_ngay} xong trong 7 ngày qua` : ''}` : 'Chưa có việc nào' }))),
       h('div', { class: 'hang-nut the-nut' },
@@ -165,7 +168,7 @@ async function veChiTiet(goc, id, t) {
   thay(goc, h('div', { class: 'chi-tiet-du-an' },
     h('a', { class: 'nut nut-phu', href: '#du-an' }, 'Tất cả dự án'),
     h('section', { class: 'bang khoi-du-an' },
-      h('div', { class: 'bang-dau' }, h('h2', { class: 'tieu-da' }, anhDuAn(h, r.du_an, 'lon'), r.du_an.ten), h('span', { class: 'chip-gio', text: `${r.dang_mo} đang mở, ${r.da_xong} đã xong` })),
+      h('div', { class: 'bang-dau' }, h('h2', { class: 'tieu-da' }, anhDuAn(h, r.du_an, 'lon'), r.du_an.ten), h('span', { class: 'chip-gio', text: `${r.dang_mo} đang mở, ${r.de_sau ? `${r.de_sau} để sau, ` : ''}${r.da_xong} đã xong` })),
       r.du_an.tu_khoa.length ? h('p', { class: 'ghi-chu-trang', text: `Từ khóa: ${r.du_an.tu_khoa.join(', ')}` }) : null,
     ),
     r.tep.length ? h('section', { class: 'bang khoi-du-an' }, h('h3', { text: `Tệp liên quan (${r.tep.length})` }),
