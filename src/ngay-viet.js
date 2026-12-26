@@ -127,6 +127,9 @@ const gioCong12 = (gio) => {
   return g >= 1 && g <= 11 ? `${g + 12}:${String(p).padStart(2, '0')}` : null;
 };
 
+// "Cuộc họp 9h sáng nay dời sang chiều nay": AI đã đọc ra buổi chiều thì 9h là giờ cũ.
+const traiBuoi = (gio, buoi) => (buoi === 'sang' ? gio >= '12:00' : buoi === 'chieu' && gio < '12:00');
+
 // Tin nhắn hay đến muộn vài giờ so với giờ hẹn ghi trong đó ("10h họp" gửi lúc 10:20), nên chờ chừng này giờ mới coi là hẹn ngày mai.
 const TRE_GIO = 3;
 // Chữ cho biết tin có nói tới thời gian. Danh sách rộng có chủ đích: chỉ dùng để giữ ngày AI đưa, không dùng để đọc ra ngày.
@@ -156,7 +159,7 @@ export function boSungHan(viec, nguonChu = '', mocGui = new Date(), nguCanh = ''
     if (ra.gio_hen && d.gio_hen && gioCong12(ra.gio_hen) === d.gio_hen) ra.gio_hen = d.gio_hen;
     if (ra.han_ngay && ra.gio_hen) continue;
     if (!ra.han_ngay && d.han_ngay) ra.han_ngay = d.han_ngay;
-    if (!ra.gio_hen && d.gio_hen) ra.gio_hen = d.gio_hen;
+    if (!ra.gio_hen && d.gio_hen && !traiBuoi(d.gio_hen, ra.buoi)) ra.gio_hen = d.gio_hen;
   }
   if (ra.gio_hen && !ra.han_ngay) {
     ra.han_ngay = ngayChoGio(ra.gio_hen, mocGui, TRE_GIO);

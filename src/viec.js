@@ -124,7 +124,7 @@ const buoiCua = (v) => (v.gio_hen ? (v.gio_hen < '12:00' ? 'sang' : 'chieu') : v
 function conNhanTin(cu, moi, hanRo, bayGio) {
   const henCu = laCuocHen(cu.tieu_de);
   if (laCuocHen(moi.tieu_de) ? !henCu && !laHen(cu) : henCu) return false;
-  if (henCu && cu.gio_hen && !moi.gio_hen && ['sang', 'chieu'].includes(moi.buoi) && moi.buoi !== buoiCua(cu) && (moi.han_ngay || cu.han_ngay) === cu.han_ngay) return false;
+  if (henCu && cu.gio_hen && !moi.gio_hen && !moi.doi_lich && ['sang', 'chieu'].includes(moi.buoi) && moi.buoi !== buoiCua(cu) && (moi.han_ngay || cu.han_ngay) === cu.han_ngay) return false;
   const luc = (v, trong = '') => `${v.han_ngay || ''} ${khungGio(v)?.bat_dau || trong}`; // giờ hẹn, hoặc giờ đầu buổi
   const noiLuc = Boolean(moi.han_ngay && (hanRo || moi.gio_hen || moi.buoi)); // không phải ngày AI tự đặt
   if (cu.trang_thai === 'xong' ? laHen(cu) : henDaQua(cu, bayGio)) return noiLuc && laCuocHen(moi.tieu_de) && luc(moi) <= luc(cu);
@@ -170,6 +170,9 @@ export async function viecGiongKhiThemTay(env, toChucId, tieuDe, duAnId = null) 
     .slice(0, 3);
 }
 
+// "Dời sang tối nay", "chuyển xuống chiều mai": lịch đổi mà tin không nói giờ mới.
+const DOI_LICH = /(?<!\p{L})(?:dời|chuyển|lùi|đổi|hoãn)(?:\s+\p{L}+){0,4}\s+(?:sang|qua|đến|tới|xuống|vào)\s+(?:(?:cuối|đầu|buổi|giờ)\s+){0,2}(?:sáng|trưa|chiều|tối|đêm)(?!\p{L})/iu;
+
 // Việc trùng mà tin mới có hạn, giờ hoặc buổi khác: trả { han_ngay, gio_hen, buoi? } mới, không đổi gì thì null.
 // Chỉ nhận ngày không lùi về quá khứ để AI đọc nhầm ngày cũ trong tin không kéo việc về trước.
 // hanRo = false: tin không nói ngày nào, ngày là do AI tự đặt. Khi đó việc đang có hạn thì giữ hạn, trừ khi hạn đã qua và tin hẹn một giờ hay buổi mới.
@@ -178,7 +181,8 @@ export function doiHanKhiTrung(cu, moi, homNay = ngayVN(), hanRo = true) {
   const han = nhanNgay && moi.han_ngay && moi.han_ngay >= homNay ? moi.han_ngay : cu.han_ngay || null;
   // Hạn cũ đã qua mà tin hẹn ngày khác thì là lần hẹn khác: mang giờ 09:00 tuần trước sang hôm nay là cuộc hẹn bị coi đã qua giờ ngay.
   const doiNgay = han !== (cu.han_ngay || null);
-  const lanKhac = doiNgay && Boolean(cu.han_ngay) && cu.han_ngay < homNay;
+  // Tin dời lịch sang một buổi khác mà không nói giờ thì giờ cũ hết đúng. Cùng buổi thì chữ "dời" là nói việc khác trong tin.
+  const lanKhac = (doiNgay && Boolean(cu.han_ngay) && cu.han_ngay < homNay) || Boolean(moi.doi_lich && !moi.gio_hen && (moi.buoi || null) !== (buoiCua(cu) || null));
   const gio = moi.gio_hen || (lanKhac || (doiNgay && moi.buoi) ? null : cu.gio_hen) || null;
   // Có giờ cụ thể thì bỏ buổi (giờ thắng buổi).
   const buoi = gio ? null : moi.buoi || (lanKhac ? null : cu.buoi) || null;
@@ -363,7 +367,7 @@ async function chayLoTin(env, toChucId, tin, bayGio, khoa = null) {
   const viecDay = ketQua.viec.map((x) => {
     const g = timTinNguon(x, tin);
     const v = boSungHan(x, g?.noi_dung || '', g?.thoi_diem || bayGio, nguCanh);
-    return { ...v, nguon_tin: g, han_chot: neuHanChot(v) };
+    return { ...v, nguon_tin: g, han_chot: neuHanChot(v), doi_lich: String(g?.noi_dung || '').length <= 300 && DOI_LICH.test(g?.noi_dung || '') };
   });
   for (const v of viecDay.filter((x) => (laViecRo(x) || String(x?.tieu_de || '').trim().split(/\s+/).length >= 2 && x.han_ngay) && !laViecVanVat(x)).slice(0, 10)) {
     const nguon = v.nguon_tin;
