@@ -9,6 +9,7 @@ const LOAI = {
   doi_du_an: { nhan: 'Đổi dự án', icon: 'du-an' },
   doi_han: { nhan: 'Đổi hạn', icon: 'viec' },
   dong_hen: { nhan: 'Cuộc hẹn đã qua', icon: 'lich' },
+  mo_lai_hen: { nhan: 'Mở lại cuộc hẹn', icon: 'lich' },
   de_sau: { nhan: 'Cất vào Để sau', icon: 'dong-ho' },
   dua_ve: { nhan: 'Đưa về từ Để sau', icon: 'viec' },
 };

@@ -19,7 +19,7 @@ import { baoToChucNut, doiHanViec } from './telegram.js';
 import { docTichHop } from './tich-hop.js';
 import { cat, chuanHoa, congNgay, doGiong, gioVN, ngayCoThat, ngayVN } from './tien-ich.js';
 import { NGUONG_TRUNG, NGUONG_TRUNG_CUNG_NGUON, themViec } from './viec.js';
-import { boGhiHanChot, COT_HEN, coTheLaHen, ghiHanChot, henDaQua, KHONG_DE_SAU, laCuocHen, MAY_DONG_HEN, TU_VIEC } from './viec-qua-gio.js';
+import { boGhiHanChot, COT_HEN, ghiHanChot, henDaQua, KHONG_DE_SAU, laCuocHen, laHen, MAY_DONG_HEN, moLaiHen, TU_VIEC } from './viec-qua-gio.js';
 
 export const LOAI_DE_XUAT = {
   nhap_tra_loi: 'Soạn nháp trả lời',
@@ -211,9 +211,9 @@ export function kiemDeXuat(x, dv) {
       return doGiong(y.tieu_de, tieuDe) >= (cungLoai ? NGUONG_TRUNG_CUNG_NGUON : NGUONG_TRUNG) || Boolean(cungLoai && hen && x.gio && y.gio_hen === x.gio && y.han_ngay === x.han_moi);
     };
     if ((t.da_co || []).some(daCo)) return null;
-    // Cuộc hẹn của ngày trước, hoặc hôm nay đã qua giờ: không còn gì để làm, trừ khi giờ đó là hạn chót ("gặp cô trước 13h").
+    // Cuộc hẹn của ngày trước, hoặc hôm nay đã qua giờ: không còn gì để làm, trừ khi giờ đó là hạn chót ("gặp cô trước 13h") hoặc không rõ là giờ gì.
     const daQua = ngayCoThat(x.han_moi) && (x.han_moi < dv.homNay || (x.han_moi === dv.homNay && RE_GIO.test(String(x.gio || '')) && x.gio <= dv.gioNay));
-    if (daQua && coTheLaHen({ tieu_de: tieuDe, gio_hen: x.gio, tin_goc: t.chu })) return null;
+    if (daQua && laHen({ tieu_de: tieuDe, gio_hen: x.gio, tin_goc: t.chu })) return null;
     const han = hanHopLe(x.han_moi, dv.homNay) ? x.han_moi : null;
     const gio = han && gioHopLe(han, x.gio, dv.homNay, dv.gioNay) ? x.gio : null;
     return ra({ tieu_de: tieuDe, han_ngay: han, gio_hen: gio, tin_nhan_id: t.id, nguoi: t.nguoi, trich: cat(t.chu, 200) }, `tao_viec:tin:${t.id}`);
@@ -324,9 +324,10 @@ export async function quetDeXuat(env, bayGio, phu = {}) {
 
 const HANH_DONG = {
   async doi_han(env, tc, d, { bayGio, qua }) {
-    const v = await env.CSDL.prepare('SELECT id, tieu_de, han_ngay, trang_thai FROM viec WHERE id = ?1 AND to_chuc_id = ?2').bind(d.viec_id, tc).first();
-    if (!v || v.trang_thai !== 'mo') throw new Error('Việc này không còn mở.');
-    await doiHanViec(env, tc, v, d.han_moi, bayGio, { nguon: qua, loai: 'de_xuat_doi_han' });
+    const v = await env.CSDL.prepare('SELECT id, tieu_de, han_ngay, gio_hen, buoi, trang_thai FROM viec WHERE id = ?1 AND to_chuc_id = ?2').bind(d.viec_id, tc).first();
+    // Cuộc hẹn máy tự đóng sau lúc đề xuất thì vẫn dời được, miễn là ngày mới chưa qua giờ hẹn.
+    if (!v || (v.trang_thai !== 'mo' && !(await moLaiHen(env, tc, v.id, { ...v, han_ngay: d.han_moi }, bayGio)))) throw new Error('Việc này không còn mở.');
+    await doiHanViec(env, tc, { ...v, trang_thai: 'mo' }, d.han_moi, bayGio, { nguon: qua, loai: 'de_xuat_doi_han' });
     return { chu: `Đã dời "${cat(v.tieu_de, 60)}" sang ${d.han_moi.slice(8, 10)}/${d.han_moi.slice(5, 7)}.` };
   },
   async xep_du_an(env, tc, d, { bayGio, qua }) {
@@ -348,9 +349,10 @@ const HANH_DONG = {
   // Chỉ đổi ngày, giờ của việc ở đây (can_dong_bo = 1). Sự kiện Google Lịch đổi theo ở dongBoViec có sẵn: không mời khách, không xóa.
   async dat_lich(env, tc, d, { bayGio, qua }) {
     const v = await env.CSDL.prepare('SELECT id, tieu_de, han_ngay, gio_hen, trang_thai FROM viec WHERE id = ?1 AND to_chuc_id = ?2').bind(d.viec_id, tc).first();
-    if (!v || v.trang_thai !== 'mo') throw new Error('Việc này không còn mở.');
+    if (!v) throw new Error('Việc này không còn mở.');
     // Kiểm lại lúc duyệt: đề xuất sống 48 giờ, giờ hẹn có thể đã qua.
     if (!gioHopLe(d.ngay, d.gio, ngayVN(bayGio), gioPhutVN(bayGio))) throw new Error('Giờ hẹn này đã qua, sửa giờ khác rồi duyệt.');
+    if (v.trang_thai !== 'mo' && !(await moLaiHen(env, tc, v.id, { han_ngay: d.ngay, gio_hen: d.gio }, bayGio))) throw new Error('Việc này không còn mở.');
     await env.CSDL.prepare(
       `UPDATE viec SET so_lan_doi = CASE WHEN han_ngay IS ?3 THEN so_lan_doi ELSE 0 END, han_ngay = ?3, gio_hen = ?4, buoi = NULL, can_dong_bo = 1, cap_nhat_luc = ?5
        WHERE id = ?1 AND to_chuc_id = ?2`,
@@ -439,13 +441,14 @@ export async function duyetDeXuat(env, tc, id, { qua = 'web', sua = null } = {},
 }
 
 export async function boDeXuat(env, tc, id, { qua = 'web' } = {}, bayGio = new Date().toISOString()) {
-  const kq = await env.CSDL.prepare(`UPDATE de_xuat_tro_ly SET trang_thai = 'bo', xu_ly_luc = ?3, xu_ly_qua = ?4 WHERE id = ?1 AND to_chuc_id = ?2 AND trang_thai = 'cho'`)
-    .bind(id, tc, bayGio, qua).run();
-  if (Number(kq.meta?.changes) !== 1) {
+  const bo = await env.CSDL.prepare(`UPDATE de_xuat_tro_ly SET trang_thai = 'bo', xu_ly_luc = ?3, xu_ly_qua = ?4 WHERE id = ?1 AND to_chuc_id = ?2 AND trang_thai = 'cho' RETURNING du_lieu`)
+    .bind(id, tc, bayGio, qua).first();
+  if (!bo) {
     const dx = await env.CSDL.prepare('SELECT trang_thai FROM de_xuat_tro_ly WHERE id = ?1 AND to_chuc_id = ?2').bind(id, tc).first();
     return dx ? { loi: `Đề xuất này đã ${TEN_TRANG_THAI[dx.trang_thai] || dx.trang_thai}.`, ma: 409 } : { loi: 'Không tìm thấy đề xuất.', ma: 404 };
   }
-  await ghiHanhDong(env, tc, { nguon: qua, loai: 'de_xuat_bo', truoc: `de_xuat:${id}`, luc: bayGio }).catch(() => {});
+  // Kèm mã việc (nếu đề xuất nói về một việc): bỏ đề xuất cũng là vừa động tới việc đó, chưa cất việc vào Để sau.
+  await ghiHanhDong(env, tc, { nguon: qua, loai: 'de_xuat_bo', viecId: JSON.parse(bo.du_lieu || '{}').viec_id || null, truoc: `de_xuat:${id}`, luc: bayGio }).catch(() => {});
   return { ok: true, chu: 'Đã bỏ đề xuất này.' };
 }
 

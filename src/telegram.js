@@ -18,9 +18,9 @@ import { henHoiLai, phanTichNutGiao } from './viec-giao.js';
 import { boQuaDangCho, phanTichNutCho } from './dang-cho.js';
 import { boDeXuat, duyetDeXuat, hoanTacMayLam, phanTichNutDeXuat } from './de-xuat-tro-ly.js';
 import { docTichHop } from './tich-hop.js';
-import { bam, congNgay, maNgauNhien, ngayCoThat, ngayVN, sangUTC } from './tien-ich.js';
+import { bam, cat, congNgay, maNgauNhien, ngayCoThat, ngayVN, sangUTC } from './tien-ich.js';
 import { catChoAi, docViecMo } from './viec-qua-gio.js';
-import { deNghiNgay, ngayNgan } from './viec-tre.js';
+import { ngayItViec, ngayNgan } from './viec-tre.js';
 import { xuLyVanBanTrucTiep } from './viec.js';
 
 // Thiết lập chung của hệ thống nằm ở cai_dat với to_chuc_id rỗng.
@@ -116,35 +116,48 @@ export function phanTichNut(du) {
   return { viec_id: Number(m[1]), ...(m[3] ? { hanh_dong: 'han', ngay: m[3] } : { hanh_dong: m[2] }) };
 }
 
-const KET_QUA_NUT = { nut_xong: () => 'Đã đánh dấu xong.', nut_bo: () => 'Đã bỏ việc này.', nut_dat_han: (ngay) => `Đã đặt hạn ${ngayNgan(ngay)}.` };
+const KET_QUA_NUT = {
+  nut_xong: () => 'Đã đánh dấu xong.', nut_bo: () => 'Đã bỏ việc này.', nut_dat_han: (ngay) => `Đã đặt hạn ${ngayNgan(ngay)}.`,
+  nut_giu_han: (han) => `Việc này đang có hạn ${ngayNgan(han)} nên giữ nguyên.`,
+};
 
 // Áp một lựa chọn nút lên việc của tổ chức. Trả câu ghi lại dưới tin nhắn, hoặc null nếu không tìm thấy việc.
 export async function apDungNutViec(env, tc, { viec_id: id, hanh_dong: hanhDong, ngay = null }, bayGio = new Date().toISOString()) {
   const v = await env.CSDL.prepare('SELECT id, tieu_de, han_ngay, trang_thai FROM viec WHERE id = ?1 AND to_chuc_id = ?2').bind(id, tc).first();
   if (!v) return null;
-  if (hanhDong === 'xong' || hanhDong === 'bo') {
-    await env.CSDL.prepare(`UPDATE viec SET trang_thai = ?3, xong_luc = ?4, cap_nhat_luc = ?5 WHERE id = ?1 AND to_chuc_id = ?2`)
-      .bind(id, tc, hanhDong === 'xong' ? 'xong' : 'huy', hanhDong === 'xong' ? bayGio : null, bayGio).run();
-    if (v.trang_thai === 'mo') await ghiHanhDong(env, tc, { nguon: 'telegram', loai: hanhDong === 'xong' ? 'nut_xong' : 'nut_bo', viecId: id, truoc: 'mo', sau: hanhDong === 'xong' ? 'xong' : 'huy', luc: bayGio });
-    return KET_QUA_NUT[hanhDong === 'xong' ? 'nut_xong' : 'nut_bo']();
-  }
-  const homNay = ngayVN(bayGio);
-  const goc = v.han_ngay && v.han_ngay > homNay ? v.han_ngay : homNay;
-  // Bấm trên tin cũ thì ngày đề nghị có thể đã qua: tính lại, không đặt một hạn trễ sẵn.
-  const ngayQua = hanhDong === 'han' && ngay < homNay;
-  const moi = { mai: congNgay(goc, 1), tuan: congNgay(goc, 7), han: ngayQua ? deNghiNgay(homNay) : ngay }[hanhDong];
-  if (!moi) return null;
-  // Đặt ngày trên tin cũ của việc đã đóng là muốn làm tiếp: mở lại trước, nếu không việc đóng chỉ đổi ngày mà không ai thấy.
-  // Riêng việc đã gộp vào một việc còn mở thì mở lại là có hai việc trùng.
-  const daDong = Boolean(v.trang_thai) && v.trang_thai !== 'mo';
+  // Việc đã gộp vào một việc còn mở thì mọi nút chỉ sang việc đang giữ: mở lại là có hai việc trùng, còn bấm Xong, Bỏ ở đây thì việc kia vẫn mở.
   const giu = v.trang_thai === 'huy' && await env.CSDL.prepare(
     `SELECT k.id, k.tieu_de FROM viec_su_kien e JOIN viec k ON k.to_chuc_id = e.to_chuc_id AND k.trang_thai = 'mo' AND e.ly_do LIKE '%Trùng%#' || k.id
      WHERE e.to_chuc_id = ?2 AND e.viec_id = ?1 AND e.id = (SELECT MAX(id) FROM viec_su_kien WHERE to_chuc_id = ?2 AND viec_id = ?1 AND loai = 'huy')`,
   ).bind(id, tc).first();
-  if (giu) return `Việc này đã gộp vào việc #${giu.id} "${giu.tieu_de}". Bạn dời ở việc đó.`;
+  if (giu) return `Việc này đã gộp vào việc #${giu.id} "${cat(giu.tieu_de, 100)}". Bạn ${{ xong: 'đánh dấu xong', bo: 'bỏ' }[hanhDong] || 'dời'} ở việc đó.`;
+  const suKien = (loai) => ghiSuKien(env, tc, id, loai, v.tieu_de, null, null, bayGio).catch(() => {});
+  if (hanhDong === 'xong' || hanhDong === 'bo') {
+    const thanh = hanhDong === 'xong' ? 'xong' : 'huy';
+    await env.CSDL.prepare(`UPDATE viec SET trang_thai = ?3, xong_luc = ?4, cap_nhat_luc = ?5 WHERE id = ?1 AND to_chuc_id = ?2`)
+      .bind(id, tc, thanh, thanh === 'xong' ? bayGio : null, bayGio).run();
+    // Ghi như trên web. Thiếu dòng này thì cuộc hẹn máy từng đóng, người dùng mở lại rồi bấm Xong vẫn bị coi là do máy đóng (MAY_DONG_HEN).
+    if (v.trang_thai !== thanh) await suKien(thanh);
+    if (v.trang_thai === 'mo') await ghiHanhDong(env, tc, { nguon: 'telegram', loai: hanhDong === 'xong' ? 'nut_xong' : 'nut_bo', viecId: id, truoc: 'mo', sau: thanh, luc: bayGio });
+    return KET_QUA_NUT[hanhDong === 'xong' ? 'nut_xong' : 'nut_bo']();
+  }
+  const homNay = ngayVN(bayGio);
+  const goc = v.han_ngay && v.han_ngay > homNay ? v.han_ngay : homNay;
+  const daDong = Boolean(v.trang_thai) && v.trang_thai !== 'mo';
+  // Tin cũ: từ lúc gửi tin người dùng đã tự đặt một hạn khác, còn ở phía trước. Hạn đó mới hơn ngày trên nút nên giữ, chỉ đưa việc ra khỏi Để sau.
+  if (hanhDong === 'han' && !daDong && v.han_ngay >= homNay && v.han_ngay !== ngay) {
+    await env.CSDL.prepare('UPDATE viec SET de_sau_luc = NULL, cap_nhat_luc = ?3 WHERE id = ?1 AND to_chuc_id = ?2').bind(id, tc, bayGio).run();
+    await ghiHanhDong(env, tc, { nguon: 'telegram', loai: 'nut_giu_han', viecId: id, truoc: v.han_ngay, sau: v.han_ngay, luc: bayGio });
+    return KET_QUA_NUT.nut_giu_han(v.han_ngay);
+  }
+  // Bấm trên tin cũ thì ngày đề nghị có thể đã qua: tính lại, không đặt một hạn trễ sẵn.
+  const ngayQua = hanhDong === 'han' && ngay < homNay;
+  const moi = { mai: congNgay(goc, 1), tuan: congNgay(goc, 7), han: ngayQua ? await ngayItViec(env, tc, homNay) : ngay }[hanhDong];
+  if (!moi) return null;
+  // Đặt ngày trên tin cũ của việc đã đóng là muốn làm tiếp: mở lại trước, nếu không việc đóng chỉ đổi ngày mà không ai thấy.
   if (daDong) {
     await env.CSDL.prepare("UPDATE viec SET trang_thai = 'mo', xong_luc = NULL, cap_nhat_luc = ?3 WHERE id = ?1 AND to_chuc_id = ?2").bind(id, tc, bayGio).run();
-    await ghiSuKien(env, tc, id, 'mo_lai', v.tieu_de).catch(() => {});
+    await suKien('mo_lai');
     await ghiHanhDong(env, tc, { nguon: 'telegram', loai: 'nut_mo_lai', viecId: id, truoc: v.trang_thai, sau: 'mo', luc: bayGio });
   }
   await doiHanViec(env, tc, { ...v, trang_thai: 'mo' }, moi, bayGio, { nguon: 'telegram', loai: { mai: 'nut_doi_mai', tuan: 'nut_doi_tuan', han: 'nut_dat_han' }[hanhDong] });
@@ -159,6 +172,8 @@ export async function doiHanViec(env, tc, v, moi, bayGio, { nguon, loai }) {
   await env.CSDL.prepare(`UPDATE viec SET han_ngay = ?3, de_sau_luc = NULL, so_lan_doi = 0, cap_nhat_luc = ?4, can_dong_bo = 1 WHERE id = ?1 AND to_chuc_id = ?2`).bind(v.id, tc, moi, bayGio).run();
   // Hạn đổi thì lời nhắc cũ hết nghĩa: xóa dấu đã nhắc để nhắc lại theo hạn mới.
   await env.CSDL.prepare('DELETE FROM nhac_da_gui WHERE viec_id = ?1').bind(v.id).run();
+  // Để lại trong lịch sử việc: chọn hạn sau giờ hẹn cùng ngày thì henDaQua biết là còn việc phải làm. Không dùng loại sua_han, loại đó nghĩa là AI đọc sai hạn.
+  if (v.han_ngay !== moi) await ghiSuKien(env, tc, v.id, 'doi_han', `${v.han_ngay || 'trống'} -> ${moi}`, null, null, bayGio).catch(() => {});
   if (v.trang_thai === 'mo') await ghiHanhDong(env, tc, { nguon, loai, viecId: v.id, truoc: v.han_ngay, sau: moi, luc: bayGio });
 }
 
@@ -223,9 +238,9 @@ export function soPhutTomTat(doiSo) {
 }
 
 // Một dòng việc cho tin Telegram: "- 09:00 12/10 Họp với chị Lan".
+const dongLuc = (v) => [v.gio_hen, v.han_ngay ? `${v.han_ngay.slice(8, 10)}/${v.han_ngay.slice(5, 7)}` : ''].filter(Boolean).join(' ');
 export function dongViecTelegram(v) {
-  const ngay = v.han_ngay ? `${v.han_ngay.slice(8, 10)}/${v.han_ngay.slice(5, 7)}` : '';
-  const han = [v.gio_hen, ngay].filter(Boolean).join(' ');
+  const han = dongLuc(v);
   return `- ${han ? `${han} ` : ''}${v.tieu_de}`;
 }
 
@@ -237,7 +252,7 @@ export function cauBaoViec(viec) {
   return [
     moi.length ? `Đã thêm ${moi.length} việc:\n${moi.map(dong).join('\n')}` : '',
     doi.length ? `Đã đổi ngày giờ của việc có sẵn:\n${doi.map(dong).join('\n')}` : '',
-    ...viec.filter((v) => v.trung && !v.doi_han).map((v) => `Việc "${v.viec_cu || v.tieu_de}" ${v.trung_xong ? 'vừa xong' : 'đã có sẵn'} nên không thêm lại.`),
+    ...viec.filter((v) => v.trung && !v.doi_han).map((v) => `Việc "${v.viec_cu || v.tieu_de}" ${v.trung_xong ? 'vừa xong' : `đã có sẵn${dongLuc(v) ? ` (đang ghi ${dongLuc(v)})` : ''}`} nên không thêm lại.`),
   ].filter(Boolean).join('\n');
 }
 
@@ -358,9 +373,12 @@ async function luotBamNut(env, ctx, cb) {
   }
   if (nutH) {
     let ketQua;
-    if (nutH.chon === 'bo') { await boCauHoi(env, toChuc.to_chuc_id, [nutH.cau_hoi_id]); ketQua = { thongbao: 'Đã bỏ qua.' }; }
-    else ketQua = await apDungTraLoi(env, toChuc.to_chuc_id, nutH.cau_hoi_id, { chi_so: nutH.chon });
-    if (ketQua?.thongbao) await ghiHanhDong(env, toChuc.to_chuc_id, { nguon: 'telegram', loai: nutH.chon === 'bo' ? 'hoi_bo_qua' : 'hoi_tra_loi', truoc: 'cau_hoi:' + nutH.cau_hoi_id, sau: nutH.chon === 'bo' ? null : 'lua_chon:' + nutH.chon, boiCanh: null });
+    if (nutH.chon === 'bo') {
+      await boCauHoi(env, toChuc.to_chuc_id, [nutH.cau_hoi_id]);
+      const hoi = await env.CSDL.prepare('SELECT viec_id FROM cau_hoi_ai WHERE id = ?1 AND to_chuc_id = ?2').bind(nutH.cau_hoi_id, toChuc.to_chuc_id).first();
+      await ghiHanhDong(env, toChuc.to_chuc_id, { nguon: 'telegram', loai: 'hoi_bo_qua', viecId: hoi?.viec_id || null, truoc: `cau_hoi:${nutH.cau_hoi_id}`, boiCanh: null });
+      ketQua = { thongbao: 'Đã bỏ qua.' };
+    } else ketQua = await apDungTraLoi(env, toChuc.to_chuc_id, nutH.cau_hoi_id, { chi_so: nutH.chon });
     tra(ketQua?.thongbao || ketQua?.loi || 'Câu hỏi này đã được trả lời rồi.');
     if (ketQua?.thongbao) ctx.waitUntil(goiTelegram(bot.token, 'editMessageText', { chat_id: chat, message_id: cb.message.message_id, text: `${cb.message.text}\n${ketQua.thongbao}` }).catch(() => {}));
     return new Response('ok');

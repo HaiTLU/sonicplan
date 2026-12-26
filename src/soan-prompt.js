@@ -4,6 +4,7 @@
 // Model do PM chọn 19/10/2026: Haiku 5.5 effort medium; việc khó (tờ trình, hợp đồng, phân tích) Sonnet 5.5; không Opus.
 import { chayAi, tramCodex } from './ai.js';
 import { docHoSo, nguCanhNgay } from './ghi-nho.js';
+import { ghiHanhDong } from './nhat-ky-hanh-dong.js';
 import { ngayVN } from './tien-ich.js';
 import { chonModelChoViec, docCauHinhTho, layGhiNhoSonicplan, layTinNguCanh, timDinhKem } from './tho-claude.js';
 
@@ -147,6 +148,7 @@ export async function soanPrompt(env, tc, viecIds, { dan = '', tepTuy = null, go
   const luc = new Date().toISOString();
   const { meta } = await env.CSDL.prepare('INSERT INTO prompt_claude (to_chuc_id, viec_id, viec_ids, noi_dung, model, dan, tao_luc) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)')
     .bind(tc, ids[0], `,${ids.join(',')},`, noiDung, mo.model, danGon || null, luc).run();
+  for (const id of ids) await ghiHanhDong(env, tc, { nguon: 'web', loai: 'web_soan_prompt', viecId: id, boiCanh: null, luc });
   return { id: meta.last_row_id, noi_dung: noiDung, model: mo.model, tao_luc: luc, ai_loi: aiLoi };
 }
 

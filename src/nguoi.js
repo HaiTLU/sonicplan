@@ -3,6 +3,7 @@
 
 import { CON_DUNG } from './ghi-nho.js';
 import { ngayVN } from './tien-ich.js';
+import { KHONG_DE_SAU } from './viec-qua-gio.js';
 
 export const khoaTen = (s) => String(s || '').normalize('NFC').replace(/<[^>]*>/g, ' ').replace(/["\s]+/g, ' ').trim().toLowerCase();
 export const tenHien = (s) => String(s || '').normalize('NFC').replace(/<[^>]*>/g, ' ').replace(/["\s]+/g, ' ').trim();
@@ -34,7 +35,7 @@ const KHONG_PHAI_NGUOI = new Set(['tôi', '']);
 export async function dsNguoi(env, tc) {
   const [nho, giao, zalo] = await env.CSDL.batch([
     env.CSDL.prepare(`SELECT tieu_de AS ten FROM ghi_nho WHERE to_chuc_id = ?1 AND loai = 'nguoi' AND ${CON_DUNG} ORDER BY cap_nhat_luc DESC LIMIT 500`).bind(tc),
-    env.CSDL.prepare(`SELECT giao_cho AS ten, COUNT(*) AS n FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND giao_cho IS NOT NULL GROUP BY giao_cho`).bind(tc),
+    env.CSDL.prepare(`SELECT giao_cho AS ten, SUM(${KHONG_DE_SAU}) AS n FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND giao_cho IS NOT NULL GROUP BY giao_cho`).bind(tc),
     env.CSDL.prepare(`SELECT nguoi_gui AS ten, COUNT(*) AS n, MAX(thoi_diem) AS luc FROM tin_nhan WHERE to_chuc_id = ?1 AND nguon = 'zalo' AND an = 0 AND ma_hoi_thoai LIKE 'ca-nhan:%' GROUP BY nguoi_gui ORDER BY luc DESC LIMIT 500`).bind(tc),
   ]);
   const ds = new Map();

@@ -6,8 +6,10 @@
 import { NHOM_THEO_SO } from './ai.js';
 import { ghiSuKien } from './du-an.js';
 import { nhayCam } from './ghi-nho.js';
+import { ghiHanhDong } from './nhat-ky-hanh-dong.js';
 import { docNgayGio, ngayChoGio } from './ngay-viet.js';
 import { cat, chuanHoa, ngayCoThat } from './tien-ich.js';
+import { MAY_DONG_HEN, moLaiHen } from './viec-qua-gio.js';
 
 export const TOI_DA_MOI_LUOT = 3; // ô hỏi tối đa cho một lượt tách việc
 export const TOI_DA_DANG_CHO = 8; // chưa trả lời quá số này thì không hỏi thêm
@@ -148,7 +150,7 @@ export async function apDungTraLoi(env, tc, id, tra, bayGio = new Date().toISOSt
   const luaChon = docLuaChon(r.lua_chon);
   const chu = tra.chu != null ? String(tra.chu).trim().slice(0, 200) : '';
   if (chu && nhayCam(chu)) return { loi: 'Em không lưu mật khẩu, mã xác nhận, số thẻ hay số giấy tờ.' };
-  const v = await env.CSDL.prepare('SELECT id, tieu_de, ghi_chu, han_ngay, gio_hen, nhom, du_an_id, trang_thai FROM viec WHERE id = ?1 AND to_chuc_id = ?2').bind(r.viec_id, tc).first();
+  const v = await env.CSDL.prepare(`SELECT id, tieu_de, ghi_chu, han_ngay, gio_hen, buoi, nhom, du_an_id, trang_thai, trang_thai = 'xong' AND ${MAY_DONG_HEN} AS may_dong FROM viec WHERE id = ?1 AND to_chuc_id = ?2`).bind(r.viec_id, tc).first();
   const hieuLuc = v && v.trang_thai === 'mo';
   const chon = tra.chi_so != null ? luaChon[tra.chi_so] : undefined;
   if (tra.chi_so != null && chon === undefined) return null;
@@ -164,7 +166,7 @@ export async function apDungTraLoi(env, tc, id, tra, bayGio = new Date().toISOSt
     const han = r.loai === 'han' ? (ngayCoThat(dapAn) ? dapAn : doc.han_ngay) : null;
     if (!(gio || han)) return { loi: r.loai === 'gio' ? 'Em chưa hiểu giờ này, anh nhắn dạng 17:30 hoặc 5h30 chiều nhé.' : 'Em chưa hiểu ngày này, anh nhắn dạng 25/10 hoặc "thứ Sáu" nhé.' };
     dapAn = gio || han;
-    if (hieuLuc) {
+    if (hieuLuc || v?.may_dong) { // máy đóng theo giờ đoán thì câu trả lời vẫn có nghĩa: giờ thật có khi chưa tới
       if (gio) {
         khac = gio !== v.gio_hen;
         if (khac) {
@@ -178,7 +180,10 @@ export async function apDungTraLoi(env, tc, id, tra, bayGio = new Date().toISOSt
           await suKien('sua_han', `${v.han_ngay || 'trống'} -> ${han}`);
         }
       }
-      if (khac) await env.CSDL.prepare('DELETE FROM nhac_da_gui WHERE viec_id = ?1').bind(r.viec_id).run();
+      if (khac) {
+        await env.CSDL.prepare('DELETE FROM nhac_da_gui WHERE viec_id = ?1').bind(r.viec_id).run();
+        await moLaiHen(env, tc, r.viec_id, { ...v, ...(gio ? { gio_hen: gio } : { han_ngay: han }) }, bayGio);
+      }
     }
     thongbao = khac === false ? 'Đã ghi nhớ, giữ nguyên.' : r.loai === 'gio' ? `Đã đặt giờ ${gio}.` : `Đã đặt hạn ${ddmm(han)}.`;
   } else if (r.loai === 'them') {
@@ -239,6 +244,8 @@ export async function apDungTraLoi(env, tc, id, tra, bayGio = new Date().toISOSt
   if (!dapAn) return { loi: 'Anh bấm một nút hoặc nhắn câu trả lời giúp em nhé.' };
 
   await env.CSDL.prepare(`UPDATE cau_hoi_ai SET trang_thai = 'xong', tra_loi = ?2, tra_loi_luc = ?3 WHERE id = ?1`).bind(id, dapAn, bayGio).run();
+  // Trả lời đúng như AI đoán thì việc không đổi gì, lịch sử việc trống: dòng này cho biết người dùng vừa động tới việc. Chữ người dùng nhắn không ghi vào nhật ký.
+  await ghiHanhDong(env, tc, { nguon: 'telegram', loai: 'hoi_tra_loi', viecId: r.viec_id || null, truoc: `cau_hoi:${id}`, sau: tra.chi_so != null ? `lua_chon:${tra.chi_so}` : null, boiCanh: null, luc: bayGio });
   await luuBaiHoc(env, tc, r, nhanLuaChon(r.loai, dapAn), khac, bayGio).catch((e) => console.error('Lưu bài học từ ô hỏi lỗi', e));
   return { thongbao: `${thongbao} Em ghi nhớ để lần sau hỏi ít hơn.` };
 }

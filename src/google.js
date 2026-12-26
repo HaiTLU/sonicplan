@@ -8,7 +8,7 @@ import { docTichHop, luuTichHop, xoaTichHop } from './tich-hop.js';
 import { BUOI, congNgay, khungGio, ngayCoThat, ngayVN } from './tien-ich.js';
 import { chuanCauHinh, dauVet, ganNhan } from './google-nhan.js';
 import { ghiSuKien } from './du-an.js';
-import { MAY_DONG_HEN, henDaQua } from './viec-qua-gio.js';
+import { lucDaQua, MAY_DONG_HEN, moLaiHen } from './viec-qua-gio.js';
 
 export const QUYEN = [
   'openid',
@@ -627,14 +627,6 @@ async function keoTrangLich(env, tc, token, goi, khoaMoc, moc) {
   return { ds, mocMoi };
 }
 
-// Cuộc hẹn máy đã tự đóng mà sự kiện dời sang giờ chưa tới thì mở lại việc. Người dùng đã bấm xong thì để nguyên.
-async function moLaiHenDoi(env, tc, v, moi, bay) {
-  if (v.trang_thai !== 'xong' || !moi?.doi || henDaQua({ ...moi, nguon: 'lich' }, bay)) return false;
-  const kq = await env.CSDL.prepare(`UPDATE viec SET trang_thai = 'mo', xong_luc = NULL WHERE id = ?1 AND to_chuc_id = ?2 AND trang_thai = 'xong' AND ${MAY_DONG_HEN}`).bind(v.id, tc).run();
-  if (kq.meta.changes) await ghiSuKien(env, tc, v.id, 'mo_lai', `Cuộc hẹn dời sang giờ khác trên Lịch: ${moi.tieu_de}`).catch(() => {});
-  return Boolean(kq.meta.changes);
-}
-
 // Kéo thay đổi từ calendars/primary bằng syncToken. Lần đầu chỉ ghi mốc (không biến cả lịch cũ thành việc);
 // từ lần sau, sự kiện mới mới tạo việc. `goi` thay được khi kiểm thử.
 export async function keoLichVe(env, tc, token, { goi = goiGoogle } = {}) {
@@ -689,7 +681,8 @@ export async function keoLichVe(env, tc, token, { goi = goiGoogle } = {}) {
     }
 
     const moi = viecTuSuKien(sk, v, ch, hn);
-    const moLai = await moLaiHenDoi(env, tc, v, moi, bay);
+    // Cuộc hẹn máy đã tự đóng mà sự kiện dời sang giờ chưa qua thì mở lại.
+    const moLai = v.trang_thai === 'xong' && moi?.doi && await moLaiHen(env, tc, v.id, moi, bay);
     // Việc đã đóng thì không đổi theo Lịch, chỉ nhớ mốc.
     if (v.trang_thai !== 'mo' && !moLai) {
       await env.CSDL.prepare('UPDATE viec SET lich_cap_nhat = ?1 WHERE id = ?2').bind(sk.updated || null, v.id).run();
@@ -717,6 +710,14 @@ export async function keoLichVe(env, tc, token, { goi = goiGoogle } = {}) {
   return r;
 }
 
+// Lịch thanglong chỉ đọc, nên việc dời ngày trong Sonicplan thì sự kiện vẫn ở ngày cũ: hai bên khác ngày chưa chắc là sự kiện vừa dời. Việc đổi ngày sau
+// lần sửa cuối của sự kiện (luc) rồi máy mới đóng thì giữ theo việc, như luật bên sửa sau thắng. Không so luc với giờ máy đóng: sự kiện dời trước lúc đóng
+// mà tin về sau thì vẫn phải mở lại, mất một cuộc hẹn hại hơn mở nhầm một cuộc. Không tính doi_lich: loại này ghi cả khi bản sao bên Gmail chỉ đổi tên.
+const doiNgaySauSuKien = async (env, tc, id, luc) => Boolean(luc && await env.CSDL.prepare(
+  `SELECT 1 AS co FROM viec_su_kien WHERE to_chuc_id = ?1 AND viec_id = ?2 AND loai IN ('sua_han', 'doi_han') AND luc > ?3
+   AND id < (SELECT MAX(id) FROM viec_su_kien WHERE to_chuc_id = ?1 AND viec_id = ?2 AND loai = 'dong_hen') LIMIT 1`,
+).bind(tc, id, luc).first());
+
 // Lịch của tài khoản thanglong (chỉ đọc, không ghi ngược): sự kiện mới thành việc (nguon = 'lich_tlu'), sửa thì việc đổi theo,
 // xóa thì việc chuyển huy. Việc vẫn đẩy sang Lịch gmail như việc thường (lich_event_id là sự kiện bên gmail, không lẫn
 // với lich_tlu_event_id). Khác keoLichVe: lần đầu cũng tạo việc cho sự kiện từ hôm qua trở đi.
@@ -737,10 +738,11 @@ export async function keoLichTlu(env, tc, token, { goi = goiGoogle } = {}) {
       if (!suKienThanhViec(sk, hn)) continue;
       const moi = viecTuSuKien(sk, {}, ch, hn);
       if (!moi) continue;
-      // Cùng lời mời nằm cả hai lịch, hoặc đã có việc tay cùng tên cùng ngày: không nhân đôi.
+      // Cùng lời mời nằm cả hai lịch, hoặc đã có việc tay cùng tên cùng ngày: không nhân đôi. Sự kiện đã qua giờ thì việc máy đã tự đóng cũng tính;
+      // chưa qua giờ thì đó là cuộc khác cùng tên, phải tạo.
       const trung = await env.CSDL.prepare(
-        `SELECT 1 AS co FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND han_ngay = ?2 AND lower(trim(tieu_de)) = lower(trim(?3)) LIMIT 1`,
-      ).bind(tc, moi.han_ngay, moi.tieu_de).first();
+        `SELECT 1 AS co FROM viec WHERE to_chuc_id = ?1 AND han_ngay = ?2 AND lower(trim(tieu_de)) = lower(trim(?3)) AND (trang_thai = 'mo' OR (?4 = 1 AND trang_thai = 'xong' AND ${MAY_DONG_HEN})) LIMIT 1`,
+      ).bind(tc, moi.han_ngay, moi.tieu_de, lucDaQua(moi, bay) ? 1 : 0).first();
       if (trung) continue;
       const dong = await env.CSDL.prepare(
         `INSERT INTO viec (to_chuc_id, tieu_de, ghi_chu, han_ngay, gio_hen, buoi, trang_thai, tao_luc, cap_nhat_luc, nguon, lich_tlu_event_id)
@@ -761,7 +763,7 @@ export async function keoLichTlu(env, tc, token, { goi = goiGoogle } = {}) {
       continue;
     }
     const moi = viecTuSuKien(sk, v, ch, hn);
-    const moLai = await moLaiHenDoi(env, tc, v, moi, bay);
+    const moLai = v.trang_thai === 'xong' && moi?.doi && !(await doiNgaySauSuKien(env, tc, v.id, sk.updated)) && await moLaiHen(env, tc, v.id, moi, bay);
     if (v.trang_thai !== 'mo' && !moLai) continue;
     // Bên sửa sau thắng: việc sửa sau sự kiện thì giữ việc.
     if (!moLai && sk.updated && String(v.cap_nhat_luc) > sk.updated) continue;
