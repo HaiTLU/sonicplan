@@ -172,6 +172,14 @@ function conNhanTin(cu, moi, bayGio) {
   return Boolean(moi.han_ngay) && laCuocHen(moi.tieu_de) && luc(moi) <= luc(cu);
 }
 
+// Cuộc hẹn giống tin nhất đã qua giờ hoặc vừa xong thì tin nói về lần sau của chính cuộc đó. Không lấy cuộc giống kém hơn thay chỗ: đổi giờ nó là mất một
+// cuộc hẹn khác đang chờ ("Gặp cô Hà" nhận giờ của "Gặp cô Hoa"). Cùng ngày và không trái giờ thì vẫn là tin nhắc lại cuộc đang chờ.
+function chiemChoCuocKhac(trung, moi, cacViec, cungNguon) {
+  const cungLuc = trung.han_ngay === moi.han_ngay && (!trung.gio_hen || !moi.gio_hen || trung.gio_hen === moi.gio_hen);
+  const nhat = laCuocHen(moi.tieu_de) && !cungLuc ? timTrung(moi.tieu_de, cacViec.filter((v) => laHen(v)), cungNguon) : null;
+  return Boolean(nhat) && doGiong(nhat.tieu_de, moi.tieu_de) > doGiong(trung.tieu_de, moi.tieu_de);
+}
+
 export async function themViec(env, toChucId, viec, { tinNhanId = null, boQuaTrung = false, duAnId = null, nguon = null } = {}) {
   // Có giờ mà chưa có ngày thì không để rơi vào "Chưa có hạn": hôm nay, hoặc mai nếu giờ đã qua.
   if (viec.gio_hen && !viec.han_ngay) viec = { ...viec, han_ngay: ngayChoGio(viec.gio_hen) };
@@ -182,7 +190,8 @@ export async function themViec(env, toChucId, viec, { tinNhanId = null, boQuaTru
     const { results, cungNguon } = await docUngVienTrung(env, toChucId, tinNhanId);
     // Khác dự án thì không coi là trùng (cả hai bên đều có dự án).
     const ungVien = results.filter((v) => !khacDuAn(duAnId, v.du_an_id) && conNhanTin(v, viec, bayGio));
-    const trung = timTrung(viec.tieu_de, ungVien, cungNguon);
+    let trung = timTrung(viec.tieu_de, ungVien, cungNguon);
+    if (trung && chiemChoCuocKhac(trung, viec, results, cungNguon)) trung = null;
     if (trung?.trang_thai === 'xong') {
       // Bỏ tin mới vì việc vừa xong: để lại dấu trong lịch sử việc cũ, người dùng còn thấy tin đã đến.
       await ghiSuKien(env, toChucId, trung.id, 'tin_trung_xong', `Tin mới nhắc lại việc này sau khi đã xong: ${viec.tieu_de}`, tinNhanId).catch(() => {});
