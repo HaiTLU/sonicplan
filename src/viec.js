@@ -15,7 +15,7 @@ import { cat, chuanHoa, doGiong, khungGio, lucVN, ngayVN } from './tien-ich.js';
 import { chonDuAn, docDuAn, ghiSuKien } from './du-an.js';
 import { moTaViec, taoThongBao } from './thong-bao.js';
 import { TOI_DA_MOI_LUOT as TOI_DA_HOI, taoCauHoi, taoCauHoiThem } from './hoi-y-kien.js';
-import { COT_HEN, docViecMo, GHI_HAN_CHOT, henDaQua, laCuocHen, laHanChot, laHen, TU_VIEC } from './viec-qua-gio.js';
+import { boGhiHanChot, COT_HEN, docViecMo, GHI_HAN_CHOT, henDaQua, laCuocHen, laHanChot, laHen, TU_VIEC } from './viec-qua-gio.js';
 
 // Tiêu đề giống từ 80% với một việc đang mở trong 60 ngày (hoặc vừa xong 3 ngày) thì coi là trùng.
 export const NGUONG_TRUNG = 0.8;
@@ -111,7 +111,7 @@ export function timTrung(tieuDe, cacViec, cungNguon = null, luc = null) {
     const diem = doGiong(v.tieu_de, tieuDe);
     const nguong = cungNguon && v.nguon_khoa === cungNguon ? NGUONG_TRUNG_CUNG_NGUON : NGUONG_TRUNG;
     if (diem < nguong || diem <= diemTot) continue;
-    if (khacRieng(v.tieu_de, tieuDe) && !(luc && v.gio_hen && luc === `${v.han_ngay} ${v.gio_hen}`)) continue;
+    if (khacRieng(v.tieu_de, tieuDe) && luc !== `${v.han_ngay} ${v.gio_hen}`) continue;
     tot = v; diemTot = diem;
   }
   return tot;
@@ -204,7 +204,9 @@ const DOI_LICH = /(?<!\p{L})(?:dời|chuyển|lùi|đổi|hoãn)(?:\s+\p{L}+){0,
 // Việc trùng mà tin mới có hạn, giờ hoặc buổi khác: trả { han_ngay, gio_hen, buoi? } mới, không đổi gì thì null.
 // Chỉ nhận ngày không lùi về quá khứ để AI đọc nhầm ngày cũ trong tin không kéo việc về trước.
 // hanRo = false: tin không nói ngày nào, ngày là do AI tự đặt. Khi đó việc đang có hạn thì giữ hạn, trừ khi hạn đã qua và tin hẹn một giờ hay buổi mới.
+// Tin nêu rõ một ngày đã qua thì giờ trong tin là của ngày đó, không phải giờ mới của cuộc đang chờ.
 export function doiHanKhiTrung(cu, moi, homNay = ngayVN(), hanRo = true) {
+  if (hanRo && moi.han_ngay && moi.han_ngay < homNay && moi.han_ngay !== cu.han_ngay) return null;
   const nhanNgay = hanRo || !cu.han_ngay || ((moi.gio_hen || moi.buoi) && cu.han_ngay < homNay);
   const han = nhanNgay && moi.han_ngay && moi.han_ngay >= homNay ? moi.han_ngay : cu.han_ngay || null;
   // Hạn cũ đã qua mà tin hẹn ngày khác thì là lần hẹn khác: mang giờ 09:00 tuần trước sang hôm nay là cuộc hẹn bị coi đã qua giờ ngay.
@@ -252,6 +254,7 @@ export async function themViec(env, toChucId, viec, { tinNhanId = null, boQuaTru
       return { id: trung.id, trung: true, trung_xong: true, viec_cu: trung.tieu_de };
     }
     if (trung) {
+      if (viec.hen_ro) await boGhiHanChot(env, toChucId, trung.id);
       if (viec.han_chot) await env.CSDL.prepare(`UPDATE viec SET ghi_chu = COALESCE(ghi_chu || char(10), '') || ?3 WHERE id = ?1 AND to_chuc_id = ?2 AND COALESCE(ghi_chu, '') NOT LIKE '%[Hạn chót]%'`).bind(trung.id, toChucId, GHI_HAN_CHOT).run();
       // Tin sau đổi hạn hoặc giờ ("dời sang thứ 6", "chuyển 15h") thì cập nhật việc cũ, không để hạn mới bị bỏ.
       const doi = doiHanKhiTrung(trung, viec, ngayVN(), hanRo);
@@ -408,20 +411,22 @@ async function chayLoTin(env, toChucId, tin, bayGio, khoa = null) {
   // thì giữ hạn cũ.
   const chuTin = tin.map((t) => String(t.noi_dung || '').slice(0, 4000));
   const chuLo = chuTin.join('\n');
-  // Giờ của một cuộc hẹn có phải là hạn chót không. Hạn có thể nằm ở tin khác trong lô ("Trước 17h mai ạ"), nhưng tin gốc hay một tin nào đó đã nói giờ
-  // này như giờ hẹn thì hạn kia là của việc khác ("Báo cáo tuần hạn 9h mai").
-  const neuHanChot = (v, g) => {
-    if (!laCuocHen(v.tieu_de)) return false;
+  // Giờ của một cuộc hẹn là hạn chót ('han') hay giờ diễn ra ('hen'); không tin nào nhắc giờ đó thì ''. Hạn có thể nằm ở tin khác trong lô ("Trước 17h mai
+  // ạ"), nhưng tin gốc hay một tin nào đó đã nói giờ này như giờ hẹn thì hạn kia là của việc khác ("Báo cáo tuần hạn 9h mai").
+  const nghiaLuc = (v, g) => {
+    if (!laCuocHen(v.tieu_de)) return '';
     const laHan = (chu) => laHanChot({ gio_hen: v.gio_hen, buoi: v.buoi, tin_goc: chu });
     const noiLuc = (chu) => (v.gio_hen ? cacGio(chu).includes(v.gio_hen) : ({ sang: /(?<!\p{L})(?:sáng|sang)(?!\p{L})/iu, chieu: /(?<!\p{L})(?:chiều|chieu)(?!\p{L})/iu }[v.buoi] || /$^/).test(chu));
     const goc = g && chuTin[tin.indexOf(g)];
-    if (goc && noiLuc(goc)) return laHan(goc);
-    return laHan(chuLo) && !chuTin.some((chu) => noiLuc(chu) && !laHan(chu));
+    if (goc && noiLuc(goc)) return laHan(goc) ? 'han' : 'hen';
+    if (chuTin.some((chu) => noiLuc(chu) && !laHan(chu))) return 'hen';
+    return laHan(chuLo) ? 'han' : '';
   };
   const viecDay = ketQua.viec.map((x) => {
     const g = timTinNguon(x, tin);
     const v = boSungHan(x, g?.noi_dung || '', g?.thoi_diem || bayGio, nguCanh);
-    return { ...v, nguon_tin: g, han_chot: neuHanChot(v, g), doi_lich: String(g?.noi_dung || '').length <= 300 && DOI_LICH.test(g?.noi_dung || '') };
+    const nghia = nghiaLuc(v, g);
+    return { ...v, nguon_tin: g, han_chot: nghia === 'han', hen_ro: nghia === 'hen', doi_lich: String(g?.noi_dung || '').length <= 300 && DOI_LICH.test(g?.noi_dung || '') };
   });
   for (const v of viecDay.filter((x) => (laViecRo(x) || String(x?.tieu_de || '').trim().split(/\s+/).length >= 2 && x.han_ngay) && !laViecVanVat(x)).slice(0, 10)) {
     const nguon = v.nguon_tin;
@@ -462,7 +467,7 @@ async function chayLoTin(env, toChucId, tin, bayGio, khoa = null) {
       const dx = boSungHan(p, g.noi_dung || '', g.thoi_diem || bayGio, nguCanh);
       const boiCanh = g.nhom || g.tieu_de || g.nguoi_gui || '';
       const duAnId = chonDuAn(duAn, null, `${p.tieu_de} ${g.nhom || ''} ${g.nguoi_gui || ''} ${g.tieu_de || ''} ${String(g.noi_dung || '').slice(0, 300)}`);
-      const deXuat = { tieu_de: dx.tieu_de, han_ngay: dx.han_ngay || null, gio_hen: dx.gio_hen || null, buoi: dx.buoi || null, han_chot: neuHanChot(dx, g), ghi_chu: p.ghi_chu || null, nhom: null, uu_tien: 'thap', du_an_id: duAnId, nguon: g.nguon || null };
+      const deXuat = { tieu_de: dx.tieu_de, han_ngay: dx.han_ngay || null, gio_hen: dx.gio_hen || null, buoi: dx.buoi || null, han_chot: nghiaLuc(dx, g) === 'han', ghi_chu: p.ghi_chu || null, nhom: null, uu_tien: 'thap', du_an_id: duAnId, nguon: g.nguon || null };
       if (await taoCauHoiThem(env, toChucId, { tinNhanId: g.id, deXuat, boiCanh, tinTrich: g.noi_dung })) soCauHoi++;
     } catch (e) {
       console.error('Tạo ô thêm việc lỗi', e);

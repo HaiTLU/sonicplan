@@ -271,6 +271,7 @@ export async function xuLyViec(yeuCau, env, phien, url) {
     const doi = cu.trang_thai === 'mo' ? doiHanKhiTrung(cu, v) : null;
     const kq = [...(doi ? [[cu.id, { han_ngay: doi.han_ngay, gio_hen: doi.gio_hen, buoi: doi.buoi || null }]] : []), [id, { trang_thai: 'huy', ly_do: `Trùng việc #${cu.id}` }]];
     for (const [so, than] of kq) { const r = await suaViec(env, tc, so, than); if (!r.ok) return r; }
+    await ghiSuKien(env, tc, cu.id, 'tin_trung', `Gộp việc #${id} vào việc này: ${v.tieu_de}`);
     return json({ ok: true, viec_id: cu.id, tieu_de: cu.tieu_de, truoc: doi && { han_ngay: cu.han_ngay, gio_hen: cu.gio_hen, buoi: cu.buoi } });
   }
   // Gợi ý cách làm một việc theo yêu cầu (bấm nút trong ngăn việc): không ghi gì vào việc, chỉ trả gợi ý kèm nguồn đã dùng.
