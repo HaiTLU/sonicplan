@@ -102,7 +102,7 @@ async function moTrang(tab, t) {
   try {
     await tab.goto('about:blank');
     await tab.goto(`${goc}/#${t}`, { waitUntil: 'networkidle', timeout: CHO_TOI_DA });
-    await tab.waitForFunction(() => document.querySelector('main')?.innerText.trim() && !document.querySelector('main .xuong'), null, { timeout: CHO_TOI_DA });
+    await tab.waitForFunction(() => document.querySelector('main')?.innerText.trim() && !document.querySelector('main div.xuong'), null, { timeout: CHO_TOI_DA });
     await tab.waitForTimeout(600); // chờ hiệu ứng hiện dần chạy xong rồi mới đo tương phản
     return true;
   } catch (e) {

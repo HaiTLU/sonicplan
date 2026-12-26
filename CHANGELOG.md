@@ -29,6 +29,13 @@ Memory của PM chuyển từ ThangLong_KB sang kho second-brain (18/10/2026). C
 - Bản tin 8h có thêm một tin hỏi tối đa 5 việc quá hạn, mỗi việc một ngày đề nghị và nút Đồng ý, Xong, Bỏ; sáng sau hỏi các việc chưa hỏi trước, không bấm thì hạn giữ nguyên. Bản tin 17h chỉ nêu việc hôm nay và số việc quá hạn, hết việc hôm nay thì không gửi.
 - Sáng thứ Hai liệt kê việc mới vào Để sau, mỗi việc có nút Giữ kèm hạn và nút Bỏ; báo cáo tuần ghi số việc trong Để sau và số việc chưa có hạn mà quá 7 ngày không ai động tới.
 - Tin Telegram nêu nhiều việc: bấm nút của một việc thì chỉ gỡ nút của việc đó. Ngày ghi trên nút của tin cũ đã qua thì tính lại và nói rõ.
+- Xếp dự án cho việc mới theo thứ tự: tin nêu nguyên tên hoặc từ khóa của đúng một dự án; dự án của cuộc trò chuyện đó; cuối cùng mới tới tên AI đưa. Bỏ cách đoán theo từng tiếng của tên dự án. Sửa dự án của một việc bằng tay thì việc sau của cùng cuộc trò chuyện vào dự án đó.
+- Dự án ngừng nhận việc được (migration 0062, cột `du_an.ngung_luc`): việc và lịch sử cũ giữ nguyên, không nhận việc mới. Bấm ở ngăn Sửa của trang Dự án hoặc qua MCP.
+- Máy tự làm ba bước rồi báo, mỗi việc một nút Hoàn tác (PM chọn 26/12/2026): xếp dự án khi tạo việc; gộp tin của người khác vào việc đã có; đóng việc khi chính người nhờ nhắn riêng một câu xác nhận đã nhận, đã xong. Mỗi lần làm là một dòng ở bảng `de_xuat_tro_ly`, khóa mở đầu `may:`.
+- Tin báo việc mới mỗi giờ nêu dự án máy xếp và vì sao, cờ "có thể trùng", các tin đã gộp, việc đã đóng. Quá 10 dòng thì chia nhiều tin; trước đây việc thứ 16 trở đi không được báo.
+- Trang Trợ lý liệt kê việc máy đã tự làm và cuộc hẹn máy tự đóng trong 7 ngày, có nút Hoàn tác và Mở lại.
+- MCP thêm công cụ `sonicplan_sua_du_an` (tạo, đổi tên, từ khóa, ngừng, nhận việc lại; không xóa); `sonicplan_ds_du_an` trả thêm từ khóa và mốc ngừng.
+- Vai trò và phạm vi việc của người dùng lấy từ hồ sơ ở trang Ghi nhớ, không còn viết cứng ở bước soạn prompt và bước xếp luồng thư.
 - MCP: `sonicplan_ds_tin` trả kèm tệp của từng tin, thêm `co_tep` và `truoc_id` (lật trang). Đường mới `GET /nhan/mcp/tep/<id>` để hoalac và mr tải tệp đính kèm: mã chỉ nhận ở header Bearer, chỉ tệp của đúng tổ chức và tin chưa ẩn, có ghi nhật ký truy cập (PM duyệt 22/12/2026).
 - Trạm 1.5.3: lượt hỏi trạm Claude dừng theo hạn phòng chờ (trừ 5 giây, trần 5 phút) như Codex, để máy chủ bỏ lượt thì trạm nhả khe Claude, không chặn hỏi đáp và quét đề xuất.
 - Tách việc có dự phòng trạm Claude (thầy chọn 21/12/2026): Codex hỏng nhanh hoặc đang tạm dừng thì hỏi trạm Claude trước khi xuống khóa API và Workers AI.
