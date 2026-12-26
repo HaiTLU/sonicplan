@@ -1,6 +1,6 @@
 // Cuộc hẹn đã qua giờ (họp, gặp, dự, khám, sự kiện lấy từ Lịch) thì không còn gì để làm: bản tin và trợ lý không đưa lại (PM dặn 26/12/2026).
-// Luật nhận cuộc hẹn chặt có chủ đích: giấu nhầm một việc phải làm hại hơn bỏ sót một cuộc hẹn. Đo ngày 26/12/2026 trên 545 tên việc
-// đã có: nhận 69 việc có giờ và 11 việc không giờ, đều là cuộc hẹn; không nhận nhầm việc phải làm nào.
+// Luật nhận cuộc hẹn chặt có chủ đích: giấu nhầm một việc phải làm hại hơn bỏ sót một cuộc hẹn. Đo ngày 26/12/2026: số ở DECISIONS.md.
+// Tên là cuộc hẹn khi mở đầu bằng chữ hẹn (họp, gặp, dự...), các đoạn sau đó ngắn, và không có động từ việc, tên sản phẩm hay chữ chỉ hạn chót.
 
 import { KHONG_PHAI_SUA_DU_LIEU } from './nhat-ky-hanh-dong.js';
 import { congNgay, khungGio, ngayCoThat, ngayVN, sangUTC } from './tien-ich.js';
@@ -10,13 +10,13 @@ const dau = (mau) => new RegExp(`^(?:${mau})(?!${CHU})`, 'u');
 const tu = (mau) => new RegExp(`(?<!${CHU})(?:${mau})(?!${CHU})`, 'u');
 
 // Nhóm họp: phần sau không có động từ việc thì là cuộc hẹn.
-const HOP = dau('tham dự(?! thầu)|dự (?:họp|buổi|lễ|hội|liên hoan|tiệc|lớp|khai|sinh nhật|tọa đàm|toạ đàm|workshop)|họp|cuộc họp|lịch họp'
+const HOP = dau('tham dự(?! (?:đấu )?thầu| khảo sát| cuộc thi| giải)|dự (?:họp|buổi|lễ|hội|liên hoan|tiệc|lớp|khai|sinh nhật|tọa đàm|toạ đàm|workshop)|họp|cuộc họp|lịch (?:họp|làm việc với)'
   + '|tham gia (?:cuộc họp|họp|buổi|lớp|hội nghị|hội thảo|tọa đàm|toạ đàm|workshop|lễ|phỏng vấn)|invitation(?=\\s*:)');
 // Nhóm gặp: cả tên không có động từ việc mới là cuộc hẹn, vì "gặp", "đi", "lên" hay đứng đầu một việc phải làm.
 const DU = `dự(?! (?:án|toán|thảo|thầu|kiến|trù|phòng|báo|chi)(?!${CHU}))`; // dự họp, dự lễ; không phải dự án, dự toán
-const GAP = dau('hẹn gặp|gặp(?! (?:lỗi|sự cố|vấn đề|trục trặc|khó khăn|vướng mắc))|có mặt(?! bằng)|ăn (?:sáng|trưa|tối|cơm|cưới|tiệc)|tập (?:với|cùng|lúc|gym|luyện|yoga|bơi)|đón'
-  + '|tiếp (?:đoàn|khách|đối tác|anh|chị|thầy|cô)|lịch (?:hẹn|gặp|làm việc|khám)|đi (?:dự|họp|gặp|ăn|khám|tiêm|thăm|đón|công tác|tập|học|xe (?:cơ quan|trường))|(?:qua|đến|lên)(?=.* lúc \\d)'
-  + `|(?:qua|đến|lên) (?!lịch|dự |kế hoạch|danh sách|phương án|nội dung|báo|kịch|khung|bảng|đề|ý|chương|mẫu|đơn|bài|thư).*(?<!${CHU})(?:(?<!(?:phòng|tài liệu|biên bản) )họp|gặp|${DU}|ăn|chúc mừng|thăm|khám)`);
+const GAP = dau('hẹn gặp|gặp(?! (?:lỗi|sự cố|vấn đề|trục trặc|khó khăn|vướng mắc))|có mặt(?! bằng)|ăn (?:sáng|trưa|tối|cơm|cưới|tiệc)|tập (?:với|cùng|lúc|gym|luyện|yoga|bơi)|đón|(?:tái )?khám(?! phá)'
+  + '|tiếp (?:đoàn|khách|đối tác|anh|chị|thầy|cô)|lịch (?:hẹn|gặp|làm việc|khám)|đi (?:dự|họp|gặp|ăn|khám|tiêm|thăm|đón|công tác|tập|học|xe (?:cơ quan|trường))|(?:qua|đến|lên)(?=(?: \\S+){1,3} lúc \\d)'
+  + `|(?:qua|đến|lên) (?!lịch|dự |kế hoạch|danh sách|phương án|nội dung|báo|kịch|khung|bảng|đề|ý|chương|mẫu|đơn|bài|thư)(?:\\S+ ){0,4}(?:(?<!(?:phòng|tài liệu|biên bản) )họp|gặp|${DU}|ăn|chúc mừng|thăm|khám)`);
 // "Lên" hay đứng đầu việc soạn thảo (lên kinh phí, lên hồ sơ): theo sau phải là nơi chốn, động từ hẹn hoặc tên riêng mới là đi tới đó.
 const LEN_NOI = dau('lên (?:họp|gặp|ăn|thăm|khám|bộ(?! (?:hồ sơ|tài liệu|slide|câu hỏi|mẫu|ảnh|quy))|vụ|cục|sở|ubnd|ủy ban|uỷ ban|quận|phường|tỉnh|trường|khoa|phòng|ban|viện|trung tâm|công ty'
   + '|tầng|lầu|nhà|chỗ|quán|khách sạn|cơ quan|văn phòng|hội trường|hà nội|hòa lạc|hoà lạc)');
@@ -27,45 +27,86 @@ const SU_KIEN = dau('giao ban|hội nghị|hội thảo|tọa đàm|toạ đàm|
 
 const DONG_TU_VIEC = tu('nộp|lấy|k[ýí](?! kết)|gửi|trả|nhận|rút|mua|xin|photo|in|công chứng|chuẩn bị|soạn|lập|chốt|đăng ký|hoàn thành|hoàn thiện|thanh toán|bảo dưỡng|sửa'
   + '|(?<!trao )(?<!chuyển )đổi(?! mới)|duyệt|kiểm tra|rà soát|rà|tổng hợp|cập nhật|xác nhận|phản hồi|(?<!bài )báo(?! cáo)|nhắn|gọi|hỏi|nhờ|đặt|đưa|chuyển(?! đổi)|tìm|bổ sung|điền|đăng'
-  + '|theo dõi|xong|rồi|đóng|giao(?! ban| lưu)|lùi|dời|huỷ|hủy|mang|nhắc|(?<!lời )mời|thông báo');
+  + '|theo dõi|xong|rồi|đóng|giao(?! ban| lưu)|lùi|dời|huỷ|hủy|mang|nhắc|(?<!(?:lời|giấy|thư) )mời|thông báo');
 // Chỉ xét với nhóm gặp, vì tên cuộc họp hay có các chữ này ("Họp bố trí nhân sự"). Chừa "làm việc", người tên Thu, "Đào tạo", "vận tải".
 const DONG_TU_THEM = tu('viết|ghi|làm(?! việc)|xem|quyết toán|(?:hoàn|tạm) ứng|thanh l[ýí]|đối chiếu|đối soát|mượn|thuê|cài|lắp|tắt|dọn|xử l[ýí]|khắc phục|giải quyết|scan|chọn|bố trí|sắp xếp|chỉnh|so sánh|góp ý'
-  + '|cung cấp|liên hệ|tóm tắt|book|chụp ảnh|thu (?:tiền|học phí|phí|nợ|lại|hồi)|trình (?:hồ sơ|văn bản|k[ýí]|duyệt)|mở (?:tài khoản|lớp|thẻ|khóa|khoá)|kiểm (?:kê|đếm)|(?<!vận )tải|(?<!đào )(?<!sáng )tạo');
-// Ngay sau dấu câu là động từ việc ("Họp BGH: làm slide") thì là việc. "Họp viết hướng dẫn" vẫn là cuộc hẹn.
-const VIEC_SAU_DAU = new RegExp('(?:[:,;]\\s*(?:viết|ghi|làm(?! việc)|xem(?! xét)|đọc|(?:hoàn|tạm) ứng|tạo|tải|scan|thu (?:tiền|học phí|phí|quỹ)|bố trí|sắp xếp|dựng|tính|xử l[ýí]|dọn|thuê|book|chọn|quay|up|liên hệ|góp ý|tóm tắt'
-  + `|cài|chỉnh|dịch|cung cấp|so sánh|thiết kế|phân (?:ca|công)|nhập|thay|thêm|đánh giá|tra cứu|review|trình(?! (?:bày|diễn|độ)))|(?<!${CHU})và (?:viết|ghi|làm(?! việc)))(?!${CHU})`, 'u');
-const NHAN_VIEC = tu('chuẩn bị|soạn|nộp|gửi|làm|viết|in|đăng ký'); // chữ trong ngoặc vuông đầu tên: "[Chuẩn bị] Họp BGH"
-const MOC_HAN = 'trước|trc|truoc|(?<!ngắn )(?<!dài )(?<!trung )hạn(?: chót| cuối)?|muộn nhất|chậm nhất|không quá|deadline'; // chữ báo đây là hạn chót
+  + '|cung cấp|liên hệ|tóm tắt|book|chụp ảnh|thu (?:tiền|học phí|phí|nợ|lại|hồi)|trình (?:hồ sơ|văn bản|k[ýí]|duyệt)|mở (?:tài khoản|lớp|thẻ|khóa|khoá)|kiểm (?:kê|đếm|hàng)|(?<!vận )tải|(?<!đào )(?<!sáng )tạo');
+// Phần sau dấu câu hoặc chữ "và" hay là việc phải làm ("Họp BGH: làm slide", "Dự hội thảo và viết báo cáo"). Chỉ coi cả tên là cuộc hẹn khi phần đó
+// là nơi chốn, giờ giấc, người dự, việc cùng loại, tên dự án hoặc tên riêng (chữ viết tắt in hoa, hai chữ hoa liền nhau, một chữ hoa đứng cuối).
+const MOC_TACH = new RegExp(`[:,;]\\s*|\\s[-–]\\s+|(?<!${CHU})và\\s+`, 'gu');
+const TEN_RIENG = new RegExp(`^(?:\\p{Lu}[\\p{Lu}\\p{N}&]+(?!${CHU})|\\p{Lu}${CHU}*(?:\\s+\\p{Lu}|$))`, 'u');
+const VE_SAU_DUOC = dau('phòng|tầng|tại|ở|hội trường|sảnh|tòa|toà|nhà|khu|cơ sở|quán|khách sạn|link(?!.* cho )|zoom|online|trực tuyến|lúc|từ|khoảng|sáng|trưa|chiều|tối|ngày|mai|thứ|ca|buổi|kỳ|học kỳ|kh(?:óa|oá)(?= \\d)|với|cùng|có|gồm|cả'
+  + '|anh|chị|em|cô|chú|bác|thầy|ông|bà|bạn|đoàn|nhóm|khoa|ban(?! hành)|bộ môn|lớp|viện|trường|trung tâm|công ty|đối tác|khách|họp|gặp|ăn|dự (?:án|lễ|họp|buổi|tiệc|lớp|giờ)|đề án|thăm|chúc mừng|giao lưu|học|đào tạo|về');
+function coViecVeSau(ten) {
+  const t = ten === ten.toUpperCase() ? ten.toLowerCase() : ten; // tên gõ toàn chữ hoa thì không còn dấu hiệu tên riêng
+  return [...t.matchAll(MOC_TACH)].some((m) => {
+    const sau = t.slice(m.index + m[0].length);
+    const thuong = sau.toLowerCase();
+    return /^\p{L}/u.test(sau) && (DONG_TU_THEM.test(thuong) || !(TEN_RIENG.test(sau) || VE_SAU_DUOC.test(thuong)));
+  });
+}
+// Đoạn là chữ nằm giữa hai từ nối (với, tại, lúc, dấu phẩy...). Quanh cuộc hẹn chỉ có đoạn ngắn: người, đơn vị, nơi, giờ. Đoạn dài là có việc phải làm
+// chen vào ("Gặp cô Hoa thống nhất danh sách giảng viên"), nên không cần kể hết động từ. Sau chữ nói chủ đề thì dài bao nhiêu cũng được.
+const NOI = new RegExp(`[,;:()]|\\s[-–]\\s|(?<!${CHU})(?:với|cùng|và|tại|ở|trong|trên|vào|từ|đến|lúc|khoảng|tầm|sáng|trưa|chiều|tối|ngày|mai|hôm|thứ|buổi|cuối|theo|của|do|nhân|online|trực tuyến)(?!${CHU})`, 'gu');
+const CHU_DE = 'về|vv|v\\/v|bàn|trao đổi|trình bày';
+const SAU_CHU_DE = tu(`${CHU_DE}|để`);
+const coDoanDai = (duoi) => duoi.split(SAU_CHU_DE)[0].split(NOI).some((doan, i) => (doan.match(/\S+/g) || []).length > (i ? 5 : 4));
+// Tên sản phẩm phải làm ra, trừ khi cuộc hẹn là để bàn về nó: "Họp BGH slide tổng kết", "Đi công tác Nhật hồ sơ visa".
+const BAN_VE = tu(`${CHU_DE}|xem xét|thảo luận|góp ý|thẩm định|xét|chấm|nghiệm thu`);
+const SAN_PHAM = 'danh sách|kịch bản|slide|tài liệu|biên bản|hồ sơ|giấy mời|thư mời|backdrop|maket|poster|banner|giáo trình|kỷ yếu|minh chứng|bản (?:cuối|nháp|cứng|in|dịch|word|tiếng)';
+const coSanPham = (mau) => { const re = tu(mau); return (duoi) => re.test(duoi.split(BAN_VE)[0]); };
+const SAN_PHAM_HOP = coSanPham(SAN_PHAM);
+const SAN_PHAM_GAP = coSanPham(`${SAN_PHAM}|số liệu|báo cáo|kế hoạch|dự toán|kinh phí|nội dung|phương án|dự thảo|phân công|tiết mục|phông|quà|vé`); // tên cuộc họp hay có các chữ này
+const LICH_CA_KY = /^lịch .*(?:tháng|quý|tuần|kỳ|năm) (?:\d|này|tới|sau)/; // "Lịch họp tháng 1": bảng lịch phải lập, không phải một cuộc họp
+const NHAN_DUOC = /^(?:\[(?:gấp|khẩn|quan trọng|zalo|gmail|email|mail|thư|telegram|lịch)\]\s*)*$/; // nhãn khác hay là sản phẩm: "[Slide] Họp BGH"
+// Chữ báo đây là hạn chót. "Lần trước", "như tuần trước 9h" là chuyện đã qua, không phải hạn; "gặp trong tuần trước 17h thứ Sáu" thì là hạn.
+const MOC_HAN = `(?<!(?:lần|hôm|bữa|kỳ|buổi|đợt|như (?:tuần|tháng)) )(?:(?<!(?:tuần|tháng) )trước|trước(?=\\s*\\d))|trc|truoc|(?<!ngắn )(?<!dài )(?<!trung )hạn(?: chót| cuối)?|muộn nhất|chậm nhất|không quá|deadline`;
 const HAN_CHOT = tu(`${MOC_HAN}|đến kỳ|chưa`);
 
 export function laCuocHen(tieuDe) {
-  const [, nhan, ten] = /^((?:\[[^\]]*\]\s*)*)([^]*)$/.exec(String(tieuDe || '').normalize('NFC').trim());
+  const [, nhan, ten] = /^((?:\[[^\]]*\]\s*)*)([^]*)$/.exec(String(tieuDe || '').slice(0, 300).normalize('NFC').trim());
   const s = ten.toLowerCase();
-  if (!s || HAN_CHOT.test(`${nhan}${ten}`.toLowerCase()) || NHAN_VIEC.test(nhan.toLowerCase()) || VIEC_SAU_DAU.test(s)) return false;
+  if (!s || HAN_CHOT.test(`${nhan}${ten}`.toLowerCase()) || !NHAN_DUOC.test(nhan.toLowerCase()) || LICH_CA_KY.test(s)) return false;
+  if (!s.startsWith('invitation:') && coViecVeSau(ten)) return false; // sau "Invitation:" là tên sự kiện do Lịch ghi
   if (s.startsWith('lên ') && !LEN_NOI.test(s) && !LEN_TEN_RIENG.test(ten)) return false;
   const hop = HOP.exec(s);
-  if (hop) return !DONG_TU_VIEC.test(s.slice(hop[0].length));
-  if (SU_KIEN.test(s)) return !/[,;:]| - /.test(s) && !DONG_TU_VIEC.test(s) && !DONG_TU_THEM.test(s);
-  const gap = GAP.exec(s);
-  // Nhánh "qua, đến, lên" khớp tới tận từ khóa cuối, nên phải xét cả đoạn giữa ("Lên cơ quan làm slide họp").
-  return Boolean(gap) && !DONG_TU_VIEC.test(s) && !DONG_TU_THEM.test(/^(?:qua|đến|lên) /.test(s) ? s : s.slice(gap[0].length));
+  if (hop) return !DONG_TU_VIEC.test(s.slice(hop[0].length)) && !SAN_PHAM_HOP(s.slice(hop[0].length));
+  const suKien = SU_KIEN.exec(s);
+  const mo = suKien || GAP.exec(s);
+  const duoi = mo && s.slice(mo[0].length);
+  if (!mo || coDoanDai(duoi) || SAN_PHAM_GAP(duoi) || DONG_TU_VIEC.test(s) || DONG_TU_THEM.test(s)) return false; // xét cả tên: "Lên cơ quan làm slide họp"
+  return !suKien || !/[,;:]| - /.test(s);
 }
 
-// Tin gốc ghi "trước 17h" (hay "chậm nhất 17h", "hạn: 5h chiều") mà giờ hẹn là 17:00 thì đó là hạn chót, không phải giờ diễn ra. Việc chỉ ghi buổi thì xét "trước chiều nay".
-const SAU_MOC = `(?<!${CHU})(?:${MOC_HAN})(?:\\s*:\\s*|\\s+)(?:(?:là|vào|lúc|khoảng|tầm|buổi|cuối)\\s+)*`;
-const GIO_VIET = '(\\d{1,2})\\s*(?:(?:h|g|giờ)(?!\\p{L})|:\\d|\\.(?:00|15|30|45)(?![.\\d]))';
-const HAN_THEO_GIO = new RegExp(`(?<!(?:có mặt|tập trung) )${SAU_MOC}${GIO_VIET}`, 'gu'); // "có mặt trước 8h" là dặn đến sớm
-const GIO_TRONG_TIN = new RegExp(`(?<![\\d.,:/])${GIO_VIET}`, 'gu');
+// Tin gốc ghi "trước 17h" (hay "chậm nhất 17h", "hạn chiều nay 17h", "17h hết hạn") mà giờ hẹn là 17:00 thì đó là hạn chót, không phải giờ diễn ra.
+// Việc chỉ ghi buổi thì xét "trước chiều nay".
+const DEM = '(?:là|giờ nghỉ|vào|lúc|khoảng|tầm|buổi|cuối|sáng|trưa|chiều|tối|nay|mai|hôm|ngày|thứ (?:\\d|hai|ba|tư|năm|sáu|bảy)|chủ nhật|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?)\\s+';
+const SAU_MOC = `(?<!${CHU})(?:${MOC_HAN}|cham nhat|muon nhat|han(?: chot)?|(?:khong|ko|k) qu[áa]|dl|(?:đến|tới) hết|từ giờ (?:đến|tới))(?:\\s*:\\s*|\\s+)(?:${DEM})*`;
+const GIO_VIET = '(\\d{1,2})\\s*(?:(?:h|g|giờ)(?!\\p{L})|:\\d|\\.(?:00|15|30|45)(?![.\\d])|(?:rưỡi\\s+)?(?:sáng|trưa|chiều|tối)(?!\\p{L}))';
+const HAN_THEO_GIO = new RegExp(`(?<!(?:có mặt|tập trung) )${SAU_MOC}${GIO_VIET}|(?<![\\d.,:/])${GIO_VIET}\\d{0,2}\\s*(?:là\\s+)?(?:hết hạn|hạn|chốt|deadline)(?!${CHU})`, 'gu'); // "có mặt trước 8h" là dặn đến sớm
+// Giờ đứng liền chữ hẹn ("họp nhóm lúc 14h", "14h chiều mai họp") mới là giờ diễn ra. "Trước 17h nhé, 17h cô ấy về" chỉ nói lý do của hạn.
+const CHU_HEN = '(?:họp|gặp|dự|hẹn|khám|ăn|khai mạc|khai giảng|bế giảng|phỏng vấn|làm việc)';
+const HEN_DUNG_GIO = new RegExp(`(?<!${CHU})${CHU_HEN}(?:\\s+(?!(?:trước|trc|truoc|sau|đến|tới|từ|hạn|han|xong|khoảng|tầm|trong|mất|chậm|cham|muộn|muon|không|khong|ko|k|quá|dl|deadline)(?!${CHU}))\\p{L}+){0,5}\\s+${GIO_VIET}`
+  + `|(?<![\\d.,:/])${GIO_VIET}\\d{0,2}(?:\\s+(?:sáng|trưa|chiều|tối|nay|mai|hôm|ngày))*\\s+${CHU_HEN}(?!${CHU})`, 'gu');
+// "Trước 14h" gắn với chính cuộc hẹn ("gặp cô Hoa trước 14h", "trước 14h anh gặp cô Hoa") thì là hạn, dù tin còn nói 14h có việc khác ("cô ấy họp lúc 14h").
+const HEN_LIEN_TRUOC = new RegExp(`(?<!${CHU})(?:họp|gặp|dự|hẹn|khám|phỏng vấn|làm việc|qua|lên|ghé|sang)(?!${CHU})\\D*$`, 'u');
+const HEN_LIEN_SAU = new RegExp(`^\\d{0,2}\\s+(?:\\p{L}+\\s+){0,3}${CHU_HEN}(?!${CHU})`, 'u');
+function ganVoiHen(chu, m) {
+  const truoc = chu.slice(Math.max(0, m.index - 200), m.index).split(/[,.;!?\n]/).pop();
+  const lien = HEN_LIEN_TRUOC.exec(truoc);
+  return lien ? !DONG_TU_VIEC.test(lien[0]) : HEN_LIEN_SAU.test(chu.slice(m.index + m[0].length)) && !DONG_TU_VIEC.test(truoc);
+}
 const HAN_THEO_BUOI = { sang: new RegExp(`${SAU_MOC}(?:sáng|trưa)(?!${CHU})`, 'u'), chieu: new RegExp(`${SAU_MOC}(?:chiều|tối)(?!${CHU})`, 'u') };
 const chuTin = (tinGoc) => String(tinGoc || '').normalize('NFC').toLowerCase();
 
 export function gioLaHanChot(tinGoc, gioHen) {
   if (!tinGoc || !gioHen) return false;
   const gio = Number(String(gioHen).slice(0, 2));
-  const dem = (mau) => [...chuTin(tinGoc).matchAll(mau)].filter(([, so]) => Number(so) === gio || (Number(so) <= 12 && Number(so) % 12 === gio % 12)).length;
-  const han = dem(HAN_THEO_GIO);
-  // Tin còn nhắc giờ đó mà không kèm chữ "trước" ("họp lúc 14h, gửi tài liệu trước 14h") thì đó là giờ diễn ra.
-  return han > 0 && dem(GIO_TRONG_TIN) <= han;
+  const cungGio = (so) => so === gio || (so <= 12 && so % 12 === gio % 12);
+  const chu = chuTin(tinGoc);
+  const choNhac = (mau) => [...chu.matchAll(mau)].filter((m) => cungGio(Number(m[1] ?? m[2])));
+  const han = choNhac(HAN_THEO_GIO);
+  return han.some((m) => ganVoiHen(chu, m)) || (han.length > 0 && choNhac(HEN_DUNG_GIO).length === 0);
 }
 const laHanChot = (v) => (v.gio_hen ? gioLaHanChot(v.tin_goc, v.gio_hen) : Boolean(HAN_THEO_BUOI[v.buoi]?.test(chuTin(v.tin_goc))));
 
@@ -81,6 +122,9 @@ function hetLuc(v) {
   return v.buoi === 'ca_ngay' || LA_LICH.has(v.nguon) ? sangUTC(congNgay(v.han_ngay, 1), '00:00').getTime() : null;
 }
 
+// Việc này là một cuộc hẹn, đã qua hay chưa.
+export const laHen = (v) => LA_LICH.has(v.nguon) || (!AI_LO.has(v.nhom) && laCuocHen(v.tieu_de) && !laHanChot(v));
+
 // v cần các cột của COT_HEN. choGio: chờ thêm mấy giờ sau khi kết thúc.
 export function henDaQua(v, bayGio, choGio = 0) {
   const het = hetLuc(v);
@@ -89,23 +133,27 @@ export function henDaQua(v, bayGio, choGio = 0) {
   if (v.giao_cho && v.hoi_lai_ngay && (v.hoi_lai_nhac || '') <= v.hoi_lai_ngay) return false; // còn hẹn hỏi lại, như CON_HEN_HOI ở viec-giao.js
   if (v.tao_luc && Date.parse(v.tao_luc) > het + 3 * GIO_MS) return false; // tạo sau giờ hẹn đã lâu: nhiều khả năng máy đọc nhầm ngày
   if (v.mo_lai_luc && Date.parse(v.mo_lai_luc) > het) return false; // người dùng mở lại hoặc tự kéo sang ngày này sau giờ hẹn: còn việc phải làm
-  return LA_LICH.has(v.nguon) || (!AI_LO.has(v.nhom) && laCuocHen(v.tieu_de) && !laHanChot(v));
+  return laHen(v);
 }
 
-// Cột và bảng cho henDaQua. Tin gốc chỉ cần khi việc có giờ hoặc buổi, cắt ngắn để không kéo cả thư dài.
+// Cột và bảng cho henDaQua. Tin gốc gồm tin sinh ra việc và tin gần nhất làm đổi hạn, chỉ cần khi việc có giờ hoặc buổi, cắt ngắn để không kéo cả thư dài.
 export const COT_HEN = `v.id, v.tieu_de, v.han_ngay, v.gio_hen, v.buoi, v.nguon, v.nhom, v.viec_cha_id, v.giao_cho, v.hoi_lai_ngay, v.hoi_lai_nhac, v.tao_luc,
-  CASE WHEN v.gio_hen IS NOT NULL OR v.buoi IN ('sang', 'chieu') THEN substr(t.noi_dung, 1, 4000) END AS tin_goc, ml.luc AS mo_lai_luc`;
-// Lần người dùng mở lại hoặc đổi hạn gom một lượt cho mọi việc: viec_su_kien không có chỉ mục theo việc, hỏi riêng từng việc là đọc cả bảng mỗi lần.
+  CASE WHEN v.gio_hen IS NOT NULL OR v.buoi IN ('sang', 'chieu') THEN substr(COALESCE(t.noi_dung, ''), 1, 4000) || char(10) || substr(COALESCE(td.noi_dung, ''), 1, 4000) END AS tin_goc,
+  ml.luc AS mo_lai_luc`;
+// Lịch sử gom một lượt cho mọi việc: viec_su_kien không có chỉ mục theo việc, hỏi riêng từng việc là đọc cả bảng mỗi lần. Chỉ lần kéo hạn về sau
+// ("2026-12-24 -> 2026-12-26") mới là còn việc phải làm; sửa lại cho đúng ngày giờ đã diễn ra thì không.
 export const TU_VIEC = `viec v LEFT JOIN tin_nhan t ON t.id = v.tin_nhan_id AND t.to_chuc_id = v.to_chuc_id
-  LEFT JOIN (SELECT e.to_chuc_id AS tc, e.viec_id, MAX(e.luc) AS luc FROM viec_su_kien e WHERE e.loai = 'mo_lai' OR (e.loai = 'sua_han' AND ${KHONG_PHAI_SUA_DU_LIEU})
-    GROUP BY e.to_chuc_id, e.viec_id) ml ON ml.tc = v.to_chuc_id AND ml.viec_id = v.id`;
+  LEFT JOIN (SELECT e.to_chuc_id AS tc, e.viec_id, MAX(CASE WHEN e.loai <> 'doi_han' THEN e.luc END) AS luc, MAX(CASE WHEN e.loai = 'doi_han' THEN e.tin_nhan_id END) AS tin_doi
+    FROM viec_su_kien e WHERE e.loai IN ('mo_lai', 'doi_han') OR (e.loai = 'sua_han' AND ${KHONG_PHAI_SUA_DU_LIEU} AND substr(e.noi_dung, 1, 10) < substr(e.noi_dung, -10))
+    GROUP BY e.to_chuc_id, e.viec_id) ml ON ml.tc = v.to_chuc_id AND ml.viec_id = v.id
+  LEFT JOIN tin_nhan td ON td.id = ml.tin_doi AND td.to_chuc_id = v.to_chuc_id`;
 
 // Thứ tự đọc: việc hôm nay, việc trễ (có sao trước, rồi mới trễ trước), việc sắp tới, việc chưa có hạn. Danh sách có giới hạn dòng thì xếp trước rồi mới cắt.
 export function xepDeDoc(viec, homNay) {
   const nhom = (v) => (!v.han_ngay ? 3 : v.han_ngay === homNay ? 0 : v.han_ngay < homNay ? 1 : 2);
-  return [...viec].sort((a, b) => nhom(a) - nhom(b) || (nhom(a) === 1
-    ? Number(Boolean(b.sao)) - Number(Boolean(a.sao)) || b.han_ngay.localeCompare(a.han_ngay)
-    : (a.han_ngay || '').localeCompare(b.han_ngay || '') || (a.gio_hen || '99').localeCompare(b.gio_hen || '99')));
+  return [...viec].sort((a, b) => nhom(a) - nhom(b)
+    || (nhom(a) === 1 ? Number(Boolean(b.sao)) - Number(Boolean(a.sao)) || b.han_ngay.localeCompare(a.han_ngay) : (a.han_ngay || '').localeCompare(b.han_ngay || ''))
+    || (a.gio_hen || '99').localeCompare(b.gio_hen || '99') || b.id - a.id);
 }
 // Việc đang mở của một tổ chức theo thứ tự đọc, đã bỏ cuộc hẹn đã qua giờ. them: cột cần thêm, ví dụ "v.uu_tien".
 export async function docViecMo(env, tc, bayGio, them = '') {
