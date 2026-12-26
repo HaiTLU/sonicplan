@@ -30,6 +30,12 @@ test('chọn dự án: tin nhắc hai dự án thì tên không quyết được
   assert.deepEqual(chonDuAn(DA, 'Cá nhân', tin), { id: 3, cach: 'ai' });
 });
 
+test('chọn dự án: dự án đã ngừng không nhận việc theo cách nào; nó và một dự án đang dùng cùng được nhắc tên thì lấy dự án đang dùng', () => {
+  const ngung = DA.map((d) => (d.id === 2 ? { ...d, ngung_luc: '2026-01-01' } : d));
+  assert.equal(chonDuAn(ngung, 'Kho sách mới', 'Gửi báo giá Minh Long', 2).id, null);
+  assert.deepEqual(chonDuAn(ngung, null, 'So báo giá Minh Long với bản khaosat'), { id: 1, cach: 'ten' });
+});
+
 test('chọn dự án: từ khóa phải khớp nguyên cụm, không đoán theo từng tiếng', () => {
   assert.equal(chonDuAn(DA, null, 'Bác Long gửi bản vẽ').id, null);
   assert.equal(chonDuAn(DA, null, 'Khảo sát sinh viên năm nhất').id, null);
@@ -161,9 +167,9 @@ test('ngừng dự án: việc cũ giữ nguyên, không đưa cho AI, không nh
   assert.deepEqual(await suaDuAn(m.env, 't', 2, { ngung: true }), {});
   const da = () => m.db.prepare('SELECT ngung_luc FROM du_an WHERE id = 2').get().ngung_luc;
   assert.ok(da());
-  const luc1 = da();
+  m.db.exec("UPDATE du_an SET ngung_luc = '2026-01-01T00:00:00.000Z' WHERE id = 2");
   await suaDuAn(m.env, 't', 2, { ngung: true });
-  assert.equal(da(), luc1, 'ngừng lần hai giữ mốc cũ');
+  assert.equal(da(), '2026-01-01T00:00:00.000Z', 'ngừng lần hai giữ mốc cũ');
   assert.equal(m.db.prepare('SELECT du_an_id FROM viec WHERE id = ?').get(cu).du_an_id, 2, 'việc cũ vẫn thuộc dự án');
   assert.equal((await dsDuAnKemSo(m.env, 't')).find((d) => d.id === 2).dang_mo, 1, 'vẫn đếm và hiện ở trang Dự án');
   assert.deepEqual((await docDuAn(m.env, 't')).map((d) => [d.id, Boolean(d.ngung_luc)]), [[1, false], [2, true]]);

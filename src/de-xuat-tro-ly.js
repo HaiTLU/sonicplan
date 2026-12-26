@@ -19,7 +19,7 @@ import { baoToChucNut, doiHanViec } from './telegram.js';
 import { docTichHop } from './tich-hop.js';
 import { cat, chuanHoa, congNgay, doGiong, gioVN, ngayCoThat, ngayVN } from './tien-ich.js';
 import { NGUONG_TRUNG, NGUONG_TRUNG_CUNG_NGUON, themViec } from './viec.js';
-import { COT_HEN, gioLaHanChot, henDaQua, KHONG_DE_SAU, laCuocHen, MAY_DONG_HEN, TU_VIEC } from './viec-qua-gio.js';
+import { boGhiHanChot, COT_HEN, ghiHanChot, gioLaHanChot, henDaQua, KHONG_DE_SAU, laCuocHen, MAY_DONG_HEN, TU_VIEC } from './viec-qua-gio.js';
 
 export const LOAI_DE_XUAT = {
   nhap_tra_loi: 'Soạn nháp trả lời',
@@ -469,6 +469,7 @@ const HOAN_TAC = {
         .bind(d.viec_id, tc, ...d.cu, bayGio, ...d.da_doi).run();
       if (kq.meta?.changes) await env.CSDL.prepare('DELETE FROM nhac_da_gui WHERE viec_id = ?1').bind(d.viec_id).run();
     }
+    if (d.dong_han) await (d.dong_han === 'bo' ? ghiHanChot : boGhiHanChot)(env, tc, d.viec_id);
     await themViec(env, tc, d.moi, { tinNhanId: d.tin_nhan_id, boQuaTrung: true, duAnId: d.du_an_id ?? null, duAnCach: d.du_an_cach ?? null, nguon: d.nguon });
     return `Đã tách thành việc riêng: ${cat(d.moi.tieu_de, 80)}.`;
   },

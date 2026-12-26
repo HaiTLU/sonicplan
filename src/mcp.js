@@ -175,7 +175,7 @@ async function suaDuAnMcp(env, tc, a) {
   const tao = a.id === undefined;
   const id = Number(a.id);
   if (!tao && !Number.isInteger(id)) return { loi: 'Thiếu id dự án.' };
-  const than = chon(a, tao ? ['ten', 'tu_khoa'] : ['ten', 'tu_khoa', 'ngung']);
+  const than = chon(a, ['ten', 'tu_khoa', 'ngung']); // tạo mới thì ngung bị bỏ qua
   const r = tao ? await taoDuAn(env, tc, than) : await suaDuAn(env, tc, id, than);
   if (r.loi) return { loi: r.loi };
   await ghiTinHieu(env, tc, 'mcp', tao ? `Tạo dự án: ${than.ten.slice(0, 60)}` : `Sửa dự án #${id}`);

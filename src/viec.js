@@ -16,7 +16,7 @@ import { chonDuAn, docDuAn, ghiSuKien } from './du-an.js';
 import { moTaViec, taoThongBao } from './thong-bao.js';
 import { TOI_DA_MOI_LUOT as TOI_DA_HOI, taoCauHoi, taoCauHoiThem } from './hoi-y-kien.js';
 import { cauXacNhan, dongViecMay, ghiMayGop, ghiMayXepDuAn, hopTenViec } from './may-tu-lam.js';
-import { boGhiHanChot, COT_HEN, docViecMo, GHI_HAN_CHOT, henDaQua, laCuocHen, laHanChot, laHen, TU_VIEC } from './viec-qua-gio.js';
+import { boGhiHanChot, COT_HEN, docViecMo, GHI_HAN_CHOT, ghiHanChot, henDaQua, laCuocHen, laHanChot, laHen, TU_VIEC } from './viec-qua-gio.js';
 
 // Tiêu đề giống từ 80% với một việc đang mở trong 60 ngày (hoặc vừa xong 3 ngày) thì coi là trùng.
 export const NGUONG_TRUNG = 0.8;
@@ -283,7 +283,7 @@ export async function themViec(env, toChucId, viec, { tinNhanId = null, boQuaTru
     }
     if (trung) {
       if (viec.hen_ro) await boGhiHanChot(env, toChucId, trung.id);
-      if (viec.han_chot) await env.CSDL.prepare(`UPDATE viec SET ghi_chu = COALESCE(ghi_chu || char(10), '') || ?3 WHERE id = ?1 AND to_chuc_id = ?2 AND COALESCE(ghi_chu, '') NOT LIKE '%[Hạn chót]%'`).bind(trung.id, toChucId, GHI_HAN_CHOT).run();
+      if (viec.han_chot) await ghiHanChot(env, toChucId, trung.id);
       // Tin sau đổi hạn hoặc giờ ("dời sang thứ 6", "chuyển 15h") thì cập nhật việc cũ, không để hạn mới bị bỏ.
       const doi = doiHanKhiTrung(trung, viec, ngayVN(), hanRo);
       if (doi) {

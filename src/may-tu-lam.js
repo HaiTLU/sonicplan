@@ -65,14 +65,16 @@ export async function ghiMayXepDuAn(env, tc, viecId, tieuDe, duAnId, cach) {
   if (da) await cauGhiMay(env, tc, { loai: 'may_xep_du_an', viecId, tieuDe: `Xếp "${tieuDe}" vào dự án ${da.ten} (${VI_SAO_DU_AN[cach]})`, duLieu: { viec: tieuDe, du_an_id: duAnId, du_an: da.ten, cach } }, new Date().toISOString()).run();
 }
 
-// trung: việc giữ lại. viec: việc đáng lẽ được tạo, giữ đủ để tạo lại khi hoàn tác. doi: hạn, giờ mới mà tin này đã đặt cho việc giữ lại.
+// trung: việc giữ lại, đọc trước khi gộp. viec: việc đáng lẽ được tạo, giữ đủ để tạo lại khi hoàn tác. doi: hạn, giờ mới mà tin này đã đặt cho việc giữ lại.
+// dong_han: tin này làm mất ("bo") hay thêm ("them") dòng ghi hạn chót của việc giữ lại.
 export async function ghiMayGop(env, tc, trung, viec, { nguoi, doi, tinNhanId, duAnId, duAnCach, nguon }) {
   const ten = nguoi === 'Tôi' ? 'anh' : tenHien(nguoi) || 'không rõ';
+  const dongHan = viec.hen_ro && trung.han_chot ? 'bo' : viec.han_chot && !trung.han_chot ? 'them' : null;
   const moi = Object.fromEntries(['tieu_de', 'ghi_chu', 'han_ngay', 'gio_hen', 'buoi', 'nhom', 'uu_tien', 'han_chot'].filter((c) => viec[c]).map((c) => [c, viec[c]]));
   await cauGhiMay(env, tc, {
     loai: 'may_gop', viecId: trung.id,
     tieuDe: trung.trang_thai === 'xong' ? `Không thêm việc từ tin của ${ten}, vì "${trung.tieu_de}" vừa xong` : `Gộp tin của ${ten} vào việc "${trung.tieu_de}"`,
-    duLieu: { viec: trung.tieu_de, moi, tin_nhan_id: tinNhanId, du_an_id: duAnId, du_an_cach: duAnCach, nguon, ...(doi ? { cu: [trung.han_ngay, trung.gio_hen, trung.buoi], da_doi: [doi.han_ngay, doi.gio_hen, doi.buoi ?? null] } : {}) },
+    duLieu: { viec: trung.tieu_de, moi, tin_nhan_id: tinNhanId, du_an_id: duAnId, du_an_cach: duAnCach, nguon, ...(dongHan ? { dong_han: dongHan } : {}), ...(doi ? { cu: [trung.han_ngay, trung.gio_hen, trung.buoi], da_doi: [doi.han_ngay, doi.gio_hen, doi.buoi ?? null] } : {}) },
   }, new Date().toISOString()).run();
 }
 

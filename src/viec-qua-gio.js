@@ -180,6 +180,9 @@ export const laHanChot = (v) => Boolean(v.han_chot) || (v.gio_hen ? gioLaHanChot
 // Tin không rõ là giờ gì cũng được ghi, nên lời ghi không khẳng định tin có nêu hạn.
 export const GHI_HAN_CHOT = '[Hạn chót] Tin nhắn không nói rõ đây là giờ hẹn nên coi là hạn phải xong.';
 // Tin sau nói rõ giờ hẹn thì gỡ dòng máy đã ghi, không đụng tới chữ người dùng tự ghi.
+export const ghiHanChot = (env, tc, id) => env.CSDL.prepare(
+  "UPDATE viec SET ghi_chu = COALESCE(ghi_chu || char(10), '') || ?3 WHERE id = ?1 AND to_chuc_id = ?2 AND COALESCE(ghi_chu, '') NOT LIKE '%[Hạn chót]%'",
+).bind(id, tc, GHI_HAN_CHOT).run();
 export async function boGhiHanChot(env, tc, id) {
   const { ghi_chu } = await env.CSDL.prepare('SELECT ghi_chu FROM viec WHERE id = ?1 AND to_chuc_id = ?2').bind(id, tc).first() || {};
   const moi = String(ghi_chu || '').split('\n').filter((d) => !d.startsWith('[Hạn chót] Tin nhắn ')).join('\n');
