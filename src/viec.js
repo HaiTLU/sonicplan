@@ -12,6 +12,7 @@ import { baoSuKien, dangViecMoi, docTichHop } from './tich-hop.js';
 import { boSungHan, docNgayGio, ngayChoGio } from './ngay-viet.js';
 import { cat, chuanHoa, doGiong, khungGio, lucVN, ngayVN } from './tien-ich.js';
 import { chonDuAn, docDuAn, ghiSuKien } from './du-an.js';
+import { COT_HEN, henDaQua, TU_VIEC } from './viec-qua-gio.js';
 import { moTaViec, taoThongBao } from './thong-bao.js';
 import { TOI_DA_MOI_LUOT as TOI_DA_HOI, taoCauHoi, taoCauHoiThem } from './hoi-y-kien.js';
 
@@ -115,12 +116,13 @@ export function trungHet(cu, moi) {
     && khop(cu.gio_hen, moi.gio_hen) && khop(cu.buoi, moi.buoi) && !cu.sao && !cu.giao_cho && !cu.viec_cha_id && !['lich', 'lich_tlu'].includes(cu.nguon);
 }
 
-// Việc vừa xong mà tin hẹn một lúc muộn hơn cả hạn cũ lẫn lúc bấm xong thì là lần khác (họp tuần này xong, tin báo họp tuần sau), không phải tin nhắc lại.
+// Việc vừa xong, hoặc cuộc hẹn đã qua giờ, mà tin hẹn một lúc muộn hơn cả hạn cũ lẫn lúc bấm xong thì là lần khác (họp tuần này xong, tin báo họp tuần sau),
+// không phải tin nhắc lại.
 function laLanKhac(cu, moi, hanRo) {
   const gio = khungGio(moi)?.bat_dau || ''; // giờ hẹn, hoặc giờ đầu buổi
-  if (cu.trang_thai !== 'xong' || !moi.han_ngay || !(hanRo || gio)) return false;
+  if (!moi.han_ngay || !(hanRo || gio) || !(cu.trang_thai === 'xong' || henDaQua(cu, new Date().toISOString()))) return false;
   const luc = `${moi.han_ngay} ${gio}`;
-  return luc > `${cu.han_ngay || ''} ${khungGio(cu)?.bat_dau || '99'}` && luc > lucVN(cu.xong_luc).replace(/^\D+/, '');
+  return luc > `${cu.han_ngay || ''} ${khungGio(cu)?.bat_dau || '99'}` && !(cu.xong_luc && luc <= lucVN(cu.xong_luc).replace(/^\D+/, ''));
 }
 
 // Việc đang mở giống nhất nằm trong vùng nghi trùng. Trả { ...viec, diem } hoặc null.
@@ -140,8 +142,8 @@ export function timNghiTrung(tieuDe, cacViec, cungNguon = null, duAnId = null) {
 // Việc đang mở trong 60 ngày và việc vừa xong 3 ngày, kèm khóa nguồn của tin đang xét, để so trùng.
 async function docUngVienTrung(env, toChucId, tinNhanId) {
   const { results } = await env.CSDL.prepare(
-    `SELECT v.id, v.tieu_de, v.han_ngay, v.gio_hen, v.buoi, v.trang_thai, v.du_an_id, v.sao, v.giao_cho, v.viec_cha_id, v.nguon, v.xong_luc, COALESCE(NULLIF(t.nhom, ''), NULLIF(t.tieu_de, ''), t.nguoi_gui) AS nguon_khoa
-     FROM viec v LEFT JOIN tin_nhan t ON t.id = v.tin_nhan_id
+    `SELECT ${COT_HEN}, v.trang_thai, v.du_an_id, v.sao, v.xong_luc, COALESCE(NULLIF(t.nhom, ''), NULLIF(t.tieu_de, ''), t.nguoi_gui) AS nguon_khoa
+     FROM ${TU_VIEC}
      WHERE v.to_chuc_id = ?1 AND ((v.trang_thai = 'mo' AND v.tao_luc >= ?2) OR (v.trang_thai = 'xong' AND v.xong_luc >= ?3))`,
   ).bind(toChucId, new Date(Date.now() - 60 * 86400000).toISOString(), new Date(Date.now() - 3 * 86400000).toISOString()).all();
   const tinGoc = tinNhanId

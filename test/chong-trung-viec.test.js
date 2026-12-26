@@ -88,6 +88,21 @@ test('việc vừa xong mà tin nêu lần sau (ngày muộn hơn, hoặc giờ 
   assert.equal(await thu({ han: congNgay(homNay, -9), xong: xongHomQua }, { han_ngay: congNgay(homNay, -4) }), true, 'ngày trong tin trước lúc làm xong');
 });
 
+test('cuộc hẹn đã qua giờ mà chưa bấm xong: tin hẹn lần sau thành việc mới, không kéo cuộc hẹn cũ sang', async () => {
+  const thu = async (moi, tuyChon) => {
+    const { db, env } = moiTruong();
+    const id = themSan(db, 'Gặp anh Bình', { taoLuc: ngayTruoc(12) });
+    db.prepare("UPDATE viec SET han_ngay = ?, gio_hen = '09:00' WHERE id = ?").run(congNgay(ngayVN(), -8), id);
+    const r = await themViec(env, 'tc1', { tieu_de: 'Gặp anh Bình', ...moi }, tuyChon);
+    const cu = db.prepare('SELECT han_ngay, gio_hen FROM viec WHERE id = ?').get(id);
+    assert.deepEqual({ ...cu }, { han_ngay: congNgay(ngayVN(), -8), gio_hen: '09:00' }, 'cuộc hẹn cũ giữ nguyên ngày giờ');
+    return r.trung;
+  };
+  assert.equal(await thu({ han_ngay: congNgay(ngayVN(), 2), buoi: 'chieu' }, { hanRo: true }), false);
+  assert.equal(await thu({ han_ngay: congNgay(ngayVN(), 1), gio_hen: '10:00' }, { hanRo: false }), false);
+  assert.equal(await thu({ han_ngay: ngayVN() }, { hanRo: false }), true, 'tin không nói lúc nào thì vẫn là nhắc lại');
+});
+
 test('tin nhắc lại không nói ngày thì giữ hạn cũ và để lại dấu; tin nói ngày mới thì đổi hạn', async () => {
   const thu = async (cu, moi, tuyChon) => {
     const { db, env } = moiTruong();
