@@ -25,7 +25,7 @@ const NOI_KHOANG = /^\s*(?:-|đến|tới|den|toi)\s*$/;
 
 const NGAY_DAU = new RegExp(`^(?:[\\s(]*${NGAY}${HET})+`, 'u');
 const NGAY_GIUA = new RegExp(`(?<!\\p{L})${NGAY}${HET}`, 'u');
-const BUOI_SAU = new RegExp(`^([\\s,;:(-]*)(${TEN_BUOI})${HET}`, 'u');
+const BUOI_SAU = new RegExp(`^((?:['’′]|\\s?(?:p|ph|phút|phut)${HET})?[\\s,;:(-]*)(${TEN_BUOI})${HET}`, 'u');
 const BUOI_CUOI = new RegExp(`(?<!\\p{L})(?:${TEN_BUOI})${HET}`, 'gu');
 const CO_SANG = new RegExp(`(?<!\\p{L})(?:buổi sáng|buoi sang|(?:sáng|sang)\\s+${NGAY})${HET}`, 'u');
 const HET_CAU = /[!?\n]|\.(?!\d)/;
@@ -49,6 +49,7 @@ function docBuoi(t, dau, ten) {
   const ngay = sau.match(NGAY_DAU);
   if (BUOI[ten] === 'sang' && /^ (?:kiến|tạo|lập|tác|chế|kien|tao|lap|tac|che)(?!\p{L})/u.test(sau)) return null;
   if (BUOI[ten] === 'toi' && /^ (?:đa|thiểu|ưu|giản|da|thieu|uu|gian)(?!\p{L})/u.test(sau)) return null;
+  if (ten === 'toi' && /^ (?:phong|nha|cho|truong|khoa|tang|hoi truong|van phong|co quan|ben|day|cong|san)(?!\p{L})/u.test(sau)) return null; // "toi phong em": tới phòng
   if (!ngay && KHONG_DAU.includes(ten) && coDau(t)) return null;
   if (!ngay && ten === 'sáng' && /(?<!\p{L})(?:anh|em|chú|bác|ông|thầy|cậu|bạn) $/u.test(t.slice(Math.max(0, dau - 6), dau))) return null;
   return { ten: BUOI[ten], ngay: Boolean(ngay), qua: / qua$/.test(ngay?.[0] || ''), mo: !ngay && KHONG_DAU.includes(ten), cuoi: dau + ten.length };
@@ -59,13 +60,16 @@ function buoiSau(t, moc, ke) {
   const m = t.slice(moc.cuoi, moc.cuoi + 60).match(BUOI_SAU);
   const b = m && docBuoi(t, moc.cuoi + m[1].length, m[2]);
   if (!b || (ke && b.cuoi > ke.dau)) return null;
-  if (/^[^\S\n]*$/.test(m[1])) return b;
+  if (/^(?:['’′]|\s?\p{L}+)?[^\S\n]*$/u.test(m[1])) return b;
   const duoi = t.slice(b.cuoi);
   if (/^\s*(?:\)|$)/.test(duoi)) return b;
   if (!b.ngay) return null;
   const sauNgay = duoi.replace(NGAY_DAU, '');
   if (ke && !coViec(t.slice(t.length - sauNgay.length, ke.dau))) return null; // "8h, tối mai 7h": buổi của mốc sau
-  return coViec(t.slice(0, moc.dau).split(HET_CAU).pop()) && coViec(sauNgay.split(HET_CAU)[0]) ? null : b;
+  // Sau dấu phẩy là một việc: buổi thuộc việc đó khi trước giờ cũng có việc ("Họp khoa 9h, tối mai ăn cơm") hoặc giờ đã có ngày riêng ("Mai 8h, tối nay em gửi
+  // tài liệu"). Đứng trước giờ không có gì thì cả câu nói về một việc ("8h, tối nay họp online"), nhưng kém chắc hơn.
+  const truocGio = t.slice(0, moc.dau).split(HET_CAU).pop(), viecSau = coViec(sauNgay.split(HET_CAU)[0]);
+  return viecSau && (coViec(truocGio) || NGAY_GIUA.test(truocGio)) ? null : { ...b, xa: viecSau };
 }
 
 // Buổi đứng trước mốc giờ trong cùng câu: "Tối nay 8h", "tối thứ 7 lúc 8h", "Tối nay, 8h họp". Giữa hai bên có việc khác ("Tối nay họp online lúc 8h") thì

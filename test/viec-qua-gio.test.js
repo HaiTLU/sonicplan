@@ -234,6 +234,16 @@ test('"chốt lịch họp 15h", "chốt họp 9h", "họp 15h chốt nhé" là 
   for (const [t, luc] of [['15h anh chốt lịch họp giúp em', '15:00'], ['Anh chốt lịch họp trước 15h nhé', '15:00'], ['Họp xong chốt danh sách lúc 15h nhé', '15:00'], ['17h là chốt anh nhé', '17:00'], ['17h chốt danh sách họp', '17:00'], ['Phòng Đào tạo chốt lịch lúc 16h, anh qua gặp họ trước nhé', '16:00'], ['Họp xong em chốt lúc 15h nhé', '15:00']]) assert.equal(gioLaHanChot(t, luc), true, t);
 });
 
+// Tin về buổi họp tối hay kèm hạn trả lời vào chiều. Đọc hạn đó thành giờ họp thì cuộc họp biến mất trước khi diễn ra.
+test('"15h chốt", "- 15h nộp báo cáo", "(15h phải có danh sách)" trong tin về buổi họp là hạn, không phải giờ họp', () => {
+  for (const [t, luc] of [['Ai đi họp phụ huynh tối nay thì nhắn cô nhé, 15h chốt ạ', '15:00'], ['Tối nay họp chi bộ - 15h chốt danh sách vắng nhé các đồng chí', '15:00'], ['Tối nay gặp đối tác Nhật: 15h chốt nội dung trao đổi nhé em', '15:00'],
+    ['Tập huấn AI thứ 4, 17h nay chốt danh sách ạ', '17:00'], ['Tọa đàm hướng nghiệp chiều nay, khách mời 10h chốt nhé', '10:00'], ['Tối nay họp chi bộ: 15h nộp báo cáo', '15:00'], ['Họp phụ huynh tối nay (15h phải có danh sách)', '15:00'],
+    ['Phỏng vấn ứng viên chiều nay - 10h duyệt câu hỏi', '10:00'], ['Họp với Sở chiều nay - 10h in tài liệu', '10:00'], ['Thực đơn ăn trưa chốt lúc 9h', '09:00'], ['Ai đi họp lớp chốt 15h nhé', '15:00'], ['Nội dung họp chốt lúc 11h', '11:00'],
+    ['Họp BGH chiều nay cần công văn vào lúc 10h sáng', '10:00'], ['Họp phụ huynh tối nay - 15h cô chốt sĩ số', '15:00'], ['Tối nay họp chi bộ 15h chốt danh sách vắng nhé các đồng chí', '15:00'], ['Tối nay họp chi bộ với Đảng ủy: 15h chốt nhé', '15:00'], ['Hạn nộp hồ sơ họp khoa dời sang 15h nhé', '15:00'], ['Họp chi bộ tối nay - 15h chị Lan chốt danh sách', '15:00']]) assert.equal(gioLaHanChot(t, luc), true, t);
+  for (const [t, luc] of [['Họp giao ban 15h chốt nhé cả nhà', '15:00'], ['Họp giao ban khoa chiều nay - 15h ở phòng 302 nhé', '15:00'], ['Họp khoa Kinh tế mai: 9h, phòng 302', '09:00'], ['Lịch họp chốt lúc 15h nhé', '15:00'],
+    ['Họp khoa Kinh tế mai 9h đổi thành 14h thầy nhé', '14:00'], ['Ca phỏng vấn 11h mai chuyển sang 15h thầy nhé', '15:00'], ['Họp khoa: 15h cô Hoa trình bày', '15:00'], ['Họp khoa - 15h các thầy cô có mặt nhé', '15:00']]) assert.equal(gioLaHanChot(t, luc), false, t);
+});
+
 test('một tin nêu hai buổi, hay mở đầu bằng "hôm qua em nhắn": vẫn là giờ họp', () => {
   for (const [t, luc] of [['Mai họp khoa 2 buổi: 9h và 14h thầy nhé', '09:00'], ['Mai họp khoa 2 buổi: 9h và 14h thầy nhé', '14:00'], ['9h sáng và 14h chiều mai họp khoa nhé', '09:00'], ['Hôm qua em nhắn thầy rồi ạ, họp khoa chuyển sang 14h mai nhé thầy', '14:00']]) assert.equal(gioLaHanChot(t, luc), false, `${luc} ${t}`);
   for (const [t, luc] of [['Gặp cô Hoa trước 9h hoặc 14h', '09:00'], ['9h thầy họp, anh qua thầy sớm nhé', '09:00'], ['Em nộp hồ sơ 9h và 14h họp nhé', '09:00'], ['15h hôm qua phòng Đào tạo báo rồi, anh gặp họ nhé', '15:00'],

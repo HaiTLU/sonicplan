@@ -462,6 +462,8 @@ test('số phòng không phải số thứ tự: một bên ghi phòng thì so n
   assert.equal(kieu.r.trung, true, 'chữ "tuần" bên này và số phòng bên kia không phải hai số thứ tự');
   const hai = await thuTin({ ...cu, tieu_de: 'Họp giao ban tuần Trung tâm P201' }, { tieu_de: 'Họp giao ban tuần Trung tâm P301', han_ngay: KIA, gio_hen: '14:00' });
   assert.deepEqual([hai.r.trung, hai.r.nghi_trung?.id], [false, hai.id]);
+  // "Lớp A301", "học phần M101" là mã lớp, mã môn: khác mã là hai cuộc, dù họp cùng một phòng.
+  for (const [a, b] of [['Họp phụ huynh lớp A301 phòng 501', 'Họp phụ huynh lớp A302 phòng 501'], ['Họp học phần M101 phòng 501', 'Họp học phần M102 phòng 501']]) assert.equal((await thuTin({ ...cu, tieu_de: a }, { tieu_de: b, han_ngay: MAI, gio_hen: '10:00' })).r.trung, false, b);
 });
 
 test('khác tên riêng mà giống gần hết thì gắn cờ có thể trùng; khác số thứ tự thì không gắn', async () => {

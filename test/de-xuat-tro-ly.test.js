@@ -153,6 +153,7 @@ test('một tin có cả cuộc hẹn và việc phải làm: việc thứ hai v
   const goc = tin({ gui: 'Lan', chu: 'Mai 9h họp giao ban tuần 51, anh gửi em số liệu trước 9h, họp xong anh gửi biên bản', ma: 'ca-nhan:1', luc: '2026-12-15T04:20:00.000Z' });
   const han = tin({ gui: 'Hà', chu: 'Anh gặp cô Hoa trước 13h nhé', ma: 'ca-nhan:2', luc: '2026-12-15T04:30:00.000Z' });
   const gan = db.prepare("INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, tin_nhan_id, luc) VALUES ('t', ?, 'tao', 'x', ?, '2026-12-15T04:21:00.000Z')");
+  const roi = tin({ gui: 'Hoa', chu: 'Anh gặp cô Hoa nhé, phòng cô đóng cửa lúc 13h', ma: 'ca-nhan:3', luc: '2026-12-15T04:35:00.000Z' });
   const id = viec('Họp giao ban tuần 51', { han: '2026-12-16' });
   db.prepare("UPDATE viec SET gio_hen = '09:00', tin_nhan_id = ? WHERE id = ?").run(goc, id);
   gan.run(id, goc);
@@ -169,6 +170,7 @@ test('một tin có cả cuộc hẹn và việc phải làm: việc thứ hai v
   assert.equal(k({ tin_id: han, tieu_de: 'Họp nhóm dự án', han_moi: '2026-12-14', gio: '15:00' }), null);
   assert.equal(k({ tin_id: han, tieu_de: 'Họp nhóm dự án', han_moi: '2026-12-14' }), null);
   assert.equal(k({ tin_id: han, tieu_de: 'Gặp cô Hoa', han_moi: '2026-12-15', gio: '13:00' }).du_lieu.han_ngay, '2026-12-15');
+  assert.equal(k({ tin_id: roi, tieu_de: 'Gặp cô Hoa', han_moi: '2026-12-15', gio: '13:00' })?.du_lieu.han_ngay, '2026-12-15', 'giờ không rõ là giờ gì thì vẫn đề xuất');
   assert.equal(k({ tin_id: han, tieu_de: 'Soạn báo giá', han_moi: '2026-12-15', gio: '10:00' }).du_lieu.han_ngay, '2026-12-15', 'việc phải làm đã qua giờ thì vẫn còn đó');
 });
 

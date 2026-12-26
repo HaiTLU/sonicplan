@@ -238,9 +238,9 @@ export function soPhutTomTat(doiSo) {
 }
 
 // Một dòng việc cho tin Telegram: "- 09:00 12/10 Họp với chị Lan".
+const dongLuc = (v) => [v.gio_hen, v.han_ngay ? `${v.han_ngay.slice(8, 10)}/${v.han_ngay.slice(5, 7)}` : ''].filter(Boolean).join(' ');
 export function dongViecTelegram(v) {
-  const ngay = v.han_ngay ? `${v.han_ngay.slice(8, 10)}/${v.han_ngay.slice(5, 7)}` : '';
-  const han = [v.gio_hen, ngay].filter(Boolean).join(' ');
+  const han = dongLuc(v);
   return `- ${han ? `${han} ` : ''}${v.tieu_de}`;
 }
 
@@ -252,7 +252,7 @@ export function cauBaoViec(viec) {
   return [
     moi.length ? `Đã thêm ${moi.length} việc:\n${moi.map(dong).join('\n')}` : '',
     doi.length ? `Đã đổi ngày giờ của việc có sẵn:\n${doi.map(dong).join('\n')}` : '',
-    ...viec.filter((v) => v.trung && !v.doi_han).map((v) => `Việc "${v.viec_cu || v.tieu_de}" ${v.trung_xong ? 'vừa xong' : 'đã có sẵn'} nên không thêm lại.`),
+    ...viec.filter((v) => v.trung && !v.doi_han).map((v) => `Việc "${v.viec_cu || v.tieu_de}" ${v.trung_xong ? 'vừa xong' : `đã có sẵn${dongLuc(v) ? ` (đang ghi ${dongLuc(v)})` : ''}`} nên không thêm lại.`),
   ].filter(Boolean).join('\n');
 }
 
