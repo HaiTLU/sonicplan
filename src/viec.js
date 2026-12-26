@@ -202,7 +202,7 @@ export function timNghiTrung(tieuDe, cacViec, cungNguon = null, duAnId = null) {
 // đủ cho cuộc họp hằng tháng, chỉ để nhận ra tin nói về lần sau của cuộc nào.
 async function docUngVienTrung(env, toChucId, tinNhanId) {
   const { results: lanTruoc } = await env.CSDL.prepare(
-    `SELECT ${COT_HEN}, v.trang_thai, v.du_an_id, v.sao, v.xong_luc, COALESCE(NULLIF(t.nhom, ''), NULLIF(t.tieu_de, ''), t.nguoi_gui) AS nguon_khoa
+    `SELECT ${COT_HEN}, v.trang_thai, v.du_an_id, v.sao, v.xong_luc, v.tin_nhan_id, COALESCE(NULLIF(t.nhom, ''), NULLIF(t.tieu_de, ''), t.nguoi_gui) AS nguon_khoa
      FROM ${TU_VIEC}
      WHERE v.to_chuc_id = ?1 AND ((v.trang_thai = 'mo' AND v.tao_luc >= ?2) OR (v.trang_thai = 'xong' AND v.xong_luc >= ?3))`,
   ).bind(toChucId, new Date(Date.now() - 60 * 86400000).toISOString(), new Date(Date.now() - 35 * 86400000).toISOString()).all();
@@ -258,6 +258,14 @@ function chiemChoCuocKhac(trung, moi, cacViec, cungNguon) {
   return hon > 0 || (hon === 0 && chuanHoa(nhat.tieu_de) !== chuanHoa(trung.tieu_de));
 }
 
+// Hai tin là của cùng một người trong cùng cuộc trò chuyện. Không so theo tiêu đề thư hay tên nhóm: hai người cùng trả lời một chuỗi thư, cùng nhắn trong một
+// nhóm là hai lời nhờ khác nhau. Cuộc nhắn riêng chỉ có người dùng và một người nữa nên cả cuộc tính là một.
+async function cungNguoiNhac(env, toChucId, tinMoi, tinGoc) {
+  if (!tinGoc || tinGoc === tinMoi) return Boolean(tinGoc);
+  const { results: [a, b] } = await env.CSDL.prepare(`SELECT ${KHOA_HOI_THOAI} AS khoa, nguoi_gui FROM tin_nhan WHERE to_chuc_id = ?1 AND id IN (?2, ?3)`).bind(toChucId, tinMoi, tinGoc).all();
+  return Boolean(b) && a.khoa === b.khoa && (a.nguoi_gui === b.nguoi_gui || !a.khoa.startsWith('nhom'));
+}
+
 const lucNgan = (v) => (v.han_ngay ? `, ${[v.gio_hen || { sang: 'sáng', chieu: 'chiều' }[v.buoi], v.han_ngay.slice(5).split('-').reverse().join('/')].filter(Boolean).join(' ')}` : '');
 
 // hanRo: ngày trong viec là do người nhờ nói ra (xem doiHanKhiTrung). gap: người nhờ cần ngay, nên hạn còn ở phía trước được kéo về ngày trong viec.
@@ -279,9 +287,9 @@ export async function themViec(env, toChucId, viec, { tinNhanId = null, boQuaTru
       nghi = { ...trung, diem: doGiong(trung.tieu_de, viec.tieu_de) }; // gắn cờ để người dùng gộp nếu thật là một cuộc
       trung = null;
     }
-    // Tin của cuộc trò chuyện khác thì báo kèm nút hoàn tác. Cùng cuộc là nhắc lại việc cũ, chỉ ghi vào lịch sử việc.
+    // Người khác nhờ thì báo kèm nút hoàn tác. Cùng một người nhắc lại việc cũ thì chỉ ghi vào lịch sử việc.
     const baoGop = async (doi = null) => {
-      if (!tinNhanId || (cungNguon && trung.nguon_khoa === cungNguon)) return;
+      if (!tinNhanId || (await cungNguoiNhac(env, toChucId, tinNhanId, trung.tin_nhan_id))) return;
       await ghiMayGop(env, toChucId, trung, viec, { nguoi, doi, tinNhanId, duAnId, duAnCach, nguon }).catch((e) => console.error('Ghi việc máy gộp lỗi', e));
     };
     if (trung?.trang_thai === 'xong') {

@@ -64,7 +64,7 @@ test('loại câu phải hợp với tên việc: "nhận được rồi" chỉ 
 // --- Cả luồng: tin tới, AI trả kết quả, máy tự làm rồi báo, người dùng hoàn tác ---
 
 const luc = (ngay = 0) => new Date(Date.now() - ngay * 86400000).toISOString();
-const MAI = congNgay(ngayVN(), 1);
+const [MAI, KIA] = [congNgay(ngayVN(), 1), congNgay(ngayVN(), 3)];
 
 const BOT = '123456:abc';
 const KHOA = Buffer.alloc(32, 7).toString('base64');
@@ -78,9 +78,9 @@ function moiTruong() {
   db.exec("INSERT INTO du_an (id, to_chuc_id, ten, tu_khoa, tao_luc) VALUES (1, 't', 'Khảo sát bạn đọc', '[\"bandoc\"]', 'x'), (2, 't', 'Kho sách mới', '[]', 'x')");
   const env = { CSDL: d1(db), KHOA_MA_HOA: KHOA, AI: { run: async (_m, { messages }) => { env.loiNhac = messages.map((x) => x.content).join('\n'); return { response: JSON.stringify({ viec: [], phan_van: [], ghi_nho: [], lien_ket: [], ...env.tra }) }; } } };
   let so = 0;
-  const tin = ({ cuoc = 'ca-nhan:hoa', nhom = null, nguoi = 'Cô Hoa', noi = 'Nhờ em gửi danh sách', nguon = 'zalo', da_tach = 1 } = {}) => Number(db.prepare(
-    'INSERT INTO tin_nhan (to_chuc_id, nguon, ma_goc, nguoi_gui, nhom, noi_dung, thoi_diem, tao_luc, ma_hoi_thoai, da_tach) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-  ).run('t', nguon, `m${++so}`, nguoi, nhom, noi, luc(), luc(), nguon === 'zalo' ? cuoc : null, da_tach).lastInsertRowid);
+  const tin = ({ cuoc = 'ca-nhan:hoa', nhom = null, nguoi = 'Cô Hoa', noi = 'Nhờ em gửi danh sách', nguon = 'zalo', da_tach = 1, tieuDe = null, gui = luc() } = {}) => Number(db.prepare(
+    'INSERT INTO tin_nhan (to_chuc_id, nguon, ma_goc, nguoi_gui, nhom, noi_dung, thoi_diem, tao_luc, ma_hoi_thoai, da_tach, tieu_de) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+  ).run('t', nguon, `m${++so}`, nguoi, nhom, noi, gui, luc(), nguon === 'zalo' ? cuoc : null, da_tach, tieuDe).lastInsertRowid);
   const viec = ({ ten, han = null, gio = null, giao = null, tt = 'mo', truoc = 1, tay = false, ...t }) => Number(db.prepare(
     `INSERT INTO viec (to_chuc_id, tieu_de, trang_thai, han_ngay, gio_hen, giao_cho, tin_nhan_id, nguon, tao_luc, cap_nhat_luc, xong_luc) VALUES ('t', ?, ?, ?, ?, ?, ?, 'zalo', ?, ?, ?)`,
   ).run(ten, tt, han, gio, giao, tay ? null : tin(t), luc(truoc), luc(truoc), tt === 'xong' ? luc(0.5) : null).lastInsertRowid);
@@ -280,6 +280,28 @@ test('gộp: cùng cuộc trò chuyện là nhắc lại việc cũ, chỉ ghi l
   await m.nhan({ noi: 'Em nhớ mai gửi lại bản đã ký nhé' }, VIEC_MOI({ han_ngay: MAI }));
   assert.equal(m.suKien(v, 'tin_trung').length, 1);
   assert.equal(m.may().length, 0);
+});
+
+// Trước đây cùng tiêu đề thư hay cùng tên nhóm đã tính là cùng một người: lời nhờ của người thứ hai mất mà không ai biết.
+test('gộp: hai người trả lời cùng một chuỗi thư, hay hai người trong một nhóm nhờ cùng việc, thì báo; một người nhắc lại thì không', async () => {
+  const thu = (nguoi, tieuDe = 'Re: Phiếu mượn sách') => ({ nguon: 'gmail', nguoi: `"${nguoi}" <${nguoi === 'An' ? 'an' : 'binh'}@vidu.vn>`, tieuDe });
+  const nhom = (nguoi) => ({ cuoc: 'nhom:1', nhom: 'Tổ kho sách', nguoi });
+  const rieng = (nguoi) => ({ cuoc: 'ca-nhan:an', tieuDe: 'An', nguoi });
+  for (const [ten, cu, moi, bao] of [
+    ['cùng tiêu đề thư, hai người', thu('An'), thu('Bình'), 1],
+    ['cùng nhóm, hai người', nhom('An'), nhom('Bình'), 1],
+    ['cùng tên hiển thị, hai cuộc nhắn riêng', { ...rieng('An'), cuoc: 'ca-nhan:an2' }, rieng('An'), 1],
+    ['cùng nhóm, một người nhắc lại', nhom('An'), nhom('An'), 0],
+    ['cùng người, thư khác tiêu đề', thu('An', 'Phiếu mượn sách tháng này'), thu('An'), 0],
+    ['nhắn riêng: người dùng tự nhắc lại lời đã hứa', rieng('An'), rieng('Tôi'), 0],
+  ]) {
+    const m = moiTruong();
+    const v = m.viec({ ten: 'Gửi lại bản đã ký', han: MAI, ...cu });
+    const id = await m.nhan({ ...moi, noi: `Ngày ${Number(KIA.slice(8))}/${Number(KIA.slice(5, 7))} gửi lại bản đã ký nhé` }, VIEC_MOI({ han_ngay: KIA }));
+    assert.deepEqual([m.theoTen('Gửi lại bản đã ký').length, m.doc(v).han_ngay], [1, KIA], ten);
+    assert.equal(m.may().length, bao, ten);
+    if (bao) assert.deepEqual([m.may()[0].loai, m.may()[0].du_lieu.tin_nhan_id, m.may()[0].tieu_de.split(' vào ')[0]], ['may_gop', id, `Gộp tin của ${moi.nguoi.match(/[^"<]+/)[0]}`], ten);
+  }
 });
 
 test('gộp: tin gộp vào có thêm giờ thì hoàn tác trả giờ cũ, trừ khi giờ đã bị đổi tiếp', async () => {
