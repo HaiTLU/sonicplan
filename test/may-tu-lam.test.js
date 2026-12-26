@@ -605,19 +605,26 @@ test('AI nhận mọi việc mở của chính cuộc trò chuyện, kể cả v
 
 const TRUA = new Date(`${MAI}T12:00:00+07:00`).toISOString(); // giờ báo, ngoài giờ yên lặng và sau mọi việc vừa tạo trong bài
 
-// Nối bot giả. bao(): chạy tác vụ báo việc mới; bam(): bấm một nút trên tin đã gửi. Cả hai trả các lần gọi Telegram.
+// Nối bot giả. bao(): chạy tác vụ báo việc mới, kết quả để ở m.kq; bam(): bấm một nút trên tin đã gửi. Cả hai trả các lần gọi Telegram.
+// hong(g): trả mã lỗi thì Telegram từ chối lần gọi đó; lần bị từ chối không nằm trong danh sách trả về.
 async function coBot(m) {
   await ghiCaiDat(m.env, 't', 'telegram_chat_id', '99');
   await ghiCaiDat(m.env, 't', 'bao_viec_luc', luc(1 / 24));
-  const ghiLai = async (f) => {
+  const ghiLai = async (f, hong) => {
     const goi = [];
     const that = globalThis.fetch;
-    globalThis.fetch = async (u, o) => { goi.push({ p: String(u).split('/').at(-1), ...JSON.parse(o.body) }); return Response.json({ ok: true, result: { message_id: 7 } }); };
+    globalThis.fetch = async (u, o) => {
+      const g = { p: String(u).split('/').at(-1), ...JSON.parse(o.body) };
+      const ma = hong?.(g);
+      if (ma) return Response.json({ ok: false, description: 'bị từ chối' }, { status: ma });
+      goi.push(g);
+      return Response.json({ ok: true, result: { message_id: 7 } });
+    };
     try { await f(); } finally { globalThis.fetch = that; }
     return goi;
   };
   return {
-    bao: (bayGio = TRUA) => ghiLai(() => CAC_TAC_VU['bao-viec-moi'](m.env, bayGio)),
+    bao: (bayGio = TRUA, hong) => ghiLai(async () => { m.kq = await CAC_TAC_VU['bao-viec-moi'](m.env, bayGio); }, hong),
     // Các nút trong ds được bấm liền nhau trên cùng một bản của tin, như khi bấm nhanh hơn lúc tin kịp sửa.
     bam: (tin, ds, from = 99) => ghiLai(async () => {
       const cho = [];
@@ -630,6 +637,7 @@ async function coBot(m) {
   };
 }
 const cacNut = (tin) => (tin.reply_markup?.inline_keyboard || []).map((h) => h.map((n) => n.text));
+const sauTrua = (gio) => new Date(Date.parse(TRUA) + gio * 3600000).toISOString();
 
 test('tin mỗi giờ: việc mới kèm dự án và cờ trùng, rồi việc máy tự gộp, tự đóng; mỗi việc máy làm một nút, số trên nút là số của dòng', async () => {
   const m = moiTruong();
@@ -691,6 +699,15 @@ test('tin mỗi giờ: việc và việc máy làm ghi sau giờ báo để dàn
   await m.nhan({ noi: 'Bên bandoc nhờ em gửi lại bản đã ký' }, VIEC_MOI());
   assert.deepEqual(await bot.bao(truoc), []);
   assert.deepEqual((await bot.bao()).map((t) => cacNut(t)), [[['Hoàn tác 1']]]);
+
+  const n = moiTruong();
+  const bot2 = await coBot(n);
+  n.viec({ ten: 'Gửi lại bản đã ký', cuoc: 'ca-nhan:an', nguoi: 'An' });
+  await n.nhan({ cuoc: 'ca-nhan:binh', nguoi: 'Bình', noi: 'Em gửi lại bản đã ký giúp anh' }, VIEC_MOI());
+  await n.nhan({ noi: 'Cô nhận được rồi nhé' }, n.ao(n.viec({ ten: 'Gửi danh sách lớp A cho cô Hoa' })));
+  n.db.prepare('UPDATE de_xuat_tro_ly SET tao_luc = ?').run(sauTrua(0.1));
+  assert.deepEqual(await bot2.bao(), [], 'việc máy gộp, máy đóng cũng vậy');
+  assert.deepEqual((await bot2.bao(sauTrua(1))).map((t) => cacNut(t)), [[['Hoàn tác 1', 'Hoàn tác 2']]]);
 });
 
 test('tin mỗi giờ: Telegram lỗi thì giờ sau gửi lại cả lượt; chưa nối Telegram thì không tính là đã báo', async () => {
@@ -708,6 +725,55 @@ test('tin mỗi giờ: Telegram lỗi thì giờ sau gửi lại cả lượt; c
   await n.env.CSDL.prepare("DELETE FROM cai_dat WHERE khoa = 'telegram_chat_id'").run();
   await n.nhan({ noi: 'Bên bandoc nhờ em gửi lại bản đã ký' }, VIEC_MOI());
   assert.deepEqual(await CAC_TAC_VU['bao-viec-moi'](n.env, TRUA), { bo_qua: true });
+});
+
+// Trước đây lượt ba tin mà tin cuối bị từ chối thì mỗi giờ gửi lại cả hai tin đầu.
+test('tin mỗi giờ: một tin bị từ chối thì các tin khác vẫn tới và không gửi lặp; giờ sau chỉ gửi phần chưa tới, kèm việc mới có thêm', async () => {
+  const m = moiTruong();
+  const bot = await coBot(m);
+  for (let i = 1; i <= 23; i++) m.viec({ ten: `Soạn mục ${i}`, truoc: 0.01 });
+  await m.nhan({ noi: 'Cô nhận được rồi nhé' }, m.ao(m.viec({ ten: 'Gửi danh sách lớp A cho cô Hoa' })));
+  const muc = (ds) => ds.map((t) => t.text.match(/Soạn mục \d+|Đóng/g).map((x) => Number(x.slice(9)) || x));
+  const tuDen = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+  const hong = (g) => /Soạn mục 15\b/.test(g.text) && 400;
+  assert.deepEqual(muc(await bot.bao(TRUA, hong)), [tuDen(1, 10), [21, 22, 23, 'Đóng']]);
+  assert.match(m.kq.ghi_chu, /^Báo 1 tổ chức, 1 lỗi: .*bị từ chối$/);
+  m.db.prepare('UPDATE viec SET tao_luc = ? WHERE id = ?').run(sauTrua(0.5), m.viec({ ten: 'Soạn mục 24' }));
+  assert.deepEqual(muc(await bot.bao(sauTrua(1), hong)), [[24]]);
+  const cuoi = await bot.bao(sauTrua(2));
+  assert.deepEqual(muc(cuoi), [tuDen(11, 20)]);
+  assert.match(cuoi[0].text, /^10 việc mới từ tin nhắn:\n/);
+  assert.deepEqual(await bot.bao(sauTrua(3)), []);
+});
+
+test('tin mỗi giờ: một tổ chức chặn bot thì các tổ chức khác vẫn được báo, và chỉ được báo một lần', async () => {
+  for (const [chan, con, ten] of [['99', '77', 'Việc của K'], ['77', '99', 'Soạn mục 1']]) {
+    const m = moiTruong();
+    const bot = await coBot(m);
+    await ghiCaiDat(m.env, 'k', 'telegram_chat_id', '77');
+    await ghiCaiDat(m.env, 'k', 'bao_viec_luc', luc(1 / 24));
+    for (const [tc, chu, so] of [['t', 'Soạn mục 1', chan === '99' ? 23 : 1], ['k', 'Việc của K', chan === '77' ? 23 : 1]]) for (let i = 0; i < so; i++) {
+      m.db.prepare("INSERT INTO viec (to_chuc_id, tieu_de, trang_thai, nguon, tao_luc, cap_nhat_luc) VALUES (?, ?, 'mo', 'zalo', ?, ?)").run(tc, chu, luc(0.01), luc(0.01));
+    }
+    let thu = 0;
+    const hong = (g) => g.chat_id === chan && ++thu && 403;
+    assert.deepEqual((await bot.bao(TRUA, hong)).map((g) => [g.chat_id, g.text]), [[con, `1 việc mới từ tin nhắn:\n- ${ten}`]]);
+    assert.equal(thu, 1, 'bot bị chặn thì không thử nốt các tin sau');
+    await assert.rejects(bot.bao(sauTrua(1), hong), /bị từ chối/, 'không còn tổ chức nào nhận được thì tác vụ báo lỗi, tổ chức kia không bị báo lại');
+    assert.deepEqual((await bot.bao(sauTrua(2))).map((g) => g.chat_id), [chan, chan, chan], 'bỏ chặn thì nhận đủ');
+  }
+});
+
+test('tin mỗi giờ: tắt mục này lâu ngày rồi bật lại thì chỉ báo việc của 2 ngày gần nhất', async () => {
+  const m = moiTruong();
+  const bot = await coBot(m);
+  await ghiCaiDat(m.env, 't', 'bao_viec_luc', luc(40));
+  for (const gio of [900, 49, 47, 1]) m.db.prepare('UPDATE viec SET tao_luc = ? WHERE id = ?').run(sauTrua(-gio), m.viec({ ten: `Soạn mục ${gio}` }));
+  for (const gio of [49, 47]) {
+    await m.nhan({ noi: 'Cô nhận được rồi nhé', cuoc: `ca-nhan:${gio}` }, m.ao(m.viec({ ten: `Gửi danh sách lớp ${gio} cho cô Hoa`, cuoc: `ca-nhan:${gio}` })));
+    m.db.prepare('UPDATE de_xuat_tro_ly SET tao_luc = ? WHERE id = ?').run(sauTrua(-gio), m.may().at(-1).id);
+  }
+  assert.deepEqual((await bot.bao()).map((t) => t.text.match(/Soạn mục \d+|lớp \d+/g)), [['Soạn mục 47', 'Soạn mục 1', 'lớp 47']]);
 });
 
 test('tin mỗi giờ: người dùng đã đổi dự án thì không nêu dự án máy xếp, không có nút', async () => {
