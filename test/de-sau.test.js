@@ -246,6 +246,10 @@ for (const [ten, cot, lam, dau] of [
   ['mở từ thông báo', {}, ({ goi }) => goi(xuLyApi, '/api/viec/1'), ['web_mo_viec']],
   ['mở ngăn sửa', {}, ({ goi }) => goi(xuLyApi, '/api/viec/1/prompt'), ['web_mo_viec']],
   ['mở khung hỏi tiến độ', { giao_cho: 'Lan' }, ({ goi }) => goi(xuLyApi, '/api/viec/1/nhap-hoi'), ['web_mo_viec']],
+  ['bỏ đề xuất dời hạn của trợ lý', {}, ({ db, goi }) => {
+    db.prepare("INSERT INTO de_xuat_tro_ly (id, to_chuc_id, loai, tieu_de, du_lieu, khoa, tao_luc) VALUES (1, 't', 'doi_han', 'T', ?, 'k', ?)").run(JSON.stringify({ viec_id: 1, han_moi: congNgay(NAY, 3) }), new Date().toISOString());
+    return goi(xuLyApi, '/api/de-xuat-tro-ly/1/bo', 'POST');
+  }, ['de_xuat_bo']],
 ]) {
   test(`động tới việc trễ 10 ngày thì chưa bị cất vào Để sau: ${ten}`, async () => {
     const m = moi({ tieu_de: 'Khảo sát bạn đọc 2031', han_ngay: congNgay(NAY, -10), ...cot });
