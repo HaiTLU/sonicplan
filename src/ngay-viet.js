@@ -87,14 +87,16 @@ function ngayTuongDoi(t, homNay) {
 
 // Giờ hẹn "HH:MM": 18:15, 18h15, 18h, 6 giờ chiều, 6h30 tối, 14 giờ.
 // Giờ 1-6 viết trống không ("a 5h30 nhé", "4h họp") là buổi chiều: hẹn 5 giờ sáng thì người ta ghi rõ "sáng".
-// Bỏ "thứ 3" và "4/1" trước khi đọc, và sau chữ h không được là chữ khác: "Sáng thứ 3 họp khoa" không phải 3h, "thứ 3 giờ họp là 14h" là 14h.
+// Ngày, thứ và dấu câu thành một chữ chặn trước khi đọc, để số của ngày không thành giờ ("Sáng thứ 3 họp khoa" không phải 3h) và giờ không dính sang ý
+// bên cạnh ("8h thứ 2, chiều đi cơ sở mới" không phải 20h). Sau chữ h không được là chữ khác ("2 học viên"), trừ buổi và vài chữ hay viết liền ("9hmai").
+const CHAN_GIO = /\d{1,2}\/\d{1,2}(?:\/\d{2,4})?(?![\dh])|thứ\s+[2-7]|[,;\n]/giu;
 export function gioTuChu(chu) {
-  const t = chuanHoa(String(chu).normalize('NFC').replace(/\d{1,2}\/\d{1,2}(?:\/\d{2,4})?|thứ\s+[2-7]/giu, ' ')).replace(/ gio /g, ' h ').replace(/(\d)\s*gio\b/g, '$1h');
+  const t = chuanHoa(String(chu).normalize('NFC').replace(CHAN_GIO, ' x ')).replace(/ gio /g, ' h ').replace(/(\d)\s*gio(?![a-z])/g, '$1h');
   let m = String(chu).match(/(?:^|[^\d])([01]?\d|2[0-3])\s*:\s*([0-5]\d)(?!\d)/);
   let g;
   let p;
   if (m) { g = Number(m[1]); p = Number(m[2]); } else {
-    m = t.match(/(?:^|\s)([01]?\d|2[0-3])\s*h(?:(?![a-z])|(?=sang|trua|chieu|toi|dem))(?:\s*([0-5]\d)(?!\d))?(?:\s*(sang|trua|chieu|toi|dem))?/);
+    m = t.match(/(?:^|\s)([01]?\d|2[0-3])\s*h(?:(?![a-z])|(?=(?:sang|trua|chieu|toi|dem|mai|nay|nhe|nha|ruoi|thu|hop)(?![a-z])))(?:\s*([0-5]\d)(?!\d|\s*h(?![a-z])))?(?:\s*(sang|trua|chieu|toi|dem)(?![a-z]))?/);
     if (!m) return null;
     g = Number(m[1]); p = m[2] ? Number(m[2]) : 0;
     if (m[3] && g < 12 && (m[3] === 'chieu' || m[3] === 'toi' || m[3] === 'dem') && g !== 0) g += 12;
@@ -128,7 +130,8 @@ const gioCong12 = (gio) => {
   return g >= 1 && g <= 11 ? `${g + 12}:${String(p).padStart(2, '0')}` : null;
 };
 
-// "Cuộc họp 9h sáng nay dời sang chiều nay": AI đã đọc ra buổi chiều thì 9h là giờ cũ.
+// Giờ đọc được trái với buổi AI đã đọc ra thì là giờ của cuộc khác trong tin ("Mai 9h họp khoa, chiều gặp cô Hoa") hoặc giờ cũ của lịch bị dời
+// ("Cuộc họp 9h sáng nay dời sang chiều nay").
 const traiBuoi = (gio, buoi) => (buoi === 'sang' ? gio >= '12:00' : buoi === 'chieu' && gio < '12:00');
 
 // Tin nhắn hay đến muộn vài giờ so với giờ hẹn ghi trong đó ("10h họp" gửi lúc 10:20), nên chờ chừng này giờ mới coi là hẹn ngày mai.
