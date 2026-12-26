@@ -104,6 +104,15 @@ test('câu nêu món đồ thì tên việc phải có đúng món đó, và ch�
 });
 
 // Tên việc có chữ "báo cáo" chưa đủ: "Gửi góp ý báo cáo" là gửi góp ý, "Nhắn chị Hoa gửi báo cáo" là chị Hoa gửi.
+test('nhận được tệp thì chưa phải là đã nhận bản cứng', () => {
+  const hop = (ten, chu) => { const { loai: l, vat, cau } = cauXacNhan(chu); return hopTenViec(l, ten, vat, cau); };
+  for (const c of ['Cô nhận được file rồi nhé', 'Cô xem được link rồi nhé', 'Cô nhận được tệp rồi nhé']) {
+    assert.deepEqual([hop('Gửi bản cứng hợp đồng cho cô Hoa', c), hop('Gửi hợp đồng bản giấy cho cô Hoa', c), hop('Gửi hợp đồng cho cô Hoa', c)], [false, false, true], c);
+  }
+  assert.equal(hop('Gửi bản cứng hợp đồng cho cô Hoa', 'Cô nhận được bản cứng rồi nhé'), true);
+  assert.equal(hop('Gửi bản cứng hợp đồng cho cô Hoa', 'Cô nhận được rồi nhé'), true);
+});
+
 test('câu nêu món đồ: món đó phải là thứ việc ấy gửi, không phải chữ nằm trong tên một thứ khác', () => {
   for (const [ten, vat] of [['Gửi góp ý báo cáo cho chị Hoa', 'báo cáo'], ['Gửi góp ý danh mục sách mới cho chị Hoa', 'danh mục sách mới'], ['Gửi danh sách hồ sơ còn thiếu cho chị Hoa', 'hồ sơ'], ['Gửi mẫu báo cáo cho chị Hoa', 'báo cáo'], ['Gửi lịch nộp báo cáo cho chị Hoa', 'báo cáo'],
     ['Gửi bản góp ý hợp đồng cho chị Hoa', 'hợp đồng'], ['Nhắn chị Hoa gửi báo cáo', 'báo cáo'], ['Báo chị Hoa nộp hồ sơ', 'hồ sơ'], ['Báo chị Hoa lịch nhận tiền', 'tiền'], ['Đưa chị Hoa ký hợp đồng', 'hợp đồng'], ['Gửi thông tin tài khoản cho chị Hoa để chuyển tiền', 'tiền'], ['Làm mẫu báo cáo rồi gửi chị Hoa', 'báo cáo'],
@@ -498,6 +507,8 @@ test('gộp: hai người trả lời cùng một chuỗi thư, hay hai người
     ['cùng nhóm, một người nhắc lại', nhom('An'), nhom('An'), 0],
     ['cùng người, thư khác tiêu đề', thu('An', 'Phiếu mượn sách tháng này'), thu('An'), 0],
     ['nhắn riêng: người dùng tự nhắc lại lời đã hứa', rieng('An'), rieng('Tôi'), 0],
+    ['trong nhóm: người dùng tự hẹn ngày cho việc người khác nhờ', nhom('An'), nhom('Tôi'), 0],
+    ['trong nhóm: người khác nhờ việc người dùng đã tự hứa', nhom('Tôi'), nhom('Bình'), 1],
   ]) {
     const m = moiTruong();
     const v = m.viec({ ten: 'Gửi lại bản đã ký', han: MAI, ...cu });
@@ -555,6 +566,19 @@ test('gộp: tin của người khác bị bỏ vì việc cùng tên vừa xong
   assert.equal(m.may()[0].tieu_de, 'Không thêm việc từ tin của Bình, vì "Gửi lại bản đã ký" vừa xong');
   await hoanTacMayLam(m.env, 't', m.may()[0].id);
   assert.equal(m.theoTen('Gửi lại bản đã ký')[1].trang_thai, 'mo');
+});
+
+test('gộp: giờ mới đã qua nên máy đóng cuộc họp, hoàn tác trả về giờ cũ còn ở phía trước thì mở lại; người dùng tự bấm xong thì để nguyên', async () => {
+  for (const [dong, tt] of [['dong_hen', 'mo'], ['xong', 'xong']]) {
+    const m = moiTruong();
+    const v = m.viec({ ten: 'Họp khoa', han: MAI, gio: '09:00', cuoc: 'ca-nhan:an', nguoi: 'An' });
+    await m.nhan({ cuoc: 'ca-nhan:binh', nguoi: 'Bình', noi: `Họp khoa dời sang 14h ngày ${Number(KIA.slice(8))}/${Number(KIA.slice(5, 7))} nhé` }, VIEC_MOI({ tieu_de: 'Họp khoa', han_ngay: KIA, gio_hen: '14:00' }));
+    assert.equal(m.doc(v).han_ngay, KIA);
+    m.db.prepare("UPDATE viec SET trang_thai = 'xong', xong_luc = ? WHERE id = ?").run(luc(), v);
+    m.db.prepare("INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, luc) VALUES ('t', ?, ?, 'x', ?)").run(v, dong, luc());
+    assert.equal((await hoanTacMayLam(m.env, 't', m.may()[0].id)).ok, true);
+    assert.deepEqual([m.doc(v).han_ngay, m.doc(v).trang_thai], [MAI, tt], dong);
+  }
 });
 
 test('gộp: dự án của tin đã ngừng hoặc đã xóa trước lúc hoàn tác thì việc tách ra để trống dự án', async () => {
@@ -731,6 +755,21 @@ test('tin mỗi giờ: việc vừa tách ra do người dùng bấm Hoàn tác 
   n.viec({ ten: 'Gửi lại bản đã ký', cuoc: 'ca-nhan:an', nguoi: 'An' });
   await n.nhan({ cuoc: 'ca-nhan:binh', nguoi: 'Bình', noi: 'Em gửi lại bản đã ký và lập bảng câu hỏi giúp anh' }, { viec: [VIEC_MOI().viec[0], VIEC_MOI({ tieu_de: 'Lập bảng câu hỏi' }).viec[0]] });
   assert.match((await bot2.bao())[0].text, /^1 việc mới từ tin nhắn:\n1\. Lập bảng câu hỏi: bạn tự làm\n\nMáy đã tự làm:\n2\. Gộp tin của Bình vào việc "Gửi lại bản đã ký"/, 'tin nhờ hai việc, một việc được gộp: việc kia vẫn báo');
+});
+
+// Hai buổi nêu trong một tin có chung mã tin và tên việc, nên phải so cả ngày, giờ, buổi mới biết buổi nào đã gộp, đã tách.
+test('một tin nêu hai buổi cùng tên: buổi không gộp vẫn báo là việc mới; hoàn tác tạo lại đúng từng buổi đã gộp', async () => {
+  for (const [noi, a, b] of [['9h và 14h', { gio_hen: '09:00' }, { gio_hen: '14:00' }], ['sáng và chiều', { buoi: 'sang' }, { buoi: 'chieu' }]]) {
+    const m = moiTruong();
+    const bot = await coBot(m);
+    const cu = m.viec({ ten: 'Họp khoa', han: MAI, cuoc: 'ca-nhan:an', nguoi: 'An' });
+    await m.nhan({ cuoc: 'ca-nhan:binh', nguoi: 'Bình', noi: `Mai họp khoa 2 buổi: ${noi} em nhé` }, { viec: [a, b].map((o) => ({ tieu_de: 'Họp khoa', han_ngay: MAI, nhom: 3, tin_so: 1, ...o })) });
+    const cac = () => m.theoTen('Họp khoa').filter((v) => v.id !== cu).map((v) => v.gio_hen || v.buoi).sort();
+    if (a.gio_hen) assert.deepEqual([cac(), /^1 việc mới/.test((await bot.bao())[0]?.text)], [['14:00'], true]);
+    for (const d of m.may()) assert.equal((await hoanTacMayLam(m.env, 't', d.id)).ok, true);
+    assert.deepEqual(cac(), [a, b].map((o) => o.gio_hen || o.buoi).sort(), noi);
+    assert.deepEqual((await bot.bao(sauTrua(1))).map((t) => t.text), [], 'buổi vừa tách ra không báo lại');
+  }
 });
 
 test('tin mỗi giờ: việc và việc máy làm ghi sau giờ báo để dành cho lượt sau, không báo hai lần', async () => {

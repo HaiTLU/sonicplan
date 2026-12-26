@@ -101,10 +101,13 @@ function laMonGui(tieuDe, vat) {
   const dau = ten.toLowerCase().indexOf(gonChu(vat));
   return dau >= 0 && (LA_DANG_BAN.test(vat) || TRUOC_MON.test(ten.slice(0, dau + 1)));
 }
-export function hopTenViec(loai, tieuDe, vat = '') {
+// cau: câu xác nhận. "Nhận được file rồi" nói về bản mềm, việc gửi bản cứng thì vẫn còn.
+const BAN_MEM = /(?<!\p{L})(?:file|tệp|link|đường dẫn)(?!\p{L})/iu;
+export function hopTenViec(loai, tieuDe, vat = '', cau = '') {
   const goc = String(tieuDe || '').normalize('NFC').replace(/^(?:\s*\[[^\]]*\])+/, '').trim().replace(/^./u, (x) => x.toLowerCase());
   const ten = goc.toLowerCase();
   if (vat && (!laMonGui(goc, vat) || NHIEU_MON.test(ten.replace(vat, '')))) return false;
+  if (BAN_MEM.test(cau) && /bản (?:cứng|giấy|gốc)(?!\p{L})/u.test(ten)) return false;
   return loai === 'xong' || VIEC_GUI.test(ten) || (loai === 'thay' && VIEC_MO.test(ten));
 }
 
@@ -136,8 +139,11 @@ export const LA_MAY = "khoa LIKE 'may:%'"; // điều kiện SQL trên de_xuat_t
 export const MAY_DA_DONG = "(v.id, v.xong_luc) IN (SELECT json_extract(du_lieu, '$.viec_id'), json_extract(du_lieu, '$.xong_luc') FROM de_xuat_tro_ly WHERE to_chuc_id = ?1 AND khoa LIKE 'may:dong:%')";
 // Việc v đang gộp lời nhờ của người khác, chưa hoàn tác.
 export const DANG_GOP = "EXISTS (SELECT 1 FROM de_xuat_tro_ly g WHERE g.to_chuc_id = v.to_chuc_id AND g.khoa LIKE 'may:gop:' || v.id || ':%' AND g.trang_thai <> 'bo')";
-// Việc v do người dùng bấm Hoàn tác một lần gộp mà có: cùng tin, cùng tên với việc đã gộp.
-export const TACH_TU_GOP = "EXISTS (SELECT 1 FROM de_xuat_tro_ly g WHERE g.to_chuc_id = v.to_chuc_id AND g.khoa LIKE 'may:gop:%' AND json_extract(g.du_lieu, '$.tin_nhan_id') = v.tin_nhan_id AND json_extract(g.du_lieu, '$.moi.tieu_de') = v.tieu_de)";
+// Dòng gộp g ghi đúng việc v: cùng tin, tên, ngày, giờ hay buổi. Một tin có thể nêu hai buổi cùng tên ("họp khoa 9h và 14h").
+export const LA_VIEC_DA_GOP = "json_extract(g.du_lieu, '$.tin_nhan_id') = v.tin_nhan_id AND json_extract(g.du_lieu, '$.moi.tieu_de') = v.tieu_de AND json_extract(g.du_lieu, '$.moi.han_ngay') IS v.han_ngay"
+  + " AND COALESCE(json_extract(g.du_lieu, '$.moi.gio_hen'), json_extract(g.du_lieu, '$.moi.buoi')) IS COALESCE(v.gio_hen, v.buoi)";
+// Việc v do người dùng bấm Hoàn tác một lần gộp mà có.
+export const TACH_TU_GOP = `EXISTS (SELECT 1 FROM de_xuat_tro_ly g WHERE g.to_chuc_id = v.to_chuc_id AND g.khoa LIKE 'may:gop:%' AND ${LA_VIEC_DA_GOP})`;
 export const VI_SAO_DU_AN = { ten: 'tin nêu tên dự án', cuoc: 'theo cuộc trò chuyện', nhom: 'theo tên nhóm hoặc người gửi', ai: 'AI đoán, anh xem lại' };
 
 // Một dòng cho mỗi lần làm (mã ngẫu nhiên trong khóa), nên đóng, hoàn tác rồi đóng lại vẫn có hai dòng. dieuKien: điều kiện SQL trên việc, sai thì không ghi.

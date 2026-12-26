@@ -378,6 +378,9 @@ test('thư trả lời: chỉ đọc ngày giờ ở phần mới viết, không
   const ANH = 'Em nhận được rồi ạ.\n\nOn Thu, Dec 24, 2026 at 2:05 PM Lan Le <lan@vi-du.vn> wrote:\n> Họp 9h ngày 28/12';
   const OUTLOOK = 'Anh ký giúp em nhé.\r\n\r\n________________________________\r\nFrom: Lan Le <lan@vi-du.vn>\r\nSent: 24 December 2026 14:05\r\nTo: An\r\nSubject: Du toan\r\n\r\nHạn 30/12';
   assert.equal(chuMoi({ noi_dung: VIET }), 'Dạ em gửi anh bản sửa ạ.');
+  // Ứng dụng thư trên điện thoại ghi năm hai số.
+  assert.equal(chuMoi({ nguon: 'gmail', noi_dung: 'Dạ em nhận được rồi ạ.\n\n-------- Original message --------\nFrom: Lan Le <lan@vi-du.vn>\nDate: 12/24/26 2:05 PM (GMT+07:00)\nTo: An\nSubject: Du toan\n\nHạn 30/12' }).split('\n')[0], 'Dạ em nhận được rồi ạ.');
+  assert.doesNotMatch(chuMoi({ nguon: 'gmail', noi_dung: 'Dạ em nhận được rồi ạ.\n\nFrom: Lan Le <lan@vi-du.vn>\nDate: 12/24/26 2:05 PM (GMT+07:00)\nTo: An\n\nHạn 30/12' }), /2:05|30\/12/);
   assert.equal(chuMoi({ noi_dung: ANH }), 'Em nhận được rồi ạ.');
   assert.equal(chuMoi({ noi_dung: OUTLOOK }), 'Anh ký giúp em nhé.');
   // Thư chuyển tiếp: nội dung chính nằm ở phần trích nên giữ, chỉ bỏ dòng ghi lúc gửi; đoạn trích sâu hơn bên trong thì bỏ.

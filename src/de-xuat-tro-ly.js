@@ -13,7 +13,7 @@ import { taoNhapGmail } from './google.js';
 import { laHetHanMucNgay } from './han-muc-ai.js';
 import { docCaiDat, ghiCaiDat } from './hop-tin.js';
 import { dangYenLang, docLuong } from './luong.js';
-import { DA_DONG, docLuc, LA_MAY } from './may-tu-lam.js';
+import { DA_DONG, docLuc, LA_MAY, LA_VIEC_DA_GOP } from './may-tu-lam.js';
 import { ghiHanhDong } from './nhat-ky-hanh-dong.js';
 import { baoToChucNut, doiHanViec } from './telegram.js';
 import { docTichHop } from './tich-hop.js';
@@ -472,6 +472,8 @@ async function traLucCu(env, tc, id, d, bayGio) {
   if (tra.slice(0, 3).join() !== nay.slice(0, 3).join()) {
     await env.CSDL.prepare('UPDATE viec SET han_ngay = ?3, gio_hen = ?4, buoi = ?5, can_dong_bo = 1, cap_nhat_luc = ?6 WHERE id = ?1 AND to_chuc_id = ?2').bind(d.viec_id, tc, ...tra.slice(0, 3), bayGio).run();
     await env.CSDL.prepare('DELETE FROM nhac_da_gui WHERE viec_id = ?1').bind(d.viec_id).run();
+    // Máy đã đóng cuộc hẹn vì giờ của tin gộp đã qua, mà giờ vừa trả lại thì chưa tới.
+    await moLaiHen(env, tc, d.viec_id, { han_ngay: tra[0], gio_hen: tra[1], buoi: tra[2] }, bayGio);
   }
   if (tra[3] !== nay[3]) await (tra[3] ? ghiHanChot : boGhiHanChot)(env, tc, d.viec_id);
 }
@@ -489,7 +491,7 @@ const HOAN_TAC = {
   async may_gop(env, tc, d, bayGio, id) {
     if (d.cu) await traLucCu(env, tc, id, d, bayGio);
     const da = d.du_an_id && await env.CSDL.prepare('SELECT ten FROM du_an WHERE id = ?1 AND to_chuc_id = ?2 AND ngung_luc IS NULL').bind(d.du_an_id, tc).first();
-    const daTach = await env.CSDL.prepare('SELECT id FROM viec WHERE to_chuc_id = ?1 AND tin_nhan_id = ?2 AND tieu_de = ?3').bind(tc, d.tin_nhan_id, d.moi.tieu_de).first();
+    const daTach = await env.CSDL.prepare(`SELECT 1 AS x FROM viec v, de_xuat_tro_ly g WHERE g.id = ?1 AND g.to_chuc_id = ?2 AND v.to_chuc_id = ?2 AND ${LA_VIEC_DA_GOP}`).bind(id, tc).first();
     if (!daTach) await themViec(env, tc, d.moi, { tinNhanId: d.tin_nhan_id, boQuaTrung: true, duAnId: da ? d.du_an_id : null, duAnCach: da ? d.du_an_cach : null, nguon: d.nguon });
     return `Đã tách thành việc riêng: ${cat(d.moi.tieu_de, 80)}${da ? ` (dự án ${da.ten})` : ''}.`;
   },

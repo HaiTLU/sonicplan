@@ -324,11 +324,13 @@ function chiemChoCuocKhac(trung, moi, cacViec, cungNguon) {
 }
 
 // Hai tin là của cùng một người trong cùng cuộc trò chuyện. Không so theo tiêu đề thư hay tên nhóm: hai người cùng trả lời một chuỗi thư, cùng nhắn trong một
-// nhóm là hai lời nhờ khác nhau. Cuộc nhắn riêng chỉ có người dùng và một người nữa nên cả cuộc tính là một.
+// nhóm là hai lời nhờ khác nhau. Cuộc nhắn riêng chỉ có người dùng và một người nữa nên cả cuộc tính là một. Lời đáp của chính người dùng trong nhóm ("vâng để
+// mai em gửi") cũng không phải lời nhờ mới.
 async function cungNguoiNhac(env, toChucId, tinMoi, tinGoc) {
   if (!tinGoc || tinGoc === tinMoi) return Boolean(tinGoc);
-  const { results: [a, b] } = await env.CSDL.prepare(`SELECT ${KHOA_HOI_THOAI} AS khoa, nguoi_gui FROM tin_nhan WHERE to_chuc_id = ?1 AND id IN (?2, ?3)`).bind(toChucId, tinMoi, tinGoc).all();
-  return Boolean(b) && a.khoa === b.khoa && (a.nguoi_gui === b.nguoi_gui || !a.khoa.startsWith('nhom'));
+  const { results } = await env.CSDL.prepare(`SELECT id, ${KHOA_HOI_THOAI} AS khoa, nguoi_gui FROM tin_nhan WHERE to_chuc_id = ?1 AND id IN (?2, ?3)`).bind(toChucId, tinMoi, tinGoc).all();
+  const [moi, goc] = [tinMoi, tinGoc].map((id) => results.find((t) => t.id === id));
+  return Boolean(moi && goc) && moi.khoa === goc.khoa && (moi.nguoi_gui === goc.nguoi_gui || moi.nguoi_gui === 'Tôi' || !moi.khoa.startsWith('nhom'));
 }
 
 const lucNgan = (v) => (v.han_ngay ? `, ${[v.gio_hen || { sang: 'sáng', chieu: 'chiều' }[v.buoi], v.han_ngay.slice(5).split('-').reverse().join('/')].filter(Boolean).join(' ')}` : '');
@@ -405,7 +407,7 @@ async function xetDong(env, toChucId, viecId, t) {
      SELECT v.id, v.tieu_de, v.giao_cho, cuoc.thoi_diem > ?3 AS co_sau, ${DANG_GOP} AS dang_gop FROM viec v JOIN cuoc ON cuoc.id = v.tin_nhan_id
      WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'mo' AND cuoc.khoa NOT LIKE 'nhom%' AND cuoc.khoa = (SELECT khoa FROM cuoc WHERE id = ?2)`,
   ).bind(toChucId, t.id, t.thoi_diem).all();
-  const [v, them] = results.filter((x) => !x.giao_cho && hopTenViec(xn.loai, x.tieu_de, xn.vat));
+  const [v, them] = results.filter((x) => !x.giao_cho && hopTenViec(xn.loai, x.tieu_de, xn.vat, xn.cau));
   if (them || v?.id !== viecId || v.co_sau || v.dang_gop || laCuocHen(v.tieu_de) || nguoiNhanKhac(v.tieu_de, t.nguoi_gui)) return null;
   return { id: v.id, tieu_de: v.tieu_de, cau: xn.cau };
 }
