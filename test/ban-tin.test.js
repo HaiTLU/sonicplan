@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { docGoiY, loiNhacTachViec } from '../src/ai.js';
 import { banTinNgay, baoCaoTuan, dungBanTin, gioDayDuVN } from '../src/ban-tin.js';
 import { maHoa } from '../src/ma-hoa.js';
+import { CAC_TAC_VU } from '../src/tac-vu.js';
 import { tongHopChoToChuc } from '../src/tong-hop.js';
 import { d1, dungCsdl } from './csdl-thu.js';
 
@@ -52,8 +53,11 @@ async function guiThu(luc, ds, chay = banTinNgay) {
   ds.forEach((v, i) => {
     const cot = { id: i + 1, to_chuc_id: 't', tieu_de: v.ten, trang_thai: 'mo', han_ngay: v.han ?? null, gio_hen: v.gio ?? null, buoi: v.buoi ?? null, nguon: 'zalo', sao: v.sao ? 1 : 0, tin_nhan_id: v.goc ? i + 1 : null, tao_luc: v.tao || '2026-12-01T00:00:00.000Z', cap_nhat_luc: 'x', ...v.cot };
     db.prepare(`INSERT INTO viec (${Object.keys(cot)}) VALUES (${Object.keys(cot).map(() => '?')})`).run(...Object.values(cot));
-    if (v.goc) db.prepare(`INSERT INTO tin_nhan (id, to_chuc_id, nguon, ma_goc, noi_dung, thoi_diem, tao_luc) VALUES (?, 't', 'zalo', ?, ?, 'x', 'x')`).run(i + 1, `g${i}`, v.goc);
-    for (const [loai, luc, lyDo] of v.su_kien || []) db.prepare(`INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, luc, ly_do) VALUES ('t', ?, ?, ?, ?)`).run(i + 1, loai, luc, lyDo ?? null);
+    if (v.goc) db.prepare(`INSERT INTO tin_nhan (id, to_chuc_id, nguon, ma_goc, noi_dung, thoi_diem, tao_luc) VALUES (?, ?, 'zalo', ?, ?, 'x', 'x')`).run(i + 1, v.goc_tc || 't', `g${i}`, v.goc);
+    for (const [loai, luc, o = {}] of v.su_kien || []) {
+      if (o.tin) db.prepare(`INSERT INTO tin_nhan (id, to_chuc_id, nguon, ma_goc, noi_dung, thoi_diem, tao_luc) VALUES (?, ?, 'zalo', ?, ?, 'x', 'x')`).run(100 + i, o.tc || 't', `s${i}`, o.tin);
+      db.prepare(`INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, luc, ly_do, noi_dung, tin_nhan_id) VALUES ('t', ?, ?, ?, ?, ?, ?)`).run(i + 1, loai, luc, o.ly_do ?? null, o.nd ?? null, o.tin ? 100 + i : null);
+    }
   });
   const tin = [];
   const ai = [];
@@ -115,14 +119,30 @@ test('8h: việc hôm nay và việc 3 ngày tới nêu đủ; việc gắn sao 
   assert.match(ai, /Việc chưa có hạn/);
 });
 
-test('cuộc hẹn cũ mà người dùng tự kéo sang hôm nay sau giờ hẹn thì vẫn nêu; lần dọn dữ liệu trả hạn thật thì không', async () => {
+test('cuộc hẹn cũ mà người dùng tự kéo sang hôm nay sau giờ hẹn thì vẫn nêu; sửa lại cho đúng ngày giờ thật, hay lần dọn dữ liệu, thì không', async () => {
+  const sua = (nd, luc = '2026-12-14T07:00:00.000Z', o = {}) => [['sua_han', luc, { nd, ...o }]];
   const { tin } = await guiThu(H17, [
-    { ten: 'Họp nhóm A', han: '2026-12-14', gio: '09:00', su_kien: [['sua_han', '2026-12-14T07:00:00.000Z']] },
-    { ten: 'Họp nhóm B', han: '2026-12-14', gio: '09:00', su_kien: [['sua_han', '2026-12-12T07:00:00.000Z']] },
-    { ten: 'Họp nhóm C', han: '2026-12-12', gio: '09:00', su_kien: [['sua_han', '2026-12-14T07:00:00.000Z', '[Sửa dữ liệu] Trả hạn thật']] },
+    { ten: 'Họp nhóm A', han: '2026-12-14', gio: '09:00', su_kien: sua('2026-12-12 -> 2026-12-14') },
+    { ten: 'Họp nhóm B', han: '2026-12-14', gio: '09:00', su_kien: sua('2026-12-10 -> 2026-12-14', '2026-12-12T07:00:00.000Z') },
+    { ten: 'Họp nhóm C', han: '2026-12-14', gio: '09:00', su_kien: sua('2026-12-12 -> 2026-12-14', undefined, { ly_do: '[Sửa dữ liệu] Trả hạn thật' }) },
+    { ten: 'Họp nhóm D', han: '2026-12-14', gio: '09:00', su_kien: sua('2026-12-16 -> 2026-12-14') },
+    { ten: 'Họp nhóm E', han: '2026-12-14', gio: '09:00', su_kien: sua('giờ trống -> 09:00') },
+    { ten: 'Họp nhóm G', han: '2026-12-14', gio: '09:00', su_kien: sua('trống -> 2026-12-14') },
+    { ten: 'Họp nhóm H', han: '2026-12-14', gio: '09:00', su_kien: [['mo_lai', '2026-12-14T07:00:00.000Z', { ly_do: '[Sửa dữ liệu] Mở lại' }]] },
   ]);
-  assert.match(tin, /Họp nhóm A/);
-  assert.doesNotMatch(tin, /Họp nhóm [BC]/);
+  assert.deepEqual([...tin.matchAll(/Họp nhóm ./g)].map((m) => m[0]).sort(), ['Họp nhóm A', 'Họp nhóm H'], 'mở lại thì luôn là còn việc, kể cả khi Claude mở theo lệnh');
+});
+
+test('tin sau đổi giờ hẹn thành hạn chót thì tính theo tin sau; tin của tổ chức khác không được đọc', async () => {
+  const doi = (tin, o = {}, luc = '2026-12-13T07:00:00.000Z') => [['doi_han', luc, { nd: 'Tin mới đổi hạn: 2026-12-14 15:00', tin, ...o }]];
+  const { tin } = await guiThu(H17, [
+    { ten: 'Gặp cô Hoa', han: '2026-12-14', gio: '15:00', goc: 'Mai 10h anh gặp cô Hoa nhé', su_kien: doi('Anh gặp cô Hoa trước 15h nhé') },
+    { ten: 'Gặp anh Bình', han: '2026-12-14', gio: '15:00', goc: 'Mai 10h anh gặp anh Bình nhé', su_kien: doi('Dời sang 15h anh nhé', {}, '2026-12-14T09:45:00.000Z') }, // tin đọc muộn sau giờ hẹn: không phải người dùng mở lại
+    { ten: 'Gặp bác Tư', han: '2026-12-14', gio: '15:00', goc: 'Mai 10h anh gặp bác Tư nhé', su_kien: doi('Anh gặp bác Tư trước 15h nhé', { tc: 'k' }) },
+    { ten: 'Gặp chú Năm', han: '2026-12-14', gio: '15:00', goc: 'Anh gặp chú Năm trước 15h nhé', goc_tc: 'k' },
+  ]);
+  assert.match(tin, /Gặp cô Hoa/);
+  assert.doesNotMatch(tin, /Gặp anh Bình|Gặp bác Tư|Gặp chú Năm/);
 });
 
 test('báo cáo tuần: đếm và nêu tên việc quá hạn như bản tin, không tính cuộc hẹn đã diễn ra', async () => {
@@ -135,6 +155,12 @@ test('báo cáo tuần: đếm và nêu tên việc quá hạn như bản tin, k
   assert.doesNotMatch(ai, /Họp với đơn vị/);
 });
 
+test('báo cáo tuần: mục "AI không soạn được gợi ý" không nêu cuộc hẹn đã diễn ra', async () => {
+  const cot = { ghi_chu: '[Gợi ý: lỗi 1]\n[Gợi ý: lỗi 2]' };
+  const { tin } = await guiThu(H8, [{ ten: 'Họp khoa', han: '2026-12-11', gio: '09:00', cot }, { ten: 'Soạn đề cương', han: '2026-12-20', cot }, { ten: 'Ký hợp đồng', han: '2026-12-20' }], baoCaoTuan);
+  assert.match(tin, /AI không soạn được gợi ý \(1\): Soạn đề cương/);
+});
+
 test('bản tổng hợp: dữ liệu đưa AI không có cuộc hẹn đã qua, việc hôm nay đứng trước việc trễ', async () => {
   const { ai } = await guiThu(H8, [
     { ten: 'Họp giao ban', han: '2026-12-12', gio: '09:00' }, { ten: 'Nộp hồ sơ thầu', han: '2026-12-10' }, { ten: 'Soạn đề cương', han: '2026-12-14' },
@@ -143,6 +169,17 @@ test('bản tổng hợp: dữ liệu đưa AI không có cuộc hẹn đã qua,
   assert.deepEqual(du.viecMo.map((v) => v.tieu_de), ['Soạn đề cương', 'Nộp hồ sơ thầu']);
   assert.deepEqual(du.viecQuaHan, ['Nộp hồ sơ thầu']);
   assert.deepEqual(Object.keys(du.viecMo[0]).sort(), ['gio_hen', 'han_ngay', 'nhom', 'tieu_de', 'uu_tien'], 'không đưa cột nội bộ hay tin gốc cho AI');
+  const nhieu = await guiThu(H8, Array.from({ length: 70 }, (_, i) => ({ ten: `Việc ${i}`, han: '2026-12-20' })), (env, luc) => tongHopChoToChuc(env, 't', luc));
+  assert.equal(JSON.parse(nhieu.ai).viecMo.length, 60, 'tối đa 60 việc');
+});
+
+test('báo việc mới: không báo cuộc hẹn đã qua giờ, và không để nó chiếm chỗ của việc mới khác', async () => {
+  const tao = '2026-12-14T09:30:00.000Z'; // tin về muộn: tạo lúc 16:30, hẹn 14:00 cùng ngày
+  const chay = async (env, luc) => { await env.CSDL.prepare("INSERT INTO cai_dat (to_chuc_id, khoa, gia_tri) VALUES ('t', 'bao_viec_luc', '2026-12-14T09:00:00.000Z')").run(); return CAC_TAC_VU['bao-viec-moi'](env, luc); };
+  const { tin } = await guiThu(H17, [...Array.from({ length: 15 }, (_, i) => ({ ten: `Họp ca ${i + 1}`, han: '2026-12-14', gio: '14:00', tao })), { ten: 'Soạn đề cương', han: '2026-12-14', tao }], chay);
+  assert.match(tin, /^1 việc mới từ tin nhắn:\n.*Soạn đề cương/);
+  assert.doesNotMatch(tin, /Họp ca/);
+  assert.equal((await guiThu(H17, [{ ten: 'Họp ca', han: '2026-12-14', gio: '14:00', tao }], chay)).tin, '');
 });
 
 test('8h: cuộc hẹn hôm trước không nằm ở Quá hạn, không vào kế hoạch ngày; việc hôm nay đứng đầu, việc trễ chỉ gồm các việc bản tin đã nêu', async () => {

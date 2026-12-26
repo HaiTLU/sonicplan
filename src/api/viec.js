@@ -6,7 +6,7 @@ import { chayAi, goiYViec, NHAN_NHOM, tramCodex } from '../ai.js';
 import { nguCanhGoiY } from '../ban-tin.js';
 import { dsPrompt, soanPrompt } from '../soan-prompt.js';
 import { ghiSuKien } from '../du-an.js';
-import { chanLyDo, ghiHanhDong, laSuaDuLieu } from '../nhat-ky-hanh-dong.js';
+import { chanLyDo, chuanLyDo, ghiHanhDong, laSuaDuLieu } from '../nhat-ky-hanh-dong.js';
 import { docHoSo, nhayCam, timGhiNho } from '../ghi-nho.js';
 import { chuanMau } from '../mau.js';
 import { docTichHop } from '../tich-hop.js';
@@ -126,7 +126,7 @@ export async function suaViec(env, tc, id, than) {
   const k = kiemViec(than, { batBuocTieuDe: false });
   if (k.loi) return loi(400, k.loi);
   // Lý do là chữ người dùng gõ và sẽ thành dữ liệu học chung: lọc bí mật ngay lúc ghi.
-  const lyDoTho = k.viec.ly_do;
+  const lyDoTho = chuanLyDo(k.viec.ly_do);
   const lyDo = lyDoTho && nhayCam(lyDoTho) ? chanLyDo(lyDoTho) : lyDoTho; // lý do sửa hoặc hủy: chỉ ghi vào lịch sử (cột ly_do của viec_su_kien) để AI học, không phải cột của việc
   delete k.viec.ly_do;
   if (k.viec.giao_cho) await noiZaloNguoiGiao(env, tc, k.viec, await env.CSDL.prepare('SELECT giao_cho, giao_khoa FROM viec WHERE id = ?1 AND to_chuc_id = ?2').bind(id, tc).first());
@@ -155,7 +155,7 @@ export async function suaViec(env, tc, id, than) {
   if (truoc) {
     if (k.viec.trang_thai && k.viec.trang_thai !== truoc.trang_thai) {
       const loaiSk = k.viec.trang_thai === 'xong' ? 'xong' : k.viec.trang_thai === 'mo' ? 'mo_lai' : 'huy';
-      await ghiSuKien(env, tc, id, loaiSk, loaiSk === 'huy' && lyDo ? `${truoc.tieu_de} | lý do: ${lyDo}` : truoc.tieu_de, null, loaiSk === 'huy' ? lyDo : null).catch(() => {});
+      await ghiSuKien(env, tc, id, loaiSk, loaiSk === 'huy' && lyDo ? `${truoc.tieu_de} | lý do: ${lyDo}` : truoc.tieu_de, null, lyDo).catch(() => {});
     }
     // Ghi lý do sau khi đã hủy (nút trên thông báo): gắn vào sự kiện hủy gần nhất thay vì ghi thêm sự kiện.
     // Chỉ nhận khi việc thuộc tổ chức (đã kiểm ở UPDATE trên), đang ở trạng thái hủy và sự kiện hủy còn mới (24 giờ), chưa có lý do: không cho ghi đè lý do cũ hay gắn lý do vào sự kiện xa.
@@ -170,7 +170,7 @@ export async function suaViec(env, tc, id, than) {
       await ghiSuKien(env, tc, id, 'doi_du_an', ten ? `Chuyển vào dự án ${ten}` : 'Gỡ khỏi dự án', null, lyDo).catch(() => {});
     }
     // Các lần người dùng sửa việc: dữ liệu để đo AI tách việc đúng hay sai (xem src/danh-gia-tach-viec.js).
-    if ('giao_cho' in k.viec && k.viec.giao_cho !== (truoc.giao_cho || null)) await ghiSuKien(env, tc, id, 'giao', k.viec.giao_cho ? `Giao cho ${k.viec.giao_cho}` : `Không còn giao cho ${truoc.giao_cho}`).catch(() => {});
+    if ('giao_cho' in k.viec && k.viec.giao_cho !== (truoc.giao_cho || null)) await ghiSuKien(env, tc, id, 'giao', k.viec.giao_cho ? `Giao cho ${k.viec.giao_cho}` : `Không còn giao cho ${truoc.giao_cho}`, null, lyDo).catch(() => {});
     if ('nhom' in k.viec && (k.viec.nhom || null) !== (truoc.nhom || null)) await ghiSuKien(env, tc, id, 'doi_nhom', `${truoc.nhom || 'trống'} -> ${k.viec.nhom || 'trống'}`, null, lyDo).catch(() => {});
     if ('tieu_de' in k.viec && k.viec.tieu_de !== truoc.tieu_de) await ghiSuKien(env, tc, id, 'sua_ten', `${truoc.tieu_de} -> ${k.viec.tieu_de}`, null, lyDo).catch(() => {});
     if ('han_ngay' in k.viec && (k.viec.han_ngay || null) !== (truoc.han_ngay || null)) await ghiSuKien(env, tc, id, 'sua_han', `${truoc.han_ngay || 'trống'} -> ${k.viec.han_ngay || 'trống'}`, null, lyDo).catch(() => {});

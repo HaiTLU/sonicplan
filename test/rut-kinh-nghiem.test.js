@@ -188,7 +188,7 @@ test('chỉ số "Đúng dự án" không tăng nhờ lần dọn dữ liệu', 
   const { env, db } = await dung();
   db.exec("INSERT INTO du_an (id, to_chuc_id, ten, tao_luc) VALUES (1, 'tc1', 'Dự án A', 'x'), (2, 'tc1', 'Dự án B', 'x')");
   const luc = new Date(Date.now() - 3600000).toISOString();
-  const chiSo = async () => { const c = (await tinhChatLuongTachViec(env, 'tc1', { tu: '2020-01-01', den: '9999' })).chi_so.find((x) => x.ma === 'dung_du_an'); return [c.tu_so, c.mau_so]; };
+  const chiSo = async (ma = 'dung_du_an') => { const c = (await tinhChatLuongTachViec(env, 'tc1', { tu: '2020-01-01', den: '9999' })).chi_so.find((x) => x.ma === ma); return [c.tu_so, c.mau_so]; };
   for (let i = 1; i <= 10; i++) { themViecThu(db, i, 'zalo', luc); db.prepare('UPDATE viec SET du_an_id = 1 WHERE id = ?').run(i); }
   for (let i = 11; i <= 20; i++) themViecThu(db, i, 'zalo', luc); // AI để trống dự án
   for (const i of [1, 2, 3]) await suaViec(env, 'tc1', i, { du_an_id: 2 }); // người dùng sửa
@@ -202,6 +202,24 @@ test('chỉ số "Đúng dự án" không tăng nhờ lần dọn dữ liệu', 
   for (const i of [18, 19, 20]) await suaViec(env, 'tc1', i, { trang_thai: 'huy', ly_do: '[Sửa dữ liệu] Trùng việc khác' });
   const dungViec = (await tinhChatLuongTachViec(env, 'tc1', { tu: '2020-01-01', den: '9999' })).chi_so.find((x) => x.ma === 'dung_viec');
   assert.deepEqual([dungViec.tu_so, dungViec.mau_so], [0, 17], 'việc trùng do Claude gộp cũng không tính');
+  // Hai chỉ số còn lại tính cùng cách: người dùng sửa thì tính là AI sai, Claude sửa giúp thì bỏ khỏi cả hai phía.
+  for (let i = 1; i <= 20; i++) db.prepare("UPDATE viec SET han_ngay = '2030-01-01', han_goc = '2030-01-01', nhom = 'claude_chuan_bi' WHERE id = ?").run(i);
+  assert.deepEqual([await chiSo('dung_nguoi'), await chiSo('dung_han')], [[0, 20], [0, 20]]);
+  await suaViec(env, 'tc1', 5, { nhom: 'anh_tu_lam', han_ngay: '2030-01-05' });
+  for (const i of [6, 7]) await suaViec(env, 'tc1', i, { nhom: 'anh_tu_lam', han_ngay: '2030-01-05', ly_do: '[Sửa dữ liệu] Trả hạn thật' });
+  assert.deepEqual([await chiSo('dung_nguoi'), await chiSo('dung_han')], [[1, 18], [1, 18]]);
+});
+
+test('lần dọn dữ liệu ghi lý do vào lịch sử ở mọi loại sửa, kể cả đóng, mở lại và giao; nhãn gõ kiểu nào cũng nhận', async () => {
+  const { env, db } = await dung();
+  const luc = new Date(Date.now() - 3600000).toISOString();
+  for (let i = 1; i <= 2; i++) themViecThu(db, i, 'zalo', luc);
+  const lyDo = '[Sửa dữ liệu] Đã làm xong';
+  for (const than of [{ trang_thai: 'xong' }, { trang_thai: 'mo' }, { giao_cho: 'Lan' }, { giao_cho: null }]) assert.equal((await suaViec(env, 'tc1', 1, { ...than, ly_do: lyDo })).status, 200);
+  assert.deepEqual(db.prepare("SELECT loai, ly_do FROM viec_su_kien WHERE viec_id = 1 AND loai <> 'tao' ORDER BY id").all().map((r) => [r.loai, r.ly_do]), [['xong', lyDo], ['mo_lai', lyDo], ['giao', lyDo], ['giao', lyDo]]);
+  // Chữ có dấu rời và chữ hoa thường khác nhau: vẫn là lần dọn dữ liệu, không vào bài học.
+  assert.equal((await suaViec(env, 'tc1', 2, { trang_thai: 'huy', ly_do: '[SỬA dữ liệu] Trùng việc #1'.normalize('NFD') })).status, 200);
+  assert.equal((await docViecDaSua(env, 'tc1', 50)).length, 0);
 });
 
 test('đo hiệu quả lời dặn: giảm, không giảm, chưa đủ ngày hoặc thiếu mẫu', async () => {

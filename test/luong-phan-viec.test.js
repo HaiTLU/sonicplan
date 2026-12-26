@@ -70,6 +70,7 @@ test('việc trùng mà hạn cũ đã qua: tin mới hẹn ngày khác thì kh�
   assert.equal(doiHanKhiTrung(cu, { han_ngay: null, gio_hen: null }, '2026-10-20'), null, 'tin không nói ngày thì giữ nguyên');
   // Hạn cũ chưa tới: dời sang ngày khác thì giữ giờ, trừ khi tin mới nói buổi.
   assert.deepEqual(doiHanKhiTrung(cu, { han_ngay: '2026-10-14', gio_hen: null, buoi: 'chieu' }, '2026-10-10'), { han_ngay: '2026-10-14', gio_hen: null, buoi: 'chieu' });
+  assert.deepEqual(doiHanKhiTrung(cu, { han_ngay: '2026-10-14', gio_hen: null }, '2026-10-12'), { han_ngay: '2026-10-14', gio_hen: '09:00' }, 'hạn cũ là hôm nay thì vẫn là dời, giữ giờ');
 });
 
 test('themViec trùng có hạn mới: không tạo việc thứ hai, hạn việc cũ đổi và đồng bộ lại', async () => {

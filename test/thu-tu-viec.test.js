@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { d1, dungCsdl } from './csdl-thu.js';
 import { xuLyApi } from '../src/api.js';
 import { CONG_CU } from '../src/mcp.js';
-import { lenhViec } from '../src/telegram.js';
+import { maHoa } from '../src/ma-hoa.js';
+import { biMatWebhook, lenhViec, nhanWebhook } from '../src/telegram.js';
 import { congNgay, ngayVN } from '../src/tien-ich.js';
 import { thuTuDoc, xepDeDoc } from '../src/viec-qua-gio.js';
 
@@ -30,9 +31,14 @@ const DAU = ['hôm nay 14:00', 'hôm nay', 'trễ 9 ngày', 'trễ 1 ngày', 'tr
 
 test('câu SQL xếp giống hàm xepDeDoc', () => {
   const { db, homNay } = dung();
-  const sql = db.prepare(`SELECT v.tieu_de, v.han_ngay, v.gio_hen, v.sao FROM viec v WHERE v.to_chuc_id = ?1 ORDER BY ${thuTuDoc('?2', 'v.')}`).all('tc1', homNay).map((v) => ({ ...v }));
+  // Cùng ngày thì theo giờ, cùng giờ thì việc mới trước: ở cả bốn nhóm.
+  const them = db.prepare("INSERT INTO viec (to_chuc_id, tieu_de, trang_thai, han_ngay, gio_hen, tao_luc, cap_nhat_luc) VALUES ('k', 'x', 'mo', ?, ?, 'x', 'x')");
+  for (const han of [homNay, congNgay(homNay, -4), congNgay(homNay, 5), null]) for (const gio of [null, '15:00', '08:00', '15:00', null]) them.run(han, gio);
+  const doc = (tc) => db.prepare(`SELECT v.id, v.tieu_de, v.han_ngay, v.gio_hen, v.sao FROM viec v WHERE v.to_chuc_id = ?1 ORDER BY ${thuTuDoc('?2', 'v.')}`).all(tc, homNay).map((v) => ({ ...v }));
+  const ma = (ds) => ds.map((v) => v.id);
+  for (const tc of ['tc1', 'k']) assert.deepEqual(ma(doc(tc)), ma(xepDeDoc([...doc(tc)].reverse(), homNay)));
+  const sql = doc('tc1');
   const ten = (ds) => ds.map((v) => v.tieu_de);
-  assert.deepEqual(ten(sql), ten(xepDeDoc([...sql].reverse(), homNay)));
   assert.deepEqual(ten(sql).slice(0, 5), DAU);
   assert.deepEqual(ten(sql).slice(-3), ['mai', 'ba ngày nữa', 'chưa có hạn']);
 });
@@ -52,6 +58,41 @@ test('35 việc trễ: Claude (MCP), lệnh /viec và trang điều hành vẫn 
   for (const [i, ten] of DAU.entries()) assert.ok(dong[i].includes(ten), `${dong[i]} phải là ${ten}`);
   const bang = await goi(env, '/api/dashboard/core');
   assert.deepEqual(bang.viec.slice(0, 5).map((v) => v.tieu_de), ['hôm nay 14:00', 'hôm nay', 'trễ 1 ngày', 'trễ 2 ngày', 'trễ 3 ngày']);
+});
+
+test('Claude đọc danh sách việc mở có giới hạn dòng: việc hôm nay trước, rồi việc trễ', async () => {
+  const { env } = dung();
+  const cc = CONG_CU.find((c) => c.name === 'sonicplan_ds_viec');
+  assert.deepEqual((await cc.chay(env, 'tc1', { gioi_han: 5 })).viec.map((v) => v.tieu_de), DAU);
+  assert.match(cc.description, /hôm nay trước/);
+});
+
+test('lệnh /chat và /hoi trên Telegram: AI nhận việc hôm nay trước, không nhận cuộc hẹn đã qua', async () => {
+  const { db, env, homNay } = dung();
+  const khoa = Buffer.alloc(32, 7).toString('base64');
+  const dat = db.prepare('INSERT INTO cai_dat (to_chuc_id, khoa, gia_tri) VALUES (?, ?, ?)');
+  dat.run('', 'telegram_bot', await maHoa({ token: '123456:abc', ten: 'bot' }, khoa));
+  dat.run('tc1', 'telegram_chat_id', '99');
+  db.prepare("INSERT INTO viec (to_chuc_id, tieu_de, trang_thai, han_ngay, gio_hen, tao_luc, cap_nhat_luc) VALUES ('tc1', 'Họp giao ban', 'mo', ?, '09:00', '2026-01-01', 'x')").run(congNgay(homNay, -1));
+  for (let i = 0; i < 3; i++) db.exec("INSERT INTO viec (to_chuc_id, tieu_de, trang_thai, tao_luc, cap_nhat_luc) VALUES ('tc1', 'chưa có hạn', 'mo', 'x', 'x')");
+  const daHoi = [];
+  Object.assign(env, { KHOA_MA_HOA: khoa, AI: { run: async (_m, { messages }) => { daHoi.push(messages.map((x) => x.content).join('\n')); return { response: 'Đã rõ.' }; } } });
+  const that = globalThis.fetch;
+  globalThis.fetch = async () => Response.json({ ok: true, result: {} });
+  try {
+    for (const text of ['/chat tôi còn việc gì', '/hoi tôi còn việc gì']) {
+      const cho = [];
+      const r = new Request('https://x/nhan/telegram', { method: 'POST', headers: { 'x-telegram-bot-api-secret-token': await biMatWebhook('123456:abc') }, body: JSON.stringify({ update_id: 1, message: { message_id: 1, text, chat: { id: 99, type: 'private' }, from: { id: 99 } } }) });
+      await nhanWebhook(r, env, { waitUntil: (p) => cho.push(p) });
+      await Promise.all(cho);
+    }
+  } finally { globalThis.fetch = that; }
+  assert.equal(daHoi.length, 2);
+  for (const [i, chu] of daHoi.entries()) {
+    assert.doesNotMatch(chu, /Họp giao ban/);
+    assert.ok(chu.indexOf('hôm nay 14:00') > 0 && chu.indexOf('hôm nay 14:00') < chu.indexOf('trễ 9 ngày'));
+    assert.deepEqual([chu.match(/trễ \d+ ngày/g).length, (chu.match(/chưa có hạn/g) || []).length], [[28, 0], [35, 1]][i], 'tối đa 30 việc cho /chat, 40 việc cho /hoi');
+  }
 });
 
 test('thẻ "Việc sắp tới" ở Tổng quan cũ: hôm nay, các ngày tới, rồi mới tới việc trễ gần nhất', async () => {

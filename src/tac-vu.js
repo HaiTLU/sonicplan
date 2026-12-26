@@ -21,6 +21,7 @@ import { bamNutDuocChua, baoToChuc } from './telegram.js';
 import { docTichHop } from './tich-hop.js';
 import { bam, cat, congNgay, gioVN, ngayVN } from './tien-ich.js';
 import { tachViecChoToChuc } from './viec.js';
+import { COT_HEN, henDaQua, TU_VIEC } from './viec-qua-gio.js';
 
 
 // Một dòng cho việc mới trong tin Telegram: tên, hạn, và bước đầu nếu AI đã soạn gợi ý. Đây là tin báo việc mới duy nhất.
@@ -216,11 +217,12 @@ export const CAC_TAC_VU = {
       if (!lg.bat['bao-viec-moi'] || dangYenLang(gio, lg.nguong)) continue;
       const moc = (await docCaiDat(env, tc.id, 'bao_viec_luc')) || new Date(Date.now() - 3600000).toISOString();
       const { results } = await env.CSDL.prepare(
-        `SELECT tieu_de, han_ngay, gio_hen, ghi_chu FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND tao_luc > ?2 ORDER BY id LIMIT 15`,
+        `SELECT ${COT_HEN}, v.ghi_chu FROM ${TU_VIEC} WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'mo' AND v.tao_luc > ?2 ORDER BY v.id`,
       ).bind(tc.id, moc).all();
-      if (!results.length) continue;
-      const dong = results.map(dongViecMoi);
-      const dau = gio === lg.nguong.yen_den ? `Trong đêm có ${results.length} việc mới từ tin nhắn:` : `${results.length} việc mới từ tin nhắn:`;
+      const moi = results.filter((v) => !henDaQua(v, bayGio)).slice(0, 15); // tin về muộn: cuộc hẹn đã qua giờ thì không còn gì để làm
+      if (!moi.length) continue;
+      const dong = moi.map(dongViecMoi);
+      const dau = gio === lg.nguong.yen_den ? `Trong đêm có ${moi.length} việc mới từ tin nhắn:` : `${moi.length} việc mới từ tin nhắn:`;
       if (await baoToChuc(env, tc.id, `${dau}\n${dong.join('\n')}`)) soBao++;
       await ghiCaiDat(env, tc.id, 'bao_viec_luc', bayGio);
     }

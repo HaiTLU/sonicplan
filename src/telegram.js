@@ -19,7 +19,7 @@ import { boQuaDangCho, phanTichNutCho } from './dang-cho.js';
 import { boDeXuat, duyetDeXuat, phanTichNutDeXuat } from './de-xuat-tro-ly.js';
 import { docTichHop } from './tich-hop.js';
 import { bam, congNgay, maNgauNhien, ngayVN, sangUTC } from './tien-ich.js';
-import { thuTuDoc } from './viec-qua-gio.js';
+import { docViecMo } from './viec-qua-gio.js';
 import { xuLyVanBanTrucTiep } from './viec.js';
 
 // Thiết lập chung của hệ thống nằm ở cai_dat với to_chuc_id rỗng.
@@ -224,33 +224,27 @@ export function ghiNhoTuLenh(doiSo) {
 // Hỏi đáp trên Telegram được lưu để tìm lại ở ô tìm chung; câu không trả lời được thì không lưu.
 async function lenhChat(env, tc, cauHoi, tuyChon = {}) {
   if (!cauHoi) return 'Gõ kèm câu hỏi hoặc yêu cầu, ví dụ: /chat giải thích từ ROI là gì?';
-  const [gn, viec] = await env.CSDL.batch([
-    env.CSDL.prepare(`SELECT ${COT_NHO} FROM ghi_nho WHERE to_chuc_id = ?1 AND ${CON_DUNG} ORDER BY ghim DESC, cap_nhat_luc DESC LIMIT 200`).bind(tc),
-    env.CSDL.prepare(`SELECT tieu_de, han_ngay FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' ORDER BY id DESC LIMIT 30`).bind(tc),
-  ]);
+  const gn = await env.CSDL.prepare(`SELECT ${COT_NHO} FROM ghi_nho WHERE to_chuc_id = ?1 AND ${CON_DUNG} ORDER BY ghim DESC, cap_nhat_luc DESC LIMIT 200`).bind(tc).all();
+  const viec = (await docViecMo(env, tc, new Date().toISOString())).slice(0, 30);
   const ghiNho = chonGhiNho(gn.results, cauHoi);
-  const viecDs = viec.results.map((v) => `- ${v.tieu_de}${v.han_ngay ? ` (hạn ${v.han_ngay})` : ''}`);
+  const viecDs = viec.map((v) => `- ${v.tieu_de}${v.han_ngay ? ` (hạn ${v.han_ngay})` : ''}`);
   const tra = (await chatTuDo(env, cauHoi, ghiNho, viecDs, [], { ...tuyChon, nhatKy: await nguCanhNgay(env, tc, ngayVN(), 700) }));
   await luuChatTelegram(env, tc, cauHoi, tra);
   return tra || 'Em chưa trả lời được câu này.';
 }
 
 export async function lenhViec(env, tc) {
-  const { results } = await env.CSDL.prepare(
-    `SELECT tieu_de, han_ngay, gio_hen FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' ORDER BY ${thuTuDoc('?2')} LIMIT 12`,
-  ).bind(tc, ngayVN()).all();
-  if (!results.length) return 'Không có việc nào đang mở.';
-  return `Việc đang mở:\n${results.map(dongViecTelegram).join('\n')}`;
+  const viec = (await docViecMo(env, tc, new Date().toISOString())).slice(0, 12);
+  if (!viec.length) return 'Không có việc nào đang mở.';
+  return `Việc đang mở:\n${viec.map(dongViecTelegram).join('\n')}`;
 }
 
 async function lenhHoi(env, tc, cauHoi) {
   if (!cauHoi) return 'Gõ kèm câu hỏi, ví dụ: /hoi chị Lan phụ trách gì?';
-  const [gn, viec] = await env.CSDL.batch([
-    env.CSDL.prepare(`SELECT ${COT_NHO} FROM ghi_nho WHERE to_chuc_id = ?1 AND ${CON_DUNG} ORDER BY ghim DESC, cap_nhat_luc DESC LIMIT 300`).bind(tc),
-    env.CSDL.prepare(`SELECT tieu_de, han_ngay FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' ORDER BY id DESC LIMIT 40`).bind(tc),
-  ]);
+  const gn = await env.CSDL.prepare(`SELECT ${COT_NHO} FROM ghi_nho WHERE to_chuc_id = ?1 AND ${CON_DUNG} ORDER BY ghim DESC, cap_nhat_luc DESC LIMIT 300`).bind(tc).all();
+  const viec = (await docViecMo(env, tc, new Date().toISOString())).slice(0, 40);
   const ghiNho = chonGhiNho(gn.results, cauHoi);
-  const tra = (await traLoiTuBoNho(env, cauHoi, ghiNho, viec.results.map((v) => `${v.tieu_de}${v.han_ngay ? ` (hạn ${v.han_ngay})` : ''}`), { ngoai: await docTichHop(env, tc, 'ai'), tram: tramCodex(tc), hoSo: await docHoSo(env, tc), nhatKy: await nguCanhNgay(env, tc, ngayVN(), 700) }));
+  const tra = (await traLoiTuBoNho(env, cauHoi, ghiNho, viec.map((v) => `${v.tieu_de}${v.han_ngay ? ` (hạn ${v.han_ngay})` : ''}`), { ngoai: await docTichHop(env, tc, 'ai'), tram: tramCodex(tc), hoSo: await docHoSo(env, tc), nhatKy: await nguCanhNgay(env, tc, ngayVN(), 700) }));
   await luuChatTelegram(env, tc, cauHoi, tra);
   return tra || 'Em chưa nhớ điều này.';
 }

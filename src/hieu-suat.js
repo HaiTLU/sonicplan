@@ -58,7 +58,7 @@ export function mucTai(tyLe) {
 // Tính toàn bộ chỉ số từ danh sách việc (mở và xong trong 90 ngày). Hàm thuần để kiểm thử.
 export function tinhHieuSuat(viec, homNay, duAn = [], bayGio = new Date().toISOString()) {
   const xong = viec.filter((v) => v.trang_thai === 'xong' && v.xong_luc);
-  const mo = viec.filter((v) => v.trang_thai === 'mo');
+  const mo = viec.filter((v) => v.trang_thai === 'mo' && !v.da_dien_ra); // cuộc hẹn đã qua giờ không còn tốn giờ, cũng không phải việc trễ
   const dauTien = viec.reduce((m, v) => (v.tao_luc && ngayCua(v.tao_luc) < m ? ngayCua(v.tao_luc) : m), homNay);
   const soNgayCo = Math.max(1, Math.round((Date.parse(homNay) - Date.parse(dauTien)) / NGAY_MS) + 1);
 
@@ -133,7 +133,7 @@ export function tinhHieuSuat(viec, homNay, duAn = [], bayGio = new Date().toISOS
     conTheoCha.set(v.viec_cha_id, o);
   }
   const phutTai = (v) => (conTheoCha.has(v.id) ? 0 : phutCua(v));
-  const viecHomNay = mo.filter((v) => v.han_ngay && v.han_ngay <= homNay && !v.da_dien_ra);
+  const viecHomNay = mo.filter((v) => v.han_ngay && v.han_ngay <= homNay);
   const phutHomNay = viecHomNay.reduce((s, v) => s + phutTai(v), 0);
   const phutTatCa = mo.reduce((s, v) => s + phutTai(v), 0);
   const tyLe = sucLam ? phutHomNay / sucLam : null;
@@ -185,7 +185,6 @@ async function docViec(env, tc) {
 
 export async function layHieuSuat(env, tc, bayGio = new Date().toISOString()) {
   const { viec, duAn } = await docViec(env, tc);
-  // Cuộc hẹn đã qua giờ thì không còn tốn giờ của hôm nay.
   const conLam = new Set((await docViecMo(env, tc, bayGio)).map((v) => v.id));
   for (const v of viec) if (v.trang_thai === 'mo' && !conLam.has(v.id)) v.da_dien_ra = true;
   return tinhHieuSuat(viec, ngayVN(bayGio), duAn, bayGio);

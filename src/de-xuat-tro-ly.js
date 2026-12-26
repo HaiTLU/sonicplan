@@ -15,8 +15,8 @@ import { ghiHanhDong } from './nhat-ky-hanh-dong.js';
 import { baoToChucNut, doiHanViec } from './telegram.js';
 import { docTichHop } from './tich-hop.js';
 import { cat, chuanHoa, congNgay, doGiong, gioVN, ngayCoThat, ngayVN } from './tien-ich.js';
-import { NGUONG_NGHI_TRUNG, themViec } from './viec.js';
-import { COT_HEN, henDaQua, laCuocHen, TU_VIEC } from './viec-qua-gio.js';
+import { NGUONG_TRUNG, NGUONG_TRUNG_CUNG_NGUON, themViec } from './viec.js';
+import { COT_HEN, gioLaHanChot, henDaQua, laCuocHen, TU_VIEC } from './viec-qua-gio.js';
 
 export const LOAI_DE_XUAT = {
   nhap_tra_loi: 'Soạn nháp trả lời',
@@ -200,8 +200,17 @@ export function kiemDeXuat(x, dv) {
   if (x.loai === 'tao_viec') {
     const t = dv.tin.find((y) => y.id === Number(x.tin_id));
     if (!t) return null;
-    if ((t.da_co || []).some((y) => doGiong(y.tieu_de, tieuDe) >= NGUONG_NGHI_TRUNG || (x.gio && y.gio_hen === x.gio && y.han_ngay === x.han_moi))) return null;
-    if (x.han_moi === dv.homNay && RE_GIO.test(String(x.gio || '')) && x.gio <= dv.gioNay && laCuocHen(tieuDe)) return null; // cuộc hẹn đã qua giờ: không còn gì để làm
+    // Tin đã thành việc này thì không đề xuất lại. Một tin hay có cả cuộc hẹn và việc phải làm ("9h họp, anh gửi số liệu trước 9h"): khác loại thì chỉ
+    // tên gần như một mới là trùng; cùng là cuộc hẹn thì cùng ngày giờ cũng là trùng.
+    const hen = laCuocHen(tieuDe);
+    const daCo = (y) => {
+      const cungLoai = laCuocHen(y.tieu_de) === hen;
+      return doGiong(y.tieu_de, tieuDe) >= (cungLoai ? NGUONG_TRUNG_CUNG_NGUON : NGUONG_TRUNG) || Boolean(cungLoai && hen && x.gio && y.gio_hen === x.gio && y.han_ngay === x.han_moi);
+    };
+    if ((t.da_co || []).some(daCo)) return null;
+    // Cuộc hẹn của ngày trước, hoặc hôm nay đã qua giờ: không còn gì để làm, trừ khi giờ đó là hạn chót ("gặp cô trước 13h").
+    const daQua = ngayCoThat(x.han_moi) && (x.han_moi < dv.homNay || (x.han_moi === dv.homNay && RE_GIO.test(String(x.gio || '')) && x.gio <= dv.gioNay));
+    if (hen && daQua && !gioLaHanChot(t.chu, x.gio)) return null;
     const han = hanHopLe(x.han_moi, dv.homNay) ? x.han_moi : null;
     const gio = han && gioHopLe(han, x.gio, dv.homNay, dv.gioNay) ? x.gio : null;
     return ra({ tieu_de: tieuDe, han_ngay: han, gio_hen: gio, tin_nhan_id: t.id, nguoi: t.nguoi, trich: cat(t.chu, 200) }, `tao_viec:tin:${t.id}`);
