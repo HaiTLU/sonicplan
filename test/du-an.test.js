@@ -144,6 +144,14 @@ test('phân dự án cho tệp: theo từ khóa, theo việc cùng tin, theo nh�
   assert.equal(du(7).d, b.id); // theo dự án phổ biến của cùng nhóm
 });
 
+// Tên tệp hay viết thường, không dấu nên cách so có dấu, đúng chữ hoa của tin (chonDuAn) không áp cho tệp.
+test('phân dự án cho tệp: so chữ đã bỏ dấu, không phân biệt hoa thường', async () => {
+  const env = csdlGia();
+  await taoDuAn(env, 't', { ten: 'Lớp đêm', tu_khoa: ['AI', 'học viên'] });
+  env.db.exec("INSERT INTO tep (id, to_chuc_id, ten) VALUES (1,'t','Tổ kho - ds hoc vien.xlsx'), (2,'t','bai giang ai.pdf'), (3,'t','bao gia.pdf')");
+  assert.equal(await phanDuAnChoTep(env, 't'), 2);
+});
+
 test('thư mục Drive của dự án: link phải là Google, đường dẫn tương đối không có ..', async () => {
   const { chuanLinkDrive, chuanDuongDanDrive } = await import('../src/du-an.js');
   assert.equal(chuanLinkDrive(''), null);

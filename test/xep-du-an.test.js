@@ -1,4 +1,4 @@
-// Xếp dự án cho việc mới (PM quyết 26/12/2026): tên nêu trong tin, rồi dự án người dùng đã xếp cho cuộc trò chuyện, cuối cùng mới tới AI.
+// Xếp dự án cho việc mới (PM quyết 26/12/2026): tên nêu trong tin, dự án người dùng đã xếp cho cuộc trò chuyện, tên nhóm hoặc người gửi, cuối cùng mới tới AI.
 // Dự án đã ngừng giữ nguyên việc cũ nhưng không nhận việc mới. Chạy: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,7 +18,7 @@ const DA = [
 
 test('chọn dự án: tên nêu trong tin thắng cuộc trò chuyện, cuộc trò chuyện thắng tên AI đưa', () => {
   assert.deepEqual(chonDuAn(DA, 'Kho sách mới', 'Gửi bảng khảo sát bạn đọc 2031 cho chị Hoa', 2), { id: 1, cach: 'ten' });
-  assert.deepEqual(chonDuAn(DA, 'Kho sách mới', 'Nhóm Reader Survey: xem giúp', 2), { id: 1, cach: 'ten' });
+  assert.deepEqual(chonDuAn(DA, 'Kho sách mới', 'Bên Reader Survey nhờ xem giúp', 2), { id: 1, cach: 'ten' });
   assert.deepEqual(chonDuAn(DA, 'Khảo sát bạn đọc 2031', 'Gửi lại bản đã ký', 2), { id: 2, cach: 'cuoc' });
   assert.deepEqual(chonDuAn(DA, 'kho sach moi', 'Gửi lại bản đã ký'), { id: 2, cach: 'ai' });
   assert.deepEqual(chonDuAn(DA, 'Dự án tự bịa', 'Gửi lại bản đã ký'), { id: null, cach: null });
@@ -28,6 +28,65 @@ test('chọn dự án: tin nhắc hai dự án thì tên không quyết được
   const tin = 'So báo giá Minh Long với bản khaosat';
   assert.deepEqual(chonDuAn(DA, 'Cá nhân', tin, 4), { id: 4, cach: 'cuoc' });
   assert.deepEqual(chonDuAn(DA, 'Cá nhân', tin), { id: 3, cach: 'ai' });
+});
+
+// Tên nhóm và tên người gửi không phải lời của tin: tính là "tin nêu" thì người dùng sửa bao nhiêu lần máy vẫn xếp theo tên nhóm.
+test('chọn dự án: tên nhóm, tên người gửi xét sau dự án của cuộc trò chuyện, trước tên AI đưa', () => {
+  const nhom = ['Nhóm Reader Survey', 'Cô Hoa'];
+  assert.deepEqual(chonDuAn(DA, 'Kho sách mới', 'Xem giúp', 4, { nhom }), { id: 4, cach: 'cuoc' });
+  assert.deepEqual(chonDuAn(DA, 'Kho sách mới', 'Xem giúp', null, { nhom }), { id: 1, cach: 'nhom' });
+  assert.deepEqual(chonDuAn(DA, 'Kho sách mới', 'Bên Minh Long gửi báo giá', null, { nhom }), { id: 2, cach: 'ten' });
+  assert.deepEqual(chonDuAn(DA, 'Cá nhân', 'Xem giúp', null, { nhom: ['Reader Survey', 'Minh Long'] }), { id: 3, cach: 'ai' }, 'nêu hai dự án');
+});
+
+test('chọn dự án: tin nhắc hai dự án mà AI đưa tên một trong hai thì theo AI', () => {
+  assert.deepEqual(chonDuAn(DA, 'Kho sách mới', 'So báo giá Minh Long với bản khaosat', 4), { id: 2, cach: 'ten' });
+});
+
+test('chọn dự án: tên ngắn có nguyên văn trong tin, hoặc dự án nêu ở tin khác cùng lô, thì phải khớp tên AI đưa', () => {
+  const tin = 'Bên cá nhân chị Lan nhờ xem giúp';
+  assert.deepEqual(chonDuAn(DA, 'Cá nhân', tin, 2), { id: 3, cach: 'ten' });
+  assert.deepEqual(chonDuAn(DA, null, tin, 2), { id: 2, cach: 'cuoc' });
+  const tinKhac = ['Vụ khảo sát bạn đọc 2031 nhé anh'];
+  assert.deepEqual(chonDuAn(DA, 'Khảo sát bạn đọc 2031', 'Gửi em bản dự toán', 2, { tinKhac }), { id: 1, cach: 'ten' });
+  assert.deepEqual(chonDuAn(DA, 'Cá nhân', 'Gửi em bản dự toán', 2, { tinKhac }), { id: 2, cach: 'cuoc' });
+  assert.deepEqual(chonDuAn(DA, 'Khảo sát bạn đọc 2031', 'Bên Minh Long gửi báo giá', 4, { tinKhac }), { id: 2, cach: 'ten' }, 'tin nguồn đã nêu một dự án');
+});
+
+test('chọn dự án: cụm nằm trong cụm dài hơn thì chỉ tính cụm dài ở chỗ đó, kể cả cụm dài của dự án đã ngừng', () => {
+  const ds = [{ id: 1, ten: 'Kho sách', tu_khoa: ['kho sách', 'hồ sơ'] }, { id: 2, ten: 'Kho sách mới', tu_khoa: ['hồ sơ thầu'] }];
+  const ra = (chu, d = ds) => chonDuAn(d, null, chu).id;
+  assert.equal(ra('Xem giúp em hồ sơ thầu'), 2);
+  assert.equal(ra('Xem giúp em hồ sơ'), 1);
+  assert.equal(ra('Kho sách mới gửi báo giá'), 2);
+  assert.equal(ra('Chuyển sách từ kho sách sang kho sách mới'), null, 'nêu riêng cả hai');
+  const ngung = ds.map((d) => (d.id === 2 ? { ...d, ngung_luc: '2026-01-01' } : d));
+  assert.equal(ra('Kho sách mới gửi báo giá', ngung), null);
+  assert.equal(ra('Kho sách gửi báo giá', ngung), 1);
+});
+
+test('chọn dự án: tin có dấu thì so có dấu, đoạn viết không dấu thì so chữ bỏ dấu, tên tệp là một đoạn riêng', () => {
+  const ds = [{ id: 1, ten: 'Lớp đêm', tu_khoa: ['học viên'] }, { id: 2, ten: 'Kho sách mới', tu_khoa: ['hoa lac', 'hoa'] }];
+  const ra = (chu) => chonDuAn(ds, null, chu).id;
+  assert.equal(ra('Học viện gửi công văn'), null);
+  assert.equal(ra('Gửi danh sách Học viên'), 1);
+  assert.equal(ra('Gui danh sach hoc vien'), 1);
+  assert.equal(ra('Gui bao gia kho sach moi\n\nTrân trọng cảm ơn'), 2, 'chữ ký có dấu, lời nhắn thì không');
+  assert.equal(ra('Gửi tệp: Bao gia kho sach moi.docx\nAnh xem giúp em'), 2);
+  assert.equal(ra('Anh xem giúp em tệp Kho_sach_moi_v2.docx'), 2);
+  // Người dùng gõ từ khóa không dấu thì vẫn khớp chữ có dấu; từ khóa một tiếng thì không, vì trùng nhiều chữ khác.
+  assert.equal(ra('Họp ở Hoà Lạc'), 2);
+  assert.equal(ra('Xuất hóa đơn'), null);
+});
+
+test('chọn dự án: từ khóa viết tắt từ 3 chữ cái trở xuống chỉ khớp chữ viết hoa trong tin', () => {
+  const ds = [{ id: 1, ten: 'Lớp đêm', tu_khoa: ['AI'] }, { id: 2, ten: 'Kho sách mới', tu_khoa: ['NCKH', 'nic'] }];
+  const ra = (chu) => chonDuAn(ds, null, chu).id;
+  assert.equal(ra('Có ai rảnh chiều nay không'), null);
+  assert.equal(ra('Ai rảnh thì gửi về hoa@ai.vidu.vn'), null);
+  assert.equal(ra('Soạn bài nói về AI'), 1);
+  assert.equal(ra('Nộp đề tài nckh'), 2);
+  assert.equal(ra('Đi thăm NIC'), 2);
 });
 
 test('chọn dự án: dự án đã ngừng không nhận việc theo cách nào; nó và một dự án đang dùng cùng được nhắc tên thì lấy dự án đang dùng', () => {
@@ -46,7 +105,8 @@ test('chọn dự án: từ khóa phải khớp nguyên cụm, không đoán the
 test('chọn dự án: tên ngắn toàn chữ thường gặp chỉ khớp qua từ khóa hoặc tên AI đưa; tên có chữ viết tắt, số thì khớp', () => {
   assert.equal(chonDuAn(DA, null, 'Nộp tờ khai thuế thu nhập cá nhân').id, null);
   assert.deepEqual(chonDuAn(DA, 'cá nhân', 'Nộp tờ khai thuế'), { id: 3, cach: 'ai' });
-  assert.deepEqual(chonDuAn(DA, null, 'Nhóm LOP_K2_TV gửi slide'), { id: 4, cach: 'ten' });
+  assert.deepEqual(chonDuAn(DA, null, 'Gửi slide của LOP-K2 cho chị Hoa'), { id: 4, cach: 'ten' });
+  assert.deepEqual(chonDuAn(DA, null, 'Gửi slide', null, { nhom: ['Nhóm LOP_K2_TV'] }), { id: 4, cach: 'nhom' });
   assert.deepEqual(chonDuAn([{ id: 9, ten: 'Riêng', tu_khoa: '["tập gym"]' }], null, 'Đi tập gym'), { id: 9, cach: 'ten' });
 });
 
@@ -63,15 +123,26 @@ function moiTruong(ai = null) {
   db.exec("INSERT INTO du_an (id, to_chuc_id, ten, tu_khoa, tao_luc) VALUES (1, 't', 'Khảo sát bạn đọc 2031', '[\"khaosat\"]', 'x'), (2, 't', 'Kho sách mới', '[]', 'x'), (3, 'k', 'Của nơi khác', '[]', 'x')");
   const env = { CSDL: d1(db), ...(ai ? { AI: { run: async (_m, { messages }) => { env.loiNhac = messages.map((x) => x.content).join('\n'); return { response: JSON.stringify({ viec: ai, phan_van: [], ghi_nho: [] }) }; } } } : {}) };
   let so = 0;
-  const tin = ({ tc = 't', cuoc = 'nguoi:hoa', nhom = null, nguoi = 'Cô Hoa', noi = 'Nhờ anh gửi lại bản đã ký', nguon = 'zalo', da_tach = 1 } = {}) => Number(db.prepare(
-    `INSERT INTO tin_nhan (to_chuc_id, nguon, ma_goc, nguoi_gui, nhom, noi_dung, thoi_diem, tao_luc, ma_hoi_thoai, da_tach) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(tc, nguon, `m${++so}`, nguoi, nhom, noi, luc(), luc(), nguon === 'zalo' ? cuoc : null, da_tach).lastInsertRowid);
+  const tin = ({ tc = 't', cuoc = 'nguoi:hoa', nhom = null, nguoi = 'Cô Hoa', tieuDe = null, noi = 'Nhờ anh gửi lại bản đã ký', nguon = 'zalo', da_tach = 1 } = {}) => Number(db.prepare(
+    `INSERT INTO tin_nhan (to_chuc_id, nguon, ma_goc, nguoi_gui, nhom, tieu_de, noi_dung, thoi_diem, tao_luc, ma_hoi_thoai, da_tach) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(tc, nguon, `m${++so}`, nguoi, nhom, tieuDe, noi, luc(), luc(), nguon === 'zalo' ? cuoc : null, da_tach).lastInsertRowid);
   const viec = (o = {}) => {
     const { tc = 't', ten = `Việc giả ${++so}`, duAn = null, truoc = 1, trangThai = 'mo', ...t } = o;
     return Number(db.prepare(`INSERT INTO viec (to_chuc_id, tieu_de, trang_thai, du_an_id, tin_nhan_id, nguon, tao_luc, cap_nhat_luc) VALUES (?, ?, ?, ?, ?, 'zalo', ?, ?)`)
       .run(tc, ten, trangThai, duAn, tin({ tc, ...t }), luc(truoc), luc(truoc)).lastInsertRowid);
   };
-  return { db, env, tin, viec, macDinh: (khoa = 'nguoi:hoa', tc = 't') => duAnCuaCuoc(env, tc, khoa) };
+  // Tin mới vào hộp, AI giả trả đúng tra, rồi tách việc bằng đường thật.
+  const tach = async (tinMoi, tra) => {
+    for (const t of [tinMoi].flat()) tin({ da_tach: 0, ...t });
+    env.AI = { run: async () => ({ response: JSON.stringify({ viec: [], phan_van: [], ghi_nho: [], ...tra }) }) };
+    await tachViecChoToChuc(env, 't');
+  };
+  // Dự án của việc tên này và lý do máy báo khi xếp.
+  const xep = (ten) => {
+    const v = db.prepare('SELECT id, du_an_id FROM viec WHERE tieu_de = ?').get(ten);
+    return [v.du_an_id, db.prepare('SELECT tieu_de FROM de_xuat_tro_ly WHERE khoa LIKE ?').get(`may:xep_du_an:${v.id}:%`)?.tieu_de.match(/\(([^()]*)\)$/)[1] ?? null];
+  };
+  return { db, env, tin, viec, tach, xep, macDinh: (khoa = 'nguoi:hoa', tc = 't') => duAnCuaCuoc(env, tc, khoa) };
 }
 
 test('cuộc trò chuyện: người dùng xếp một việc vào dự án thì việc sau của cùng cuộc theo dự án đó', async () => {
@@ -160,6 +231,71 @@ test('tách việc: dự án của cuộc trò chuyện thắng tên AI đưa; t
   assert.equal(duAn('Chốt danh sách phỏng vấn'), 1);
 });
 
+const VIEC = (tieu_de, o = {}) => ({ viec: [{ tieu_de, nhom: 3, tin_so: 1, ...o }] });
+
+test('tách việc: nhóm mang từ khóa của một dự án thì người dùng xếp tay một lần là đủ, trước đó máy báo là theo tên nhóm', async () => {
+  const m = moiTruong();
+  const nhom = { nhom: 'Tổ khaosat tầng 5', cuoc: 'nhom:5' };
+  await m.tach({ ...nhom, noi: 'Nhờ anh đặt phòng họp giúp em' }, VIEC('Đặt phòng họp tầng năm'));
+  assert.deepEqual(m.xep('Đặt phòng họp tầng năm'), [1, 'theo tên nhóm hoặc người gửi']);
+  await suaViec(m.env, 't', m.db.prepare('SELECT MAX(id) AS id FROM viec').get().id, { du_an_id: 2 });
+  await m.tach({ ...nhom, noi: 'Nhờ anh in thẻ gửi xe giúp em' }, VIEC('In thẻ gửi xe'));
+  assert.deepEqual(m.xep('In thẻ gửi xe'), [2, 'theo cuộc trò chuyện']);
+  // Tin trong nhóm nêu nguyên tên dự án khác thì theo tin, không bị tên nhóm làm thành hai dự án.
+  await suaViec(m.env, 't', m.viec({ nhom: 'Tổ khaosat', cuoc: 'nhom:6' }), { du_an_id: 1 });
+  await m.tach({ nhom: 'Tổ khaosat', cuoc: 'nhom:6', noi: 'Bên Kho sách mới nhờ anh xem báo giá' }, VIEC('Xem báo giá'));
+  assert.deepEqual(m.xep('Xem báo giá'), [2, 'tin nêu tên dự án']);
+});
+
+test('tách việc: tên cuộc trò chuyện Zalo không phải lời của tin, tiêu đề thư thì phải', async () => {
+  const m = moiTruong();
+  const zalo = { nguoi: 'Lan khaosat', tieuDe: 'Lan khaosat', cuoc: 'nguoi:lan' };
+  const thu = { nguon: 'gmail', nguoi: 'Lan <lan@vidu.vn>', tieuDe: 'Re: khaosat tuần này' };
+  for (const t of [zalo, thu]) await suaViec(m.env, 't', m.viec(t), { du_an_id: 2 });
+  await m.tach({ ...zalo, noi: 'Nhờ anh gửi ảnh buổi liên hoan' }, VIEC('Gửi ảnh buổi liên hoan'));
+  assert.deepEqual(m.xep('Gửi ảnh buổi liên hoan'), [2, 'theo cuộc trò chuyện']);
+  await m.tach({ ...thu, noi: 'Nhờ anh gửi biên bản buổi làm việc' }, VIEC('Gửi biên bản buổi làm việc'));
+  assert.deepEqual(m.xep('Gửi biên bản buổi làm việc'), [1, 'tin nêu tên dự án']);
+});
+
+const CHAO = `Kính gửi anh,\n\n${'Tuần trước bên em đã gặp chị Lan để thống nhất các đầu việc, chị nhờ em viết thư này báo lại cho anh nắm. '.repeat(4)}\n\n`;
+
+test('tách việc: tên dự án nằm sau đoạn chào dài vẫn tính là tin nêu; tên chỉ có trong thư cũ trích lại, hoặc do AI viết vào tên việc, thì không', async () => {
+  const m = moiTruong();
+  await suaViec(m.env, 't', m.viec(), { du_an_id: 2 });
+  assert.ok(CHAO.length > 400);
+  await m.tach({ noi: `${CHAO}Phần khảo sát bạn đọc 2031 còn thiếu bản dự toán, nhờ anh gửi em.` }, VIEC('Gửi bản dự toán'));
+  assert.deepEqual(m.xep('Gửi bản dự toán'), [1, 'tin nêu tên dự án']);
+  await m.tach({ noi: 'Nhờ anh duyệt giúp em bản mượn phòng' }, VIEC('Duyệt bản khaosat mượn phòng'));
+  assert.deepEqual(m.xep('Duyệt bản khaosat mượn phòng'), [2, 'theo cuộc trò chuyện']);
+  const thu = { nguon: 'gmail', nguoi: 'Hoa <hoa@vidu.vn>', tieuDe: 'Nhờ anh hỗ trợ' };
+  await suaViec(m.env, 't', m.viec(thu), { du_an_id: 2 });
+  await m.tach({ ...thu, noi: 'Nhờ anh ký giúp em biên nhận.\n\nVào Th 5, 24 thg 12, 2026 vào lúc 14:05 Bình <binh@vidu.vn> đã viết:\n> Bản khaosat đây em' }, VIEC('Ký biên nhận cho Hoa'));
+  assert.deepEqual(m.xep('Ký biên nhận cho Hoa'), [2, 'theo cuộc trò chuyện']);
+});
+
+test('tách việc: tin đầu nêu dự án, tin sau mới nhờ việc: AI đưa đúng dự án đó thì theo AI', async () => {
+  const m = moiTruong();
+  await suaViec(m.env, 't', m.viec(), { du_an_id: 2 });
+  const lo = [{ noi: 'Vụ khaosat hôm qua ấy anh' }, { noi: 'Nhờ anh gửi bản dự toán cho chị Lan' }];
+  await m.tach(lo, VIEC('Gửi bản dự toán cho chị Lan', { tin_so: 2, du_an: 'Khảo sát bạn đọc 2031' }));
+  assert.deepEqual(m.xep('Gửi bản dự toán cho chị Lan'), [1, 'tin nêu tên dự án']);
+});
+
+test('tách việc: việc AI phân vân cũng xếp theo thứ tự đó', async () => {
+  const m = moiTruong();
+  const nhom = { nhom: 'Tổ khaosat', cuoc: 'nhom:5' };
+  const hoi = async (t, tieu_de) => {
+    await m.tach({ ...nhom, ...t }, { phan_van: [{ tieu_de, tin_so: 1, ly_do: 'chưa rõ' }] });
+    const { du_an_id: da, du_an_cach: cach } = JSON.parse(m.db.prepare("SELECT de_xuat FROM cau_hoi_ai WHERE loai = 'them' ORDER BY id DESC").get().de_xuat);
+    return [da, cach];
+  };
+  assert.deepEqual(await hoi({ noi: 'Chắc phải đặt phòng họp anh ạ' }, 'Đặt phòng họp'), [1, 'nhom']);
+  await suaViec(m.env, 't', m.viec(nhom), { du_an_id: 2 });
+  assert.deepEqual(await hoi({ noi: 'Chắc phải in thẻ gửi xe anh ạ' }, 'In thẻ gửi xe'), [2, 'cuoc']);
+  assert.deepEqual(await hoi({ noi: `${CHAO}Bên khaosat chắc cần thêm bản dự toán` }, 'Gửi thêm bản dự toán'), [1, 'ten']);
+});
+
 test('ngừng dự án: việc cũ giữ nguyên, không đưa cho AI, không nhận việc mới, nhận lại được', async () => {
   const m = moiTruong([{ tieu_de: 'Gửi lại bản đã ký cho cô Hoa', nhom: 3, tin_so: 1, du_an: 'Kho sách mới' }]);
   const cu = m.viec();
@@ -183,6 +319,14 @@ test('ngừng dự án: việc cũ giữ nguyên, không đưa cho AI, không nh
 
   assert.deepEqual(await suaDuAn(m.env, 't', 2, { ngung: false }), {});
   assert.equal(da(), null);
+});
+
+test('ngừng dự án: tin nêu tên dự án đã ngừng thì không rơi sang dự án có từ khóa nằm trong tên đó', async () => {
+  const m = moiTruong();
+  await taoDuAn(m.env, 't', { ten: 'Lớp đêm', tu_khoa: ['kho sách'] });
+  await suaDuAn(m.env, 't', 2, { ngung: true });
+  await m.tach({ noi: 'Kho sách mới nhờ anh xem báo giá' }, VIEC('Xem báo giá'));
+  assert.deepEqual(m.xep('Xem báo giá'), [null, null]);
 });
 
 test('ngừng dự án: đề xuất cũ còn chờ trỏ vào dự án đã ngừng thì không duyệt được; ô hỏi không nhận tên đã ngừng', async () => {

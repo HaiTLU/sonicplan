@@ -492,11 +492,22 @@ async function chayLoTin(env, toChucId, tin, bayGio, khoa = null) {
     const nghia = nghiaLuc(v, g);
     return { ...v, nguon_tin: g, ngay_ai: Boolean(x.han_ngay), han_chot: nghia === 'han', hen_ro: nghia === 'hen', doi_lich: doiSangBuoi(chuGoc, v.buoi) };
   });
+  // Dự án của một việc có tin gốc g (có thể không rõ). Tên việc do AI viết nên không dò tên dự án ở đó; tiêu đề của tin Zalo là tên cuộc trò chuyện nên xét cùng
+  // tên nhóm. Danh sách đọc lại sau lượt gọi AI, gồm cả dự án đã ngừng (xem chonDuAn).
+  const duAnCaNgung = await docDuAn(env, toChucId).catch(() => duAn);
+  const loiTin = (t) => [t.nguon === 'zalo' ? '' : t.tieu_de, chuTin[tin.indexOf(t)]];
+  const xepDuAn = (tenAi, g) => {
+    const cuoc = g || tin[0]; // cả lô là một cuộc trò chuyện
+    return chonDuAn(duAnCaNgung, tenAi, g ? loiTin(g) : [], duAnCuoc, {
+      tinKhac: tin.filter((t) => t !== g).flatMap(loiTin),
+      nhom: [cuoc.nhom, g?.nguoi_gui, cuoc.nguon === 'zalo' ? cuoc.tieu_de : ''],
+    });
+  };
   for (const v of viecDay.filter((x) => (laViecRo(x) || String(x?.tieu_de || '').trim().split(/\s+/).length >= 2 && x.han_ngay) && !laViecVanVat(x)).slice(0, 10)) {
     const nguon = v.nguon_tin;
     const keHoach = ghiChuKeHoach(v);
     const ghiChu = [v.ghi_chu, keHoach].filter(Boolean).join('\n\n') || null;
-    const { id: duAnId, cach: duAnCach } = chonDuAn(duAn, v.du_an, `${v.tieu_de} ${nguon?.nhom || ''} ${nguon?.nguoi_gui || ''} ${nguon?.tieu_de || ''} ${String(nguon?.noi_dung || '').slice(0, 300)}`, duAnCuoc);
+    const { id: duAnId, cach: duAnCach } = xepDuAn(v.du_an, nguon);
     const r = await themViec(env, toChucId, { ...v, ghi_chu: ghiChu }, {
       tinNhanId: nguon ? nguon.id : null,
       duAnId,
@@ -536,7 +547,7 @@ async function chayLoTin(env, toChucId, tin, bayGio, khoa = null) {
       if (!g?.id || g.nguon === 'telegram') continue;
       const dx = boSungHan(p, g.noi_dung || '', g.thoi_diem || bayGio, nguCanh);
       const boiCanh = g.nhom || g.tieu_de || g.nguoi_gui || '';
-      const { id: duAnId, cach: duAnCach } = chonDuAn(duAn, null, `${p.tieu_de} ${g.nhom || ''} ${g.nguoi_gui || ''} ${g.tieu_de || ''} ${String(g.noi_dung || '').slice(0, 300)}`, duAnCuoc);
+      const { id: duAnId, cach: duAnCach } = xepDuAn(null, g);
       const deXuat = { tieu_de: dx.tieu_de, han_ngay: dx.han_ngay || null, gio_hen: dx.gio_hen || null, buoi: dx.buoi || null, han_chot: nghiaLuc(dx, g) === 'han', ghi_chu: p.ghi_chu || null, nhom: null, uu_tien: 'thap', du_an_id: duAnId, du_an_cach: duAnCach, nguon: g.nguon || null };
       if (await taoCauHoiThem(env, toChucId, { tinNhanId: g.id, deXuat, boiCanh, tinTrich: g.noi_dung })) soCauHoi++;
     } catch (e) {

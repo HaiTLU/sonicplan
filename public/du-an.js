@@ -142,7 +142,7 @@ async function veDanhSach(goc, t) {
   };
   thay(goc, form,
     ds.length ? h('ul', { class: 'ds-du-an luoi-du-an' }, ...ds.map(the)) : h('p', { class: 'cot-trong', text: 'Chưa có dự án. Thêm dự án đầu tiên ở trên.' }),
-    h('p', { class: 'ghi-chu-trang', text: 'Việc mới vào dự án có tên hoặc từ khóa nằm trong tin, rồi tới dự án của cuộc trò chuyện đó, cuối cùng mới theo AI. Bạn đổi dự án ở ngăn sửa việc thì việc sau của cùng cuộc trò chuyện cũng vào dự án đó. Bấm chuột phải vào thẻ dự án để đổi ảnh, biểu tượng, màu.' }));
+    h('p', { class: 'ghi-chu-trang', text: 'Việc mới vào dự án có tên hoặc từ khóa nằm trong tin, rồi tới dự án của cuộc trò chuyện đó, tên nhóm hoặc người gửi, cuối cùng mới theo AI. Bạn đổi dự án ở ngăn sửa việc thì việc sau của cùng cuộc trò chuyện cũng vào dự án đó. Bấm chuột phải vào thẻ dự án để đổi ảnh, biểu tượng, màu.' }));
 }
 
 function ngayNhom(iso) {
