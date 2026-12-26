@@ -117,8 +117,8 @@ export function nguoiNhanKhac(tieuDe, nguoiGui) {
 
 // --- Ghi việc máy đã làm ---------------------------------------------------
 export const LA_MAY = "khoa LIKE 'may:%'"; // điều kiện SQL trên de_xuat_tro_ly
-// Việc v đang xong là do máy đóng, chưa hoàn tác (?1: tổ chức). Người dùng mở lại rồi tự bấm xong thì giờ xong đã khác.
-export const MAY_DA_DONG = "(v.id, v.xong_luc) IN (SELECT json_extract(du_lieu, '$.viec_id'), json_extract(du_lieu, '$.xong_luc') FROM de_xuat_tro_ly WHERE to_chuc_id = ?1 AND khoa LIKE 'may:dong:%' AND trang_thai = 'duyet')";
+// Việc v đang xong là do máy đóng (?1: tổ chức). Đã hoàn tác, hay người dùng mở lại rồi tự bấm xong, thì giờ xong đã khác.
+export const MAY_DA_DONG = "(v.id, v.xong_luc) IN (SELECT json_extract(du_lieu, '$.viec_id'), json_extract(du_lieu, '$.xong_luc') FROM de_xuat_tro_ly WHERE to_chuc_id = ?1 AND khoa LIKE 'may:dong:%')";
 // Việc v đang gộp lời nhờ của người khác, chưa hoàn tác.
 export const DANG_GOP = "EXISTS (SELECT 1 FROM de_xuat_tro_ly g WHERE g.to_chuc_id = v.to_chuc_id AND g.khoa LIKE 'may:gop:' || v.id || ':%' AND g.trang_thai <> 'bo')";
 // Việc v do người dùng bấm Hoàn tác một lần gộp mà có: cùng tin, cùng tên với việc đã gộp.

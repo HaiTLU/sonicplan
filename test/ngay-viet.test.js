@@ -349,7 +349,7 @@ test('thư trả lời: dòng mới viết mở đầu bằng "Ngày", "Vào", "
     'Outlook tiếng Việt': 'Từ: An <an@vi-du.vn>\nĐã gửi: Thứ Năm, 24 Tháng Mười Hai 2026 2:05 CH\nĐến: Lan',
   };
   for (const [ten, dau] of Object.entries(DAU)) {
-    for (const moi of ['Ngày 29/12 lúc 9h em nhé.', 'Vào thứ 5 lúc 9h em nhé.', 'Chị bận mất rồi.\nVào ngày 29/12 em nhé.', 'On Monday 28/12 at 9am please.', 'Ngày 29/12/2026 lúc 9h em nhé.', 'Ngày 29/12 em nhé.\nLan']) {
+    for (const moi of ['Ngày 29/12 lúc 9h em nhé.', 'Vào thứ 5 lúc 9h em nhé.', 'Chị bận mất rồi.\nVào ngày 29/12 em nhé.', 'On Monday 28/12 at 9am please.', 'Ngày 29/12/2026 lúc 9:00 em nhé.', 'Ngày 29/12 em nhé.\nLan']) {
       for (const noi of ['\n\n', '\n']) {
         const chu = `${moi}${noi}${dau}\n\n${ten.startsWith('Outlook') ? '' : '> '}Hôm nào chị họp được ạ`;
         assert.equal(chuMoi({ noi_dung: chu }), moi, `${ten}: ${JSON.stringify(chu)}`);
@@ -357,7 +357,7 @@ test('thư trả lời: dòng mới viết mở đầu bằng "Ngày", "Vào", "
     }
   }
   // Câu thường có chữ "đã viết", thông báo có dòng "Từ", "Ngày" không phải đầu đoạn trích.
-  for (const chu of ['Ngày 29/12 họp lúc 9h.\nNội dung như anh Bình đã viết:\n- Chốt danh mục', 'Vào ngày 29/12/2026 tổ kho họp, nội dung như anh Bình đã viết:\n- Chốt danh mục', 'Từ: phòng đọc (phongdoc@vi-du.vn)\nNgày: 29/12 lúc 9h họp giao ban', 'Từ: phòng đọc\nĐã gửi: 29/12']) {
+  for (const chu of ['Ngày 29/12 họp lúc 9:00.\nNội dung như anh Bình đã viết:\n- Chốt danh mục', 'Ngày 29/12/2026 lúc 9:00 em nhé.\n\nPhần còn lại như anh Bình đã viết:\n- Chốt danh mục', 'Vào ngày 29/12/2026 tổ kho họp, nội dung như anh Bình đã viết:\n- Chốt danh mục', 'Từ: phòng đọc (phongdoc@vi-du.vn)\nNgày: 29/12 lúc 9h họp giao ban', 'Từ: phòng đọc\nĐã gửi: 29/12']) {
     assert.equal(chuMoi({ noi_dung: chu }), chu);
   }
 });
