@@ -10,7 +10,7 @@ import { docLuong } from './luong.js';
 import { KHONG_PHAI_SUA_DU_LIEU } from './nhat-ky-hanh-dong.js';
 import { baoSuKien, dangViecMoi, docTichHop } from './tich-hop.js';
 import { boSungHan, ngayChoGio } from './ngay-viet.js';
-import { cat, chuanHoa, doGiong, ngayVN } from './tien-ich.js';
+import { cat, chuanHoa, doGiong, lucVN, ngayVN } from './tien-ich.js';
 import { chonDuAn, docDuAn, ghiSuKien } from './du-an.js';
 import { moTaViec, taoThongBao } from './thong-bao.js';
 import { TOI_DA_MOI_LUOT as TOI_DA_HOI, taoCauHoi, taoCauHoiThem } from './hoi-y-kien.js';
@@ -25,6 +25,7 @@ export const KHOA_HOI_THOAI = `CASE WHEN nguon = 'zalo' THEN COALESCE(NULLIF(ma_
   ELSE nguon || '~' || COALESCE(NULLIF(nguoi_gui, ''), CAST(id AS TEXT)) END`;
 
 // Vài tin đã xử lý của cùng cuộc trò chuyện (gồm cả tin mình gửi), trong 3 ngày, để AI hiểu câu trả lời ngắn như "ok", "đồng ý".
+// dong: dòng đưa cho AI. noi_dung: chữ gốc, để biết cuộc trò chuyện có nêu ngày hay không.
 export async function tinTruocChoLo(env, toChucId, tin, khoa) {
   const ids = tin.map((t) => t.id).filter(Boolean);
   if (!ids.length || !khoa) return [];
@@ -32,7 +33,7 @@ export async function tinTruocChoLo(env, toChucId, tin, khoa) {
     `SELECT nguon, nguoi_gui, nhom, tieu_de, noi_dung, thoi_diem FROM tin_nhan
      WHERE to_chuc_id = ?1 AND da_tach = 1 AND an = 0 AND id < ?2 AND tao_luc >= ?3 AND (${KHOA_HOI_THOAI}) = ?4 ORDER BY id DESC LIMIT 8`,
   ).bind(toChucId, Math.min(...ids), new Date(Date.now() - 3 * 86400000).toISOString(), khoa).all();
-  return results.reverse().map((t) => `[${t.thoi_diem?.slice(0, 16) || ''}${t.nhom ? ` nhóm "${t.nhom}"` : ''} từ ${t.nguoi_gui || 'không rõ'}] ${t.tieu_de ? `${t.tieu_de}: ` : ''}${String(t.noi_dung || '').replace(/\s+/g, ' ').slice(0, 300)}`);
+  return results.reverse().map((t) => ({ noi_dung: t.noi_dung, dong: `[${lucVN(t.thoi_diem)}${t.nhom ? ` nhóm "${t.nhom}"` : ''} từ ${t.nguoi_gui || 'không rõ'}] ${t.tieu_de ? `${t.tieu_de}: ` : ''}${String(t.noi_dung || '').replace(/\s+/g, ' ').slice(0, 300)}` }));
 }
 
 // Việc đủ rõ để làm: tên có từ 3 chữ, hoặc 2 chữ kèm hạn hoặc ghi chú. Tên một chữ hay mơ hồ ("Hơi", "Vote") không phải việc.
@@ -289,12 +290,15 @@ async function chayLoTin(env, toChucId, tin, bayGio, khoa = null) {
   const ghiNho = await ghiNhoChoAi(env, toChucId, tin.map((t) => `${t.nguoi_gui || ''} ${t.nhom || ''} ${t.tieu_de || ''} ${t.noi_dung || ''}`).join(' '));
 
   let ketQua;
+  let nguCanh = ''; // chữ của cả cuộc trò chuyện
   const tuyChon = {};
   try {
     const ngoai = await docTichHop(env, toChucId, 'ai');
     tuyChon.ngoai = ngoai;
     tuyChon.hoSo = await docHoSo(env, toChucId);
-    tuyChon.tinTruoc = await tinTruocChoLo(env, toChucId, tin, khoa).catch(() => []);
+    const truoc = await tinTruocChoLo(env, toChucId, tin, khoa).catch(() => []);
+    tuyChon.tinTruoc = truoc.map((t) => t.dong);
+    nguCanh = [...truoc, ...tin].map((t) => t.noi_dung || '').join('\n');
     // Gói ChatGPT của chủ tổ chức qua Codex trên trạm trước (thầy quyết 21/12/2026); trạm tắt, chưa có Codex, lỗi, quá giờ thì đi tiếp đường cũ.
     tuyChon.tram = tramCodex(toChucId, 150000, { duPhongClaude: true });
     ketQua = await tachViec(env, tin.map((t, i) => ({ ...t, so: i + 1 })), ngayVN(), ten?.ten, Object.assign(tuyChon, {
@@ -321,7 +325,7 @@ async function chayLoTin(env, toChucId, tin, bayGio, khoa = null) {
   // Lớp kiểm tra bằng code: ngày giờ viết trong tiêu đề, ghi chú hoặc tin gốc luôn được đọc, kể cả khi AI bỏ sót.
   const viecDay = ketQua.viec.map((x) => {
     const g = timTinNguon(x, tin);
-    return { ...boSungHan(x, g?.noi_dung || '', g?.thoi_diem || bayGio), nguon_tin: g };
+    return { ...boSungHan(x, g?.noi_dung || '', g?.thoi_diem || bayGio, nguCanh), nguon_tin: g };
   });
   for (const v of viecDay.filter((x) => (laViecRo(x) || String(x?.tieu_de || '').trim().split(/\s+/).length >= 2 && x.han_ngay) && !laViecVanVat(x)).slice(0, 10)) {
     const nguon = v.nguon_tin;
@@ -354,7 +358,7 @@ async function chayLoTin(env, toChucId, tin, bayGio, khoa = null) {
     try {
       const g = timTinNguon(p, tin);
       if (!g?.id || g.nguon === 'telegram') continue;
-      const dx = boSungHan(p, g.noi_dung || '', g.thoi_diem || bayGio);
+      const dx = boSungHan(p, g.noi_dung || '', g.thoi_diem || bayGio, nguCanh);
       const boiCanh = g.nhom || g.tieu_de || g.nguoi_gui || '';
       const duAnId = chonDuAn(duAn, null, `${p.tieu_de} ${g.nhom || ''} ${g.nguoi_gui || ''} ${g.tieu_de || ''} ${String(g.noi_dung || '').slice(0, 300)}`);
       const deXuat = { tieu_de: dx.tieu_de, han_ngay: dx.han_ngay || null, gio_hen: dx.gio_hen || null, buoi: dx.buoi || null, ghi_chu: p.ghi_chu || null, nhom: null, uu_tien: 'thap', du_an_id: duAnId, nguon: g.nguon || null };

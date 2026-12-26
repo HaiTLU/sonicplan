@@ -35,6 +35,23 @@ export function gioVN(thoiDiem = new Date()) {
   return new Date(new Date(thoiDiem).getTime() + LECH_VN_MS).getUTCHours();
 }
 
+const TEN_THU = ['Chủ nhật', 'thứ Hai', 'thứ Ba', 'thứ Tư', 'thứ Năm', 'thứ Sáu', 'thứ Bảy'];
+
+// "thứ Sáu 2026-12-25": đưa sẵn thứ cho AI để nó đổi "mai", "thứ Hai tới" ra ngày mà không phải tự tính.
+export function ngayKemThu(ngay) {
+  return `${TEN_THU[new Date(`${ngay}T00:00:00Z`).getUTCDay()]} ${ngay}`;
+}
+
+// Giờ gửi tin cho AI đọc: "thứ Sáu 2026-12-25 06:10", giờ Việt Nam. Cơ sở dữ liệu ghi giờ UTC, đưa nguyên thì tin gửi sáng sớm bị hiểu là hôm trước.
+// Chữ không ghi múi giờ thì giữ nguyên, không đoán.
+export function lucVN(thoiDiem) {
+  const s = String(thoiDiem || '');
+  const ms = /(?:Z|[+-]\d\d:?\d\d)$/.test(s) ? Date.parse(s) : NaN;
+  if (Number.isNaN(ms)) return s;
+  const vn = new Date(ms + LECH_VN_MS).toISOString();
+  return `${ngayKemThu(vn.slice(0, 10))} ${vn.slice(11, 16)}`;
+}
+
 // Ngày YYYY-MM-DD có thật trên lịch (loại 2026-11-31, 2026-02-30). Lịch Google từ chối ngày không có thật.
 export function ngayCoThat(ngay) {
   if (typeof ngay !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(ngay)) return false;

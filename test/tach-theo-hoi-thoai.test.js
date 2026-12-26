@@ -2,6 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { d1, dungCsdl } from './csdl-thu.js';
+import { loiNhacTachViec } from '../src/ai.js';
+import { ngayVN } from '../src/tien-ich.js';
 import { tachViecChoToChuc } from '../src/viec.js';
 
 function moiTruong() {
@@ -42,6 +44,34 @@ test('tin trước đó chỉ lấy của chính cuộc trò chuyện', async ()
   assert.equal(goi.length, 1);
   assert.match(goi[0], /Tin trước đó[\s\S]*hợp đồng IPSOS/);
   assert.doesNotMatch(goi[0], /chuyện khác hẳn/);
+});
+
+// Cơ sở dữ liệu ghi giờ UTC. Đưa nguyên cho AI thì tin gửi 6 giờ sáng thứ Sáu thành 23 giờ thứ Năm, "mai" lệch một ngày.
+test('giờ tin đưa cho AI là giờ Việt Nam kèm thứ trong tuần, cả tin trước đó', async () => {
+  const { db, goi, env } = moiTruong();
+  them(db, { nguoi: 'Lan', ten: 'Lan', ma: 'ca-nhan:1', noi: 'em gửi anh bản thảo', daTach: 1 });
+  them(db, { nguoi: 'Lan', ten: 'Lan', ma: 'ca-nhan:1', noi: 'mai anh nhận xét giúp em' });
+  db.exec("UPDATE tin_nhan SET thoi_diem = CASE WHEN da_tach = 1 THEN '2026-12-24T09:05:00.000Z' ELSE '2026-12-24T23:10:00.000Z' END");
+  await tachViecChoToChuc(env, 'tc1');
+  assert.match(goi[0], /^\[1\] Zalo thứ Sáu 2026-12-25 06:10 từ Lan/);
+  assert.match(goi[0], /Tin trước đó[\s\S]*\[thứ Năm 2026-12-24 16:05 từ Lan\]/);
+  assert.doesNotMatch(goi[0], /T09:05|T23:10/);
+  const [he] = loiNhacTachViec([{ so: 1, nguon: 'zalo', noi_dung: 'x', thoi_diem: 'không rõ giờ' }], '2026-12-27', 'An');
+  assert.match(he.content, /Hôm nay là Chủ nhật 2026-12-27 \(giờ Việt Nam\)/);
+});
+
+test('AI điền ngày gửi cho việc mà cả cuộc trò chuyện không nêu ngày thì hạn để trống; tin trước có nêu thì giữ', async () => {
+  const chay = async (tinTruoc) => {
+    const { db, env } = moiTruong();
+    const luc = new Date().toISOString();
+    env.AI.run = async () => ({ response: JSON.stringify({ viec: [{ tieu_de: 'Nhận xét bản thảo của Lan', han_ngay: ngayVN(luc), tin_so: 1, nhom: 3 }] }) });
+    them(db, { nguoi: 'Lan', ten: 'Lan', ma: 'ca-nhan:1', noi: tinTruoc, daTach: 1 });
+    them(db, { nguoi: 'Lan', ten: 'Lan', ma: 'ca-nhan:1', noi: 'anh nhận xét bản thảo giúp em' });
+    await tachViecChoToChuc(env, 'tc1');
+    return db.prepare('SELECT han_ngay FROM viec').get().han_ngay;
+  };
+  assert.equal(await chay('em gửi anh bản thảo'), null);
+  assert.equal(await chay('hnay em phải nộp rồi ạ'), ngayVN());
 });
 
 test('đoạn chat hẹn lên gặp chưa có giờ: tin vẫn tới AI, việc "chờ liên hệ" được lưu, không có giờ', async () => {

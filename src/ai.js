@@ -5,7 +5,7 @@
 // Tách việc hỏi trạm bằng Codex (tuyChon.tram.may = 'codex'), tức gói ChatGPT của chủ tổ chức (thầy quyết 21/12/2026).
 
 import { chuanHoaGhiNho } from './ghi-nho.js';
-import { cat, DS_BUOI, doGiong, ngayCoThat } from './tien-ich.js';
+import { cat, DS_BUOI, doGiong, lucVN, ngayCoThat, ngayKemThu } from './tien-ich.js';
 import { chayAiNgoai } from './tich-hop.js';
 import { trichBienBan } from './ghi-am-hop.js';
 import { TamDungHanMuc, docHetHanMuc, ghiHetHanMuc, laHetHanMucNgay } from './han-muc-ai.js';
@@ -101,7 +101,7 @@ export function moHinh(env) {
 // tin: [{ so, nguon, nguoi_gui, nhom, tieu_de, noi_dung, thoi_diem }]. homNay: 'YYYY-MM-DD' giờ VN.
 export function loiNhacTachViec(tin, homNay, tenNguoiDung, daCo = [], ghiNho = [], tinTruoc = [], viecMo = [], duAn = [], daSua = []) {
   const he = [
-    `Bạn là trợ lý của ${tenNguoiDung || 'người dùng'}. Đầu vào là một lô tin từ Zalo, thư, hoặc tin nhắn trực tiếp. Mỗi tin có nguồn, người gửi ("Tôi" là chính người dùng), giờ gửi và nội dung.`,
+    `Bạn là trợ lý của ${tenNguoiDung || 'người dùng'}. Đầu vào là một lô tin từ Zalo, thư, hoặc tin nhắn trực tiếp. Mỗi tin có nguồn, người gửi ("Tôi" là chính người dùng), giờ gửi (giờ Việt Nam, kèm thứ) và nội dung.`,
     'Tin nguồn Telegram do chính người dùng nhắn cho trợ lý: coi là yêu cầu của họ, biến thành việc dù viết ngắn (ví dụ "mai 9h họp với chị Lan" thì tạo việc họp). Tin nguồn dịch vụ ngoài là việc do hệ thống khác gửi tới cho họ.',
     'NGUYÊN TẮC NHẬN VIỆC (ưu tiên cao nhất: không sót việc công việc thật, nhưng TUYỆT ĐỐI không ghi việc vụn vặt, xem nguyên tắc 11):',
     '1) Xưng hô: trong cuộc trò chuyện riêng (không có tên nhóm), người khác gọi "anh", "chị", "thầy", "cô" hay "a" là đang nói với chính người dùng; người dùng tự xưng "a", "anh", "em", "mình" khi họ là người gửi ("Tôi").',
@@ -125,7 +125,7 @@ export function loiNhacTachViec(tin, homNay, tenNguoiDung, daCo = [], ghiNho = [
     '19) Thông tin lịch di chuyển, công tác, đưa đón do văn phòng, trợ lý hay người phụ trách gửi cho người dùng (xe, lái xe, nơi đến, giờ đi, giờ họp, số điện thoại người đi cùng) là lịch của chính người dùng dù tin không có động từ nhờ và người dùng chỉ đáp "cảm ơn", "ok": KHÔNG áp nguyên tắc 5, 11, 13. Có giờ cụ thể thì tạo MỘT việc nhom 3, tiêu đề nêu hành động và nơi đến ("Đi xe cơ quan đến Bộ Giáo dục và Đào tạo"), han_ngay là ngày ghi trong tin (không ghi thì ngày gửi tin), gio_hen là giờ đi ("14.45" nghĩa là 14:45), ghi_chu liệt kê tên lái xe hoặc người đón, số điện thoại liên hệ, giờ về nếu có ("đến khi xong việc" thì ghi nguyên) và nguồn tin. Số điện thoại trong tin này chỉ ghi vào ghi_chu của việc, không vào ghi_nho. Giờ đã qua so với hôm nay vẫn tạo việc để lưu lịch, hệ thống tự không nhắc lại.',
     'du_an: tên dự án của việc, chọn ĐÚNG MỘT tên trong phần "Danh sách dự án" nếu việc thuộc dự án đó (dựa vào tên nhóm Zalo, người gửi, nội dung); không chắc hoặc không có danh sách thì null. Tên đối tác, viết tắt hoặc tên tài liệu trong tin khớp một phần tên dự án thì chọn dự án đó (tin nhắc "bên CPG" thì chọn dự án có CPG trong tên). Không tự đặt tên mới; còn hai dự án cùng khớp thì điền chua_chac loại du_an.',
     'Thư gửi nhiều người thì chỉ lấy phần giao cho người dùng hoặc cho tất cả người nhận. Bỏ qua việc của người khác, chào hỏi, cảm ơn, quảng cáo, bản tin, thông báo tự động, hóa đơn, trừ khi có hạn người dùng phải làm. Chỉ dùng thông tin có trong tin, không suy diễn.',
-    `Hôm nay là ${homNay} (giờ Việt Nam). Hiểu "mai", "thứ Sáu", "tuần sau" theo giờ gửi của tin đó, đổi sang ngày cụ thể dạng YYYY-MM-DD.`,
+    `Hôm nay là ${ngayKemThu(homNay)} (giờ Việt Nam). Hiểu "mai", "thứ Sáu", "tuần sau" theo giờ gửi của tin đó, đổi sang ngày cụ thể dạng YYYY-MM-DD.`,
     'gio_hen dạng HH:MM 24 giờ nếu tin nêu giờ cụ thể (ví dụ "trước 14h chiều nay" thì 14:00, "2h chiều" thì 14:00; giờ 1-6 không ghi "sáng" là buổi chiều: "5h30" thì 17:30), không nêu thì null.',
     'buoi: chỉ điền khi tin nêu buổi hoặc "cả ngày" mà KHÔNG nêu giờ cụ thể: "sáng mai", "sáng nay", "buổi sáng" thì "sang"; "chiều mai", "chiều nay", "buổi chiều" thì "chieu"; "cả ngày", "suốt ngày" thì "ca_ngay". Đã có gio_hen thì buoi để null (giờ thắng buổi); không nêu buổi thì null. Hệ thống tự xếp sáng vào 8h-12h, chiều vào 13h-17h trên lịch. Han_ngay vẫn theo nguyên tắc 9.',
     'tieu_de: bắt đầu bằng động từ, nêu rõ đối tượng, tối thiểu 4 từ, tiếng Việt CÓ DẤU, tối đa 80 ký tự, không biểu tượng. Sửa lỗi gõ của tin gốc, KHÔNG sao chép nguyên lỗi ("mua nùc" thì viết đúng chữ). Nếu không dựng được tên rõ ràng từ nội dung tin thì KHÔNG tạo việc đó.',
@@ -146,7 +146,7 @@ export function loiNhacTachViec(tin, homNay, tenNguoiDung, daCo = [], ghiNho = [
   ].join('\n');
   const noiDung = tin
     .map((t) => {
-      const dau = [`[${t.so}]`, ({ zalo: 'Zalo', telegram: 'Telegram', api: 'Dịch vụ ngoài', mcp: 'Claude (MCP)', hop: 'Biên bản họp' })[t.nguon] || 'Thư', t.thoi_diem, t.nhom ? `nhóm "${t.nhom}"` : '', t.nguon === 'hop' ? '' : `từ ${t.nguoi_gui || 'không rõ'}`]
+      const dau = [`[${t.so}]`, ({ zalo: 'Zalo', telegram: 'Telegram', api: 'Dịch vụ ngoài', mcp: 'Claude (MCP)', hop: 'Biên bản họp' })[t.nguon] || 'Thư', lucVN(t.thoi_diem), t.nhom ? `nhóm "${t.nhom}"` : '', t.nguon === 'hop' ? '' : `từ ${t.nguoi_gui || 'không rõ'}`]
         .filter(Boolean)
         .join(' ');
       return `${dau}\n${t.tieu_de ? `Tiêu đề: ${t.tieu_de}\n` : ''}${t.nguon === 'hop' ? trichBienBan(t.noi_dung) : String(t.noi_dung || '').slice(0, 3000)}`;
