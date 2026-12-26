@@ -121,17 +121,19 @@ export function timNghiTrung(tieuDe, cacViec, cungNguon = null, duAnId = null) {
   return tot ? { ...tot, diem: diemTot } : null;
 }
 
-// Việc đang mở trong 60 ngày và việc vừa xong 3 ngày, kèm khóa nguồn của tin đang xét, để so trùng.
+// Việc đang mở trong 60 ngày và việc vừa xong 3 ngày (results), kèm khóa nguồn của tin đang xét, để so trùng. lanTruoc: thêm việc xong trong 35 ngày,
+// đủ cho cuộc họp hằng tháng, chỉ để nhận ra tin nói về lần sau của cuộc nào.
 async function docUngVienTrung(env, toChucId, tinNhanId) {
-  const { results } = await env.CSDL.prepare(
-    `SELECT ${COT_HEN}, v.trang_thai, v.du_an_id, COALESCE(NULLIF(t.nhom, ''), NULLIF(t.tieu_de, ''), t.nguoi_gui) AS nguon_khoa
+  const { results: lanTruoc } = await env.CSDL.prepare(
+    `SELECT ${COT_HEN}, v.trang_thai, v.xong_luc, v.du_an_id, COALESCE(NULLIF(t.nhom, ''), NULLIF(t.tieu_de, ''), t.nguoi_gui) AS nguon_khoa
      FROM ${TU_VIEC}
      WHERE v.to_chuc_id = ?1 AND ((v.trang_thai = 'mo' AND v.tao_luc >= ?2) OR (v.trang_thai = 'xong' AND v.xong_luc >= ?3))`,
-  ).bind(toChucId, new Date(Date.now() - 60 * 86400000).toISOString(), new Date(Date.now() - 3 * 86400000).toISOString()).all();
+  ).bind(toChucId, new Date(Date.now() - 60 * 86400000).toISOString(), new Date(Date.now() - 35 * 86400000).toISOString()).all();
+  const baNgay = new Date(Date.now() - 3 * 86400000).toISOString();
   const tinGoc = tinNhanId
     ? await env.CSDL.prepare(`SELECT COALESCE(NULLIF(nhom, ''), NULLIF(tieu_de, ''), nguoi_gui) AS k FROM tin_nhan WHERE id = ?1 AND to_chuc_id = ?2`).bind(tinNhanId, toChucId).first()
     : null;
-  return { results, cungNguon: tinGoc?.k || null };
+  return { results: lanTruoc.filter((v) => v.trang_thai === 'mo' || v.xong_luc >= baNgay), lanTruoc, cungNguon: tinGoc?.k || null };
 }
 
 // Cho việc thêm tay: chỉ cảnh báo, không chặn. Trả danh sách tối đa 3 việc đang mở giống từ 0,55 (cùng dự án hoặc thiếu dự án).
@@ -172,12 +174,14 @@ function conNhanTin(cu, moi, bayGio) {
   return Boolean(moi.han_ngay) && laCuocHen(moi.tieu_de) && luc(moi) <= luc(cu);
 }
 
-// Cuộc hẹn giống tin nhất đã qua giờ hoặc vừa xong thì tin nói về lần sau của chính cuộc đó. Không lấy cuộc giống kém hơn thay chỗ: đổi giờ nó là mất một
-// cuộc hẹn khác đang chờ ("Gặp cô Hà" nhận giờ của "Gặp cô Hoa"). Cùng ngày và không trái giờ thì vẫn là tin nhắc lại cuộc đang chờ.
+// Có một cuộc hẹn khác giống tin hơn, hoặc giống ngang mà khác tên ("Phỏng vấn ứng viên 1" và "2" khi tin nói ứng viên 3), thì tin nói về lần sau của cuộc
+// đó hoặc về một cuộc mới. Không lấy cuộc đang chờ thay chỗ: đổi giờ nó là mất một cuộc hẹn chưa diễn ra ("Gặp cô Hà" nhận giờ của "Gặp cô Hoa"). Chỉ khi
+// hai bên cùng ngày, cùng giờ thì mới là tin nhắc lại cuộc đang chờ.
 function chiemChoCuocKhac(trung, moi, cacViec, cungNguon) {
-  const cungLuc = trung.han_ngay === moi.han_ngay && (!trung.gio_hen || !moi.gio_hen || trung.gio_hen === moi.gio_hen);
-  const nhat = laCuocHen(moi.tieu_de) && !cungLuc ? timTrung(moi.tieu_de, cacViec.filter((v) => laHen(v)), cungNguon) : null;
-  return Boolean(nhat) && doGiong(nhat.tieu_de, moi.tieu_de) > doGiong(trung.tieu_de, moi.tieu_de);
+  if (!laCuocHen(moi.tieu_de) || (moi.gio_hen && trung.gio_hen === moi.gio_hen && trung.han_ngay === moi.han_ngay)) return false;
+  const nhat = timTrung(moi.tieu_de, cacViec.filter((v) => v.id !== trung.id && laHen(v)), cungNguon);
+  const hon = nhat ? doGiong(nhat.tieu_de, moi.tieu_de) - doGiong(trung.tieu_de, moi.tieu_de) : -1;
+  return hon > 0 || (hon === 0 && chuanHoa(nhat.tieu_de) !== chuanHoa(trung.tieu_de));
 }
 
 export async function themViec(env, toChucId, viec, { tinNhanId = null, boQuaTrung = false, duAnId = null, nguon = null } = {}) {
@@ -187,11 +191,14 @@ export async function themViec(env, toChucId, viec, { tinNhanId = null, boQuaTru
   let nghi = null;
   if (!boQuaTrung) {
     // So với việc đang mở trong 60 ngày và việc vừa xong 3 ngày, để tin nhắc lại việc cũ hoặc việc vừa làm không tạo việc mới.
-    const { results, cungNguon } = await docUngVienTrung(env, toChucId, tinNhanId);
+    const { results, lanTruoc, cungNguon } = await docUngVienTrung(env, toChucId, tinNhanId);
     // Khác dự án thì không coi là trùng (cả hai bên đều có dự án).
     const ungVien = results.filter((v) => !khacDuAn(duAnId, v.du_an_id) && conNhanTin(v, viec, bayGio));
     let trung = timTrung(viec.tieu_de, ungVien, cungNguon);
-    if (trung && chiemChoCuocKhac(trung, viec, results, cungNguon)) trung = null;
+    if (trung && chiemChoCuocKhac(trung, viec, lanTruoc, cungNguon)) {
+      nghi = { ...trung, diem: doGiong(trung.tieu_de, viec.tieu_de) }; // gắn cờ để người dùng gộp nếu thật là một cuộc
+      trung = null;
+    }
     if (trung?.trang_thai === 'xong') {
       // Bỏ tin mới vì việc vừa xong: để lại dấu trong lịch sử việc cũ, người dùng còn thấy tin đã đến.
       await ghiSuKien(env, toChucId, trung.id, 'tin_trung_xong', `Tin mới nhắc lại việc này sau khi đã xong: ${viec.tieu_de}`, tinNhanId).catch(() => {});
@@ -209,7 +216,7 @@ export async function themViec(env, toChucId, viec, { tinNhanId = null, boQuaTru
       }
       return { id: trung.id, trung: true, doi_han: Boolean(doi) };
     }
-    nghi = timNghiTrung(viec.tieu_de, ungVien, cungNguon, duAnId);
+    nghi ||= timNghiTrung(viec.tieu_de, ungVien, cungNguon, duAnId);
   }
   const dong = await env.CSDL.prepare(
     `INSERT INTO viec (to_chuc_id, tieu_de, ghi_chu, han_ngay, gio_hen, buoi, trang_thai, tin_nhan_id, tao_luc, cap_nhat_luc, nhom, uu_tien, du_an_id, nguon)

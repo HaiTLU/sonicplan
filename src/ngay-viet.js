@@ -61,7 +61,7 @@ function ngayTuongDoi(t, homNay) {
 // Giờ 1-6 viết trống không ("a 5h30 nhé", "4h họp") là buổi chiều: hẹn 5 giờ sáng thì người ta ghi rõ "sáng".
 // Ngày, thứ và dấu câu thành một chữ chặn trước khi đọc, để số của ngày không thành giờ ("Sáng thứ 3 họp khoa" không phải 3h) và giờ không dính sang ý
 // bên cạnh ("8h thứ 2, chiều đi cơ sở mới" không phải 20h). Sau chữ h không được là chữ khác ("2 học viên"), trừ buổi và vài chữ hay viết liền ("9hmai").
-const CHAN_GIO = /(?<![\dh])\d{1,2}\/\d{1,2}(?:\/\d{2,4})?(?![\dh])|thứ\s+[2-7]|[,;\n]/giu;
+const CHAN_GIO = /\d{1,2}\/\d{1,2}(?:\/\d{2,4})?(?![\dh])|thứ\s+[2-7]|[,;\n]/giu;
 export function gioTuChu(chu) {
   const t = chuanHoa(String(chu).normalize('NFC').replace(CHAN_GIO, ' x ')).replace(/ gio /g, ' h ').replace(/(\d)\s*gio(?![a-z])/g, '$1h');
   let m = String(chu).match(/(?:^|[^\d])([01]?\d|2[0-3])\s*:\s*([0-5]\d)(?!\d)/);
