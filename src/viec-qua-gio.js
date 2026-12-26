@@ -29,11 +29,11 @@ const DONG_TU_VIEC = tu('nộp|lấy|k[ýí](?! kết)|gửi|trả|nhận|rút|m
   + '|(?<!trao )(?<!chuyển )đổi(?! mới)|duyệt|kiểm tra|rà soát|rà|tổng hợp|cập nhật|xác nhận|phản hồi|(?<!bài )báo(?! cáo)|nhắn|gọi|hỏi|nhờ|đặt|đưa|chuyển(?! đổi)|tìm|bổ sung|điền|đăng'
   + '|theo dõi|xong|rồi|đóng|giao(?! ban| lưu)|lùi|dời|huỷ|hủy|mang|nhắc|(?<!lời )mời|thông báo');
 // Chỉ xét với nhóm gặp, vì tên cuộc họp hay có các chữ này ("Họp bố trí nhân sự"). Chừa "làm việc", người tên Thu, "Đào tạo", "vận tải".
-const DONG_TU_THEM = tu('viết|làm(?! việc)|xem|quyết toán|(?:hoàn|tạm) ứng|thanh l[ýí]|đối chiếu|đối soát|mượn|thuê|cài|lắp|tắt|dọn|xử l[ýí]|khắc phục|giải quyết|scan|chọn|bố trí|sắp xếp|chỉnh|so sánh|góp ý'
+const DONG_TU_THEM = tu('viết|ghi|làm(?! việc)|xem|quyết toán|(?:hoàn|tạm) ứng|thanh l[ýí]|đối chiếu|đối soát|mượn|thuê|cài|lắp|tắt|dọn|xử l[ýí]|khắc phục|giải quyết|scan|chọn|bố trí|sắp xếp|chỉnh|so sánh|góp ý'
   + '|cung cấp|liên hệ|tóm tắt|book|chụp ảnh|thu (?:tiền|học phí|phí|nợ|lại|hồi)|trình (?:hồ sơ|văn bản|k[ýí]|duyệt)|mở (?:tài khoản|lớp|thẻ|khóa|khoá)|kiểm (?:kê|đếm)|(?<!vận )tải|(?<!đào )(?<!sáng )tạo');
 // Ngay sau dấu câu là động từ việc ("Họp BGH: làm slide") thì là việc. "Họp viết hướng dẫn" vẫn là cuộc hẹn.
-const VIEC_SAU_DAU = new RegExp('(?:[:,;]\\s*(?:viết|làm(?! việc)|xem(?! xét)|đọc|tạo|tải|scan|thu (?:tiền|học phí|phí|quỹ)|bố trí|sắp xếp|dựng|tính|xử l[ýí]|dọn|thuê|book|chọn|quay|up|liên hệ|góp ý|tóm tắt'
-  + `|cài|chỉnh|dịch|cung cấp|so sánh|thiết kế|phân (?:ca|công)|nhập|thay|thêm|đánh giá|tra cứu|review|trình(?! (?:bày|diễn|độ)))|(?<!${CHU})và (?:viết|làm(?! việc)))(?!${CHU})`, 'u');
+const VIEC_SAU_DAU = new RegExp('(?:[:,;]\\s*(?:viết|ghi|làm(?! việc)|xem(?! xét)|đọc|(?:hoàn|tạm) ứng|tạo|tải|scan|thu (?:tiền|học phí|phí|quỹ)|bố trí|sắp xếp|dựng|tính|xử l[ýí]|dọn|thuê|book|chọn|quay|up|liên hệ|góp ý|tóm tắt'
+  + `|cài|chỉnh|dịch|cung cấp|so sánh|thiết kế|phân (?:ca|công)|nhập|thay|thêm|đánh giá|tra cứu|review|trình(?! (?:bày|diễn|độ)))|(?<!${CHU})và (?:viết|ghi|làm(?! việc)))(?!${CHU})`, 'u');
 const NHAN_VIEC = tu('chuẩn bị|soạn|nộp|gửi|làm|viết|in|đăng ký'); // chữ trong ngoặc vuông đầu tên: "[Chuẩn bị] Họp BGH"
 const MOC_HAN = 'trước|trc|truoc|(?<!ngắn )(?<!dài )(?<!trung )hạn(?: chót| cuối)?|muộn nhất|chậm nhất|không quá|deadline'; // chữ báo đây là hạn chót
 const HAN_CHOT = tu(`${MOC_HAN}|đến kỳ|chưa`);

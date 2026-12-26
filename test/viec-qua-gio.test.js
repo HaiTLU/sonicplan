@@ -39,7 +39,9 @@ Invitation to review: Manuscript 118|Invitation to submit full paper|Invitation 
 Đi ăn cưới: chuyển tiền mừng|Nộp báo cáo trước buổi họp|Họp trước 10h để chốt|Gặp cô Mai muộn nhất thứ Sáu|Họp lớp chưa có ngày|Tham dự hội thảo, hạn đăng ký 20/12|Gửi thư mời họp|Chuẩn bị họp giao ban
 Họp BGH: trình đề án|Hội thảo: bản nháp đầy đủ|Hội thảo quốc tế: rà soát trích dẫn|Hội thảo khoa học - bài tham luận|Hội nghị khách hàng: danh sách khách|Giao ban: số liệu tuyển sinh|Làm việc với kế toán quyết toán khóa 34
 Làm việc với Lan: gửi hợp đồng|Phỏng vấn: soạn câu hỏi|Phỏng vấn ứng viên, chốt danh sách|Tập huấn: làm slide|Coi thi: nộp danh sách cán bộ|Lễ tốt nghiệp: đặt hoa|Lễ tân khách sạn|Meeting minutes tuần 3|Workshop: thuê hội trường
-Buổi họp tới gửi tài liệu|Buổi sáng dọn kho|Lên phòng HC ký giấy lúc 10h|Qua ngân hàng rút tiền lúc 9h|Seminar bộ môn, viết tóm tắt`.split(/[|\n]/).filter(Boolean);
+Buổi họp tới gửi tài liệu|Buổi sáng dọn kho|Lên phòng HC ký giấy lúc 10h|Qua ngân hàng rút tiền lúc 9h|Seminar bộ môn, viết tóm tắt
+Họp khoa: viết biên bản|Họp: ghi biên bản|Họp giao ban: làm slide báo cáo|Họp dự án: xem lại hợp đồng|Dự hội thảo: viết bài tham luận|Tham dự hội nghị, viết báo cáo|Họp phụ huynh: tạm ứng tiền quỹ
+Đi công tác: thuê xe|Đón đoàn: dọn phòng họp|Gặp anh Bình, ghi biên bản|Họp online: tạo link Zoom|Gặp chị Thu thu tiền quỹ|Tham dự hội thảo và viết báo cáo thu hoạch|Họp khoa và ghi biên bản`.split(/[|\n]/).filter(Boolean);
 
 test('tên cuộc hẹn được nhận ra', () => {
   assert.deepEqual(HEN.filter((t) => !laCuocHen(t)), []);
@@ -56,9 +58,9 @@ test('tên việc phải làm không bao giờ bị nhận là cuộc hẹn', ()
 const tach = (chu) => chu.split(/[|\n]/);
 const DONG_TU = tach(`nộp|lấy|ký|kí|gửi|trả|nhận|rút|mua|xin|photo|in|công chứng|chuẩn bị|soạn|lập|chốt|đăng ký|hoàn thành|hoàn thiện|thanh toán|bảo dưỡng|sửa|đổi|duyệt|kiểm tra|rà soát|rà|tổng hợp|cập nhật
 xác nhận|phản hồi|báo|nhắn|gọi|hỏi|nhờ|đặt|đưa|chuyển|tìm|bổ sung|điền|đăng|theo dõi|xong|rồi|đóng|giao|lùi|dời|huỷ|hủy|mang|nhắc|mời|thông báo`);
-const DONG_TU_NHOM_GAP = tach(`viết|làm|xem|quyết toán|hoàn ứng|tạm ứng|thanh lý|đối chiếu|đối soát|mượn|thuê|cài|lắp|tắt|dọn|xử lý|khắc phục|giải quyết|scan|chọn|bố trí|sắp xếp|chỉnh|so sánh|góp ý|cung cấp|liên hệ
+const DONG_TU_NHOM_GAP = tach(`viết|ghi|làm|xem|quyết toán|hoàn ứng|tạm ứng|thanh lý|đối chiếu|đối soát|mượn|thuê|cài|lắp|tắt|dọn|xử lý|khắc phục|giải quyết|scan|chọn|bố trí|sắp xếp|chỉnh|so sánh|góp ý|cung cấp|liên hệ
 tóm tắt|book|chụp ảnh|thu tiền|thu học phí|thu phí|thu nợ|thu lại|thu hồi|trình hồ sơ|trình văn bản|trình ký|trình duyệt|mở tài khoản|mở lớp|mở thẻ|mở khóa|kiểm kê|kiểm đếm|tải|tạo`);
-const DONG_TU_SAU_DAU = tach(`viết|làm|xem|đọc|tạo|tải|scan|thu tiền|thu học phí|thu phí|thu quỹ|bố trí|sắp xếp|dựng|tính|xử lý|dọn|thuê|book|chọn|quay|up|liên hệ|góp ý|tóm tắt|cài|chỉnh|dịch|cung cấp|so sánh|thiết kế
+const DONG_TU_SAU_DAU = tach(`viết|ghi|làm|xem|đọc|hoàn ứng|tạm ứng|tạo|tải|scan|thu tiền|thu học phí|thu phí|thu quỹ|bố trí|sắp xếp|dựng|tính|xử lý|dọn|thuê|book|chọn|quay|up|liên hệ|góp ý|tóm tắt|cài|chỉnh|dịch|cung cấp|so sánh|thiết kế
 phân ca|phân công|nhập|thay|thêm|đánh giá|tra cứu|review|trình`);
 const CHU_HAN = tach('trước|trc|truoc|hạn|hạn chót|hạn cuối|muộn nhất|chậm nhất|không quá|deadline|đến kỳ|chưa');
 
