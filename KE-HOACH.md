@@ -27,7 +27,8 @@ Mỗi đêm lúc 23:00 máy đổi hạn của mọi việc chưa xong sang ngà
   - [x] Nhận việc trùng: khác số, khác kỳ, khác tên người là hai việc; nút Gộp chuyển ngày giờ mới.
   - [x] Đồng bộ Google giữ độ dài cuộc họp; việc mở lại không bị đóng lần nữa.
   - [x] Siết luật nhận cuộc hẹn (góp ý của phần 1).
-  - [ ] Phản biện, biên nhận, gộp, kiểm trên bản chạy thật.
+  - [x] Phản biện vòng một (bốn người đọc): mười lỗi chặn, đã sửa kèm bài thử.
+  - [ ] Phản biện lại phần vừa sửa, biên nhận, gộp, kiểm trên bản chạy thật.
 - [ ] **Phần 3, nhánh `claude/sap-lich-3-dong-hen`, migration 0061.** Tự đóng cuộc hẹn; mục Để sau; bản tin có nút.
 - [ ] **Phần 4, nhánh `claude/sap-lich-4-du-an`, migration 0062.** Ngừng dự án; xếp dự án theo cuộc trò chuyện; ba bước máy tự làm.
 
