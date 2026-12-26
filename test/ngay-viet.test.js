@@ -73,3 +73,38 @@ test('giờ 1-6 viết trống không là buổi chiều: "a 5h30 nhé" gửi 11
   assert.deepEqual(boSungHan({ tieu_de: 'Qua tập với Văn', gio_hen: '05:30' }, 'a 5h30 nhé', luc), { tieu_de: 'Qua tập với Văn', gio_hen: '17:30', han_ngay: '2026-10-18' });
   assert.equal(boSungHan({ tieu_de: 'Chạy bộ', gio_hen: '05:30' }, '5h30 sáng mai chạy', luc).gio_hen, '05:30');
 });
+
+// Đọc trên chữ đã bỏ dấu câu thì giờ dính sang ý bên cạnh: 8h thành 20h, rồi thắng cả giờ đúng của AI.
+test('giờ không dính sang ngày hay ý bên cạnh', () => {
+  for (const [cau, gio] of [
+    ['Họp giao ban 8h thứ 2, chiều đi cơ sở mới nhé anh', '08:00'],
+    ['Lịch họp: 9h thứ 3, 14h thứ 5', '09:00'],
+    ['Mai họp khoa 9h, chiều gặp cô Hoa', '09:00'],
+    ['Họp 9h 30/12 chiều nộp bản thảo', '09:00'],
+    ['2h thứ 5 sang phòng em nhé', '14:00'],
+    ['9h thứ 3 tối gửi lại bản sửa', '09:00'],
+    ['Họp 9h-11h thứ 3', '09:00'],
+    ['Hẹn 8h30/9h anh nhé', '08:30'],
+    ['8h tối thứ 2 họp lớp', '20:00'],
+    ['8h (tối) họp lớp', '20:00'],
+    ['9h30 họp, chiều nghỉ', '09:30'],
+    ['14h28 ngày 30/12', '14:28'],
+    ['9 giờ 30 họp khoa', '09:30'],
+    ['9giờ30 họp khoa', '09:30'],
+  ]) assert.equal(gioTuChu(cau), gio, cau);
+});
+
+test('giờ viết liền với chữ sau vẫn đọc ra giờ; số đứng trước một chữ khác thì không', () => {
+  for (const [cau, gio] of [['9hmai họp khoa nhé', '09:00'], ['8hsáng thứ 3', '08:00'], ['9hnhé anh', '09:00'], ['10hhọp ở tầng 9', '10:00']]) assert.equal(gioTuChu(cau), gio, cau);
+  for (const cau of ['Nộp 3 hồ sơ', 'thu 3 hop khoa', 'Lớp 5 học bù', '2 học viên xin nghỉ', 'Sáng 4/1 hẹn cô Hoa']) assert.equal(gioTuChu(cau), null, cau);
+});
+
+test('tin có hai cuộc: cuộc chỉ ghi buổi chiều không nhận giờ sáng của cuộc kia', () => {
+  const tin = 'Mai 9h họp khoa, chiều gặp cô Hoa nhé anh';
+  const gui = '2026-12-28T02:00:00Z';
+  const gap = boSungHan({ tieu_de: 'Gặp cô Hoa', han_ngay: '2026-12-29', gio_hen: null, buoi: 'chieu' }, tin, gui);
+  assert.deepEqual([gap.gio_hen, gap.buoi, gap.han_ngay], [null, 'chieu', '2026-12-29']);
+  assert.equal(boSungHan({ tieu_de: 'Họp khoa', han_ngay: '2026-12-29', gio_hen: null, buoi: 'sang' }, tin, gui).gio_hen, '09:00');
+  assert.equal(boSungHan({ tieu_de: 'Họp khoa', han_ngay: '2026-12-29', gio_hen: null, buoi: null }, tin, gui).gio_hen, '09:00');
+  assert.equal(boSungHan({ tieu_de: 'Gặp cô Hoa', han_ngay: '2026-12-29', gio_hen: null, buoi: 'sang' }, 'Mai 14h gặp cô Hoa', gui).gio_hen, null);
+});
