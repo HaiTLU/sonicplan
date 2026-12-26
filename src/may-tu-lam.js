@@ -16,7 +16,8 @@ const NGUOI_NOI = `(?!(?:anh|a|chị|c|cô|thầy|bác|chú) .*(?<! (?:em|cháu)
 const CHU_NGU = `(?:${NGUOI_NOI})?`;
 const DUOC = '(?: (?:được|đc|dc)(?: đủ| đầy đủ)?| đủ| đầy đủ)';
 const VAT_CHUNG = 'file|tệp|tài liệu|link|đường dẫn'; // gọi chung, không cho biết là món nào
-const VAT = `${VAT_CHUNG}|danh sách|báo cáo|hồ sơ|công văn|hợp đồng|quyết định|giấy tờ|tiền|chứng nhận|chứng chỉ|ảnh|số liệu|dữ liệu|tài khoản|mật khẩu|bản (?:cứng|mềm|scan|ký|in|word|pdf)`;
+const DANG_BAN = 'bản (?:cứng|mềm|scan|ký|in|word|pdf)';
+const VAT = `${VAT_CHUNG}|danh sách|báo cáo|hồ sơ|công văn|hợp đồng|quyết định|giấy tờ|tiền|chứng nhận|chứng chỉ|ảnh|số liệu|dữ liệu|tài khoản|mật khẩu|${DANG_BAN}`;
 const VAT_LA = '\\S+(?: \\S+){1,9}?'; // cụm bất kỳ từ hai chữ, chữ đơn dễ nằm lọt trong tên một món khác ("sách" trong "danh mục sách")
 const DUOI = `(?: (?:ạ|nhé|nha|nhá|rồi|${AI_DO}))*`; // không lặp chữ đã có trong AI_DO, nếu không chuỗi "a a a" chạy rất lâu
 const XONG = '(?:(?:việc|vụ|cái) (?:này|đó|đấy|ấy) (?:đã |là |coi như )?|(?:thế|vậy|như vậy|như thế) là )xong(?: rồi)?'; // "việc kia" là việc khác
@@ -80,29 +81,43 @@ export function cauXacNhan(noiDung, { nguon = 'gmail', vatLa = false } = {}) {
 export const chiLichSu = (chu) => /^\[chat\.sticker\]/.test(String(chu)) || String(chu ?? '').normalize('NFC').toLowerCase().split(/[^\p{L}\p{N}?]+/u).every((t) => !t || TU_LICH_SU.has(t));
 
 // "Nhận được rồi" chỉ nói về việc gửi, trả, báo; "vào được rồi", "thấy rồi" nói thêm về việc mở quyền, sửa lỗi. Việc rà soát, kiểm tra, cập nhật, theo dõi thì
-// không: mới mở được tệp chưa phải là việc đã làm. Câu có nêu món đồ thì tên việc phải có đúng món đó, và không kể thêm món nào.
-const VIEC_GUI = /^(?:gửi|gởi|chuyển|cấp|cung cấp|đưa|trả|nộp|bàn giao|chia sẻ|phản hồi|báo|thông báo|nhắn)(?!\p{L})|(?<!\p{L})(?:rồi|và) (?:gửi|chuyển|trả|báo)(?!\p{L})/u;
-const VIEC_MO = /^(?:mở|tạo|sửa|xử lý|khắc phục|hỗ trợ|đổi|thêm|cài|khôi phục|bật|phân quyền)(?!\p{L})/u;
-const NHIEU_MON = /[,;&+]|(?<!\p{L})(?:và(?! (?:gửi|chuyển|trả|báo)(?!\p{L}))|kèm|cùng)(?!\p{L})/u;
-// Chỉ còn chữ và số để tìm cụm từ. Dấu thanh dời về cuối chữ, vì "khóa" và "khoá" là hai kiểu gõ của một chữ.
-const gonChu = (chu) => ` ${chu.toLowerCase().normalize('NFD').replace(/([\u0300\u0301\u0303\u0309\u0323])([\p{L}\p{M}]+)/gu, '$2$1').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim()} `;
+// không: mới mở được tệp chưa phải là việc đã làm. Gửi xong còn bước nữa ("Gửi danh mục cho cô Hoa duyệt rồi đặt mua") cũng không.
+const GUI = 'gửi|gởi|chuyển|cấp|cung cấp|đưa|trả|nộp|bàn giao|chia sẻ|phản hồi|báo|thông báo|nhắn';
+const MO = 'mở|tạo|sửa|xử lý|khắc phục|hỗ trợ|đổi|thêm|cài|khôi phục|bật|phân quyền';
+const GUI_SAU = '(?:gửi|chuyển|trả|báo(?! (?:cáo|giá)))(?!\\p{L})'; // "và báo cô Hoa" là gửi đi, "và báo cáo", "và báo giá" là thêm một món
+const VIEC_GUI = new RegExp(`^(?:${GUI}|(?!(?:${GUI})(?!\\p{L})).*(?<!\\p{L})(?:rồi|và) ${GUI_SAU})(?!\\p{L}|.*(?<!\\p{L})(?:rồi|sau đó)(?!\\p{L}))`, 'u');
+const VIEC_MO = new RegExp(`^(?:${MO})(?!\\p{L})`, 'u');
+const NHIEU_MON = new RegExp(`[,;&+]|(?<!\\p{L})(?:và(?! ${GUI_SAU})|kèm|cùng)(?!\\p{L})`, 'u');
+// Câu có nêu món đồ thì đó phải là món việc ấy gửi, và là món duy nhất. Món được gửi đứng đầu cụm sau động từ, trước nó chỉ có "lại", người nhận, "file", "bản
+// sửa": "Gửi góp ý báo cáo" là gửi góp ý, "Nhắn cô Hoa gửi báo cáo" là cô Hoa gửi. Riêng "bản cứng", "bản scan" là dạng của món đứng trước nó.
+const XUNG_HO = tapChu('anh chị em cô thầy bác chú cháu ông bà bạn sếp mình tôi');
+const TRUOC_MON = new RegExp(`^ (?:.* (?:rồi|và) )?(?:${GUI}|${MO}|soạn|làm|lập|viết|in|photo|ký|hoàn thiện|chuẩn bị|tổng hợp|rà soát|kiểm tra)`
+  + `(?: (?:lại|nốt|thêm|gấp|ngay|giúp|cho|${[...XUNG_HO].join('|')}|bộ|file|tệp|bản(?: (?:sửa|mới|cuối|nháp|cứng|mềm|scan|ký|in))?|\\p{Lu}\\S*))* $`, 'u');
+const LA_DANG_BAN = new RegExp(`^${DANG_BAN}$`, 'u');
+// Chỉ còn chữ và số để tìm cụm từ, và một kiểu đặt dấu: "khóa", "khoá" là hai kiểu gõ của một chữ.
+const gonChu = (chu) => ` ${chu.normalize('NFD').replace(/([ou])([\u0300\u0301\u0303\u0309\u0323])([aey])/giu, '$1$3$2').normalize('NFC').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim()} `;
+function laMonGui(tieuDe, vat) {
+  const ten = gonChu(tieuDe);
+  const dau = ten.toLowerCase().indexOf(gonChu(vat));
+  return dau >= 0 && (LA_DANG_BAN.test(vat) || TRUOC_MON.test(ten.slice(0, dau + 1)));
+}
 export function hopTenViec(loai, tieuDe, vat = '') {
-  const ten = String(tieuDe || '').normalize('NFC').toLowerCase().replace(/^(?:\s*\[[^\]]*\])+/, '').trim();
-  if (vat && (!gonChu(ten).includes(gonChu(vat)) || NHIEU_MON.test(ten.replace(vat, '')))) return false;
+  const goc = String(tieuDe || '').normalize('NFC').replace(/^(?:\s*\[[^\]]*\])+/, '').trim().replace(/^./u, (x) => x.toLowerCase());
+  const ten = goc.toLowerCase();
+  if (vat && (!laMonGui(goc, vat) || NHIEU_MON.test(ten.replace(vat, '')))) return false;
   return loai === 'xong' || VIEC_GUI.test(ten) || (loai === 'thay' && VIEC_MO.test(ten));
 }
 
 // Tên việc ghi người nhận không phải người đang nhắn: "Gửi hợp đồng cho chị Mai" mà Hoa nhắn "em nhận được rồi" thì Hoa chỉ nói được phần của mình.
 // Sau "cho" phải là tên người nhắn, hoặc một chữ xưng hô đứng cuối ("gửi lại cho chị"); "cho cả lớp", "cho cô giáo chủ nhiệm" là người khác. Sau động từ gửi,
-// báo thì chỉ xét khi có xưng hô kèm tên. "của chị Lan" là chủ món đồ, không phải người nhận.
-const XUNG_HO = tapChu('anh chị em cô thầy bác chú cháu ông bà bạn sếp mình tôi');
+// báo thì chỉ xét khi có xưng hô kèm tên. "của chị Lan" là chủ món đồ, không phải người nhận. Sau tên người nhận còn "và", "rồi" thì còn người khác ("và các
+// tổ") hoặc còn bước khác ("và đặt lịch họp").
 const TRUOC_TEN = tapChu('cho giúp hộ gửi gởi báo nhắn lời hồi chuyển trả đưa nộp và'); // "lời", "hồi": trả lời, phản hồi
 export function nguoiNhanKhac(tieuDe, nguoiGui) {
   const gui = (tenHien(nguoiGui) || String(nguoiGui || '')).toLowerCase();
   const tenGui = new Set(gui.split(/[^\p{L}\p{N}]+/u));
   const laNguoiGui = (ten) => tenGui.has(/^[\x20-\x7e]*$/.test(gui) ? chuanHoa(ten) : ten.toLowerCase()); // người nhắn để tên không dấu thì so không dấu
-  const tu = String(tieuDe || '').normalize('NFC').replace(/[,;&+]/g, ' và ').replace(/[^\p{L}\p{N}\s]+/gu, ' . ').trim().split(/\s+/);
-  const cho = tu.findIndex((t) => t.toLowerCase() === 'cho');
+  const tu = String(tieuDe || '').normalize('NFC').replace(/[,;&+]|(?<!\p{L})(?:rồi|sau đó)(?!\p{L})/gu, ' và ').replace(/[^\p{L}\p{N}\s]+/gu, ' . ').trim().split(/\s+/);
   return tu.some((t, i) => {
     const noi = t.toLowerCase();
     if (!TRUOC_TEN.has(noi)) return false;
@@ -110,7 +125,7 @@ export function nguoiNhanKhac(tieuDe, nguoiGui) {
     const dau = i + 1 + Number(coXung);
     let het = dau;
     while (VIET_HOA.test(tu[het] || '')) het++;
-    if (het > dau) return (coXung || noi === 'cho' || (noi === 'và' && cho >= 0 && cho < i)) && !laNguoiGui(tu[het - 1]); // tên gọi đứng cuối: "anh Nguyễn Văn Bình"
+    if (het > dau) return laNguoiGui(tu[het - 1]) ? tu.slice(het).includes('và') : coXung || noi === 'cho'; // tên gọi đứng cuối: "anh Nguyễn Văn Bình"
     return noi === 'cho' && !(coXung && [undefined, '.'].includes(tu[het]));
   });
 }

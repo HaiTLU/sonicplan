@@ -22,7 +22,7 @@ test('câu xác nhận: cả tin chỉ có lời xác nhận, chào và cảm ơ
   for (const c of ['em nhận được rồi ạ', 'Em nhận được file rồi ạ, em cảm ơn anh', 'vâng em nhận được rồi ạ em cảm ơn anh nhiều', 'Chị nhận đủ rồi nhé', 'Dạ em đã nhận được danh sách ạ. Em cảm ơn anh!', 'e nhận đc rồi ạ',
     'Bên em đã nhận được hồ sơ của anh ạ', 'Đủ rồi ạ, cảm ơn anh', 'Em nhận được bản cứng rồi nha anh']) assert.equal(loai(c), 'nhan', c);
   for (const c of ['em thấy rồi ạ', 'okie c thấy rồi nhé', 'Em vào được rồi ạ. Em cảm ơn anh', 'dạ em mở được file rồi ạ']) assert.equal(loai(c), 'thay', c);
-  assert.equal(loai('Em nhận được file rồi ạ. Việc này xong rồi ạ'), null, 'hai lời xác nhận: không rõ lời nào nói về việc nào');
+  for (const c of ['Em nhận được file rồi ạ. Việc kia xong rồi ạ', 'Em nhận được file rồi ạ. Việc này xong rồi ạ']) assert.equal(loai(c), null, 'hai lời xác nhận: không rõ lời nào nói về việc nào');
   for (const c of ['Việc này xong rồi em nhé', 'Thế là xong rồi ạ, cảm ơn anh', 'vụ đó xong rồi nhé']) assert.equal(loai(c), 'xong', c);
   assert.equal(cauXacNhan('Dạ vâng ạ, em nhận được file rồi ạ, em cảm ơn anh').cau, 'em nhận được file rồi ạ');
 });
@@ -87,7 +87,8 @@ test('câu xác nhận dài bất thường không treo máy', () => {
 
 test('loại câu phải hợp với tên việc: "nhận được rồi" chỉ đóng việc gửi, trả, báo', () => {
   for (const t of ['Gửi danh sách lớp A cho chị Hoa', '[Zalo] Trả lời thư của chị Hoa', 'Cung cấp số liệu mượn sách', 'Soạn công văn rồi gửi chị Hoa', 'Báo chị Hoa sau khi ký xong']) assert.equal(hopTenViec('nhan', t), true, t);
-  for (const t of ['Rà soát phiếu nhập chị Hoa gửi', 'Kiểm tra lại mẫu phiếu trước khi gửi nhà sách', 'Theo dõi ý kiến chị Hoa', 'Nhờ chị Hoa gửi số liệu', 'Giao Dũng gửi báo cáo']) assert.equal(hopTenViec('nhan', t), false, t);
+  for (const t of ['Rà soát phiếu nhập chị Hoa gửi', 'Kiểm tra lại mẫu phiếu trước khi gửi nhà sách', 'Theo dõi ý kiến chị Hoa', 'Nhờ chị Hoa gửi số liệu', 'Giao Dũng gửi báo cáo', 'Rà soát hồ sơ và báo cáo của chị Hoa']) assert.equal(hopTenViec('nhan', t), false, t);
+  for (const t of ['Gửi danh mục cho chị Hoa duyệt rồi đặt mua', 'Gửi danh mục cho chị Hoa duyệt rồi báo kho', 'Gửi chị Hoa hồ sơ, sau đó đặt lịch họp', 'Soạn công văn rồi gửi chị Hoa rồi lưu hồ sơ']) for (const loaiCau of ['nhan', 'thay']) assert.equal(hopTenViec(loaiCau, t), false, `${t}: gửi xong còn bước nữa`);
   assert.equal(hopTenViec('thay', 'Mở quyền truy cập web cho Dũng'), true);
   assert.equal(hopTenViec('thay', 'Gửi lại đường dẫn cho Dũng'), true);
   for (const t of ['Rà soát danh mục', 'Kiểm tra số liệu mượn sách giúp chị Hoa', 'Cập nhật số liệu mượn sách']) assert.equal(hopTenViec('thay', t), false, `${t}: mới mở được tệp, việc chưa làm`);
@@ -98,6 +99,16 @@ test('câu nêu món đồ thì tên việc phải có đúng món đó, và ch�
   for (const [ten, vat] of [['Gửi hợp đồng bản cứng cho chị Hoa', 'bản cứng'], ['Gửi báo cáo tháng 12 cho chị Hoa', 'báo cáo'], ['Gửi danh sách khóa hè cho chị Hoa', 'danh sách khoá hè'], ['Soạn công văn và gửi chị Hoa', 'công văn'], ['Gửi phiếu mượn và phiếu trả cho chị Hoa', 'phiếu mượn và phiếu trả']]) assert.equal(hopTenViec('nhan', ten, vat), true, `${ten} | ${vat}`);
   for (const [ten, vat] of [['Gửi hợp đồng bản cứng cho chị Hoa', 'bản scan'], ['Gửi báo cáo tháng 12 cho chị Hoa', 'hợp đồng'], ['Gửi báo cáo tiến độ cho chị Hoa', 'tiền'], ['Gửi danh sách khóa hè', 'danh sách khóa hè cũ'], ['Gửi hợp đồng và phụ lục cho chị Hoa', 'hợp đồng'],
     ['Gửi phiếu mượn, phiếu trả cho chị Hoa', 'phiếu mượn'], ['Rà soát hợp đồng chị Hoa gửi', 'hợp đồng']]) assert.equal(hopTenViec('nhan', ten, vat), false, `${ten} | ${vat}`);
+});
+
+// Tên việc có chữ "báo cáo" chưa đủ: "Gửi góp ý báo cáo" là gửi góp ý, "Nhắn chị Hoa gửi báo cáo" là chị Hoa gửi.
+test('câu nêu món đồ: món đó phải là thứ việc ấy gửi, không phải chữ nằm trong tên một thứ khác', () => {
+  for (const [ten, vat] of [['Gửi góp ý báo cáo cho chị Hoa', 'báo cáo'], ['Gửi góp ý danh mục sách mới cho chị Hoa', 'danh mục sách mới'], ['Gửi danh sách hồ sơ còn thiếu cho chị Hoa', 'hồ sơ'], ['Gửi mẫu báo cáo cho chị Hoa', 'báo cáo'], ['Gửi lịch nộp báo cáo cho chị Hoa', 'báo cáo'],
+    ['Gửi bản góp ý hợp đồng cho chị Hoa', 'hợp đồng'], ['Nhắn chị Hoa gửi báo cáo', 'báo cáo'], ['Báo chị Hoa nộp hồ sơ', 'hồ sơ'], ['Báo chị Hoa lịch nhận tiền', 'tiền'], ['Đưa chị Hoa ký hợp đồng', 'hợp đồng'], ['Gửi thông tin tài khoản cho chị Hoa để chuyển tiền', 'tiền'], ['Làm mẫu báo cáo rồi gửi chị Hoa', 'báo cáo'],
+    ['Gửi góp ý bản kế hoạch năm cho chị Hoa', 'bản kế hoạch năm'], ['Gửi hồ sơ và báo cáo cho chị Hoa', 'hồ sơ'], ['Gửi hợp đồng và báo giá cho chị Hoa', 'hợp đồng']]) assert.equal(hopTenViec('nhan', ten, vat), false, `${ten} | ${vat}`);
+  for (const [ten, vat] of [['Gửi chị Hoa báo cáo tháng 12', 'báo cáo'], ['Gửi lại cho chị Hoa file danh sách lớp A', 'danh sách'], ['Gửi bản sửa hợp đồng cho chị Hoa', 'hợp đồng'], ['Gửi Lan Hoa bộ hồ sơ mở lớp', 'hồ sơ'], ['[Zalo] Chuyển tiền thù lao cho chị Hoa', 'tiền'], ['Kiểm tra và gửi báo cáo cho chị Hoa', 'báo cáo'],
+    ['Hoàn thiện khoá hè mới rồi gửi chị Hoa', 'khóa hè mới']]) assert.equal(hopTenViec('nhan', ten, vat), true, `${ten} | ${vat}`);
+  assert.equal(hopTenViec('thay', 'Tạo tài khoản thư viện cho chị Hoa', 'tài khoản'), true);
 });
 
 // --- Cả luồng: tin tới, AI trả kết quả, máy tự làm rồi báo, người dùng hoàn tác ---
@@ -300,8 +311,10 @@ test('đóng việc: câu nói về món khác, việc còn người nhận khá
   const RO = 'Cô nhận được rồi nhé';
   const ca = [
     ['Gửi hợp đồng cho chị Lan bên nhà sách', RO], ['Gửi hợp đồng cho Lan', RO], ['Gửi anh Bình danh sách lớp A', RO], ['Báo anh Bình lịch trực', RO], ['Gửi danh sách lớp A cho cô Hoa và anh Bình', RO], ['Gửi danh sách lớp A cho cô Hoa, Phòng Đọc', RO],
+    ['Gửi lịch trực cho cô Hoa và các tổ', RO], ['Gửi thông báo nghỉ lễ cho cô Hoa, cả lớp', RO], ['Báo cô Hoa và phòng đọc lịch trực', RO], ['Gửi hồ sơ cho cô Hoa và đặt lịch họp', RO], ['Gửi hợp đồng cho cô Hoa rồi báo kế toán', RO], ['Soạn công văn gửi cô Hoa rồi báo kế toán', RO], ['Gửi Hoa và Bình danh sách lớp A', RO], ['Gửi phòng đọc và anh Bình lịch trực', RO], ['Gửi danh mục cho cô Hoa duyệt rồi đặt mua', RO], ['Gửi danh mục cho cô Hoa kiểm tra và đặt mua', RO],
     ['Gửi thông báo nghỉ lễ cho cả lớp', RO], ['Gửi thư mời cho bạn đọc', RO], ['Gửi thư mời cho thầy cô', RO], ['Gửi hợp đồng cho cô giáo chủ nhiệm', RO], ['Chuyển tiền thù lao cho anh Nguyễn Văn Bình', RO, { nguoi: 'Nguyễn Thị Hoa' }], ['Gửi báo giá cho anh Bình', RO, { nguoi: 'Bính Trần' }],
     ['Gửi hợp đồng bản cứng cho cô Hoa', 'Cô nhận được bản scan rồi nhé'], ['Gửi báo cáo tháng 12 cho cô Hoa', 'Cô nhận được hợp đồng rồi nhé'], ['Gửi danh mục sách mới cho cô Hoa', 'Cô nhận được danh mục sách cũ rồi nhé'], ['Gửi phiếu mượn và phiếu trả cho cô Hoa', 'Cô nhận được phiếu mượn rồi nhé'],
+    ['Gửi góp ý kế hoạch cho cô Hoa', 'Cô nhận được kế hoạch rồi nhé'], ['Gửi danh sách hồ sơ còn thiếu cho cô Hoa', 'Cô nhận được hồ sơ rồi nhé'], ['Gửi danh mục cho cô Hoa duyệt rồi đặt mua', 'Cô nhận được danh mục rồi nhé'],
     ['Kiểm tra số liệu mượn sách giúp cô Hoa', 'Cô thấy file rồi nhé'], ['Cập nhật số liệu mượn sách giúp cô Hoa', 'Cô xem được rồi nhé'], ['Rà soát danh mục sách cho cô Hoa', 'Việc kia xong rồi em nhé'], ['Gửi danh sách lớp A cho cô Hoa', 'Anh nhận được file rồi ạ'],
     ['Họp với cô Hoa về hợp đồng', 'Việc này xong rồi em nhé', { han: MAI, gio: '14:00' }],
     ['Gửi danh sách lớp A cho cô Hoa', RO, { gui: luc(0.01) }, { gui: luc(0.05) }],
@@ -318,6 +331,7 @@ test('đóng việc: câu nói về món khác, việc còn người nhận khá
 test('đóng việc: câu gọi đúng món đồ, đúng người nhận thì đóng, kể cả khi cuộc trò chuyện còn việc gửi khác', async () => {
   const ca = [
     ['Gửi danh mục sách mới cho cô Hoa', 'Cô nhận được danh mục sách mới rồi nhé, cảm ơn em'], ['Gửi danh sách khóa hè cho cô Hoa', 'Danh sách khoá hè cô nhận được rồi nhé'], ['Gửi hợp đồng bản cứng cho cô Hoa', 'Cô nhận được bản cứng rồi em ạ'],
+    ['Soạn công văn rồi gửi cô Hoa', 'Cô nhận được công văn rồi nhé'], ['Gửi cô Hoa bản sửa hợp đồng', 'Cô nhận được hợp đồng rồi nhé'], ['Gửi hợp đồng và phụ lục cho cô Hoa duyệt', 'Cô nhận được rồi nhé'],
     ['Gửi lại báo giá cho cô', 'Cô nhận được rồi nhé'], ['Gửi danh sách lớp A và B cho cô Hoa (Phòng Đọc)', 'Cô nhận được rồi nhé'], ['Nộp hồ sơ mở lớp', 'Cô nhận đủ hồ sơ rồi nhé'], ['Gửi cô Hoa hợp đồng của anh Bình', 'Cô nhận được hợp đồng rồi nhé'], ['Gửi báo giá cho anh Bình', 'Anh nhận được rồi nhé', 'Tran Binh'], ['Gửi báo giá cho anh Nguyễn Văn Bình', 'Anh nhận được rồi nhé', 'Bình Nguyễn'],
   ];
   for (const [ten, noi, nguoi = 'Cô Hoa'] of ca) {
