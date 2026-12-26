@@ -269,7 +269,14 @@ test('tin gõ không dấu: có chữ hẹn thì là giờ hẹn, có chữ hạ
   for (const [t, luc] of [['Mai 8h hop giao ban nhe', '08:00'], ['Hop khoa doi sang 14h nhe', '14:00'], ['Mai hop khoa tu 9h den 11h nhe', '09:00'], ['Hop khoa 9h co mat truoc 15 phut nhe', '09:00'], ['Mai hop khoa, moi nguoi co mat truoc 8h nhe', '08:00'], ['chot 15h gap khach nhe em', '15:00'], ['14h a nhe, hop to kho sach', '14:00'], ['Chieu nay 16h30 sinh hoat chi bo cac dong chi nhe', '16:30']]) assert.equal(gioLaHanChot(t, luc), false, t);
   for (const [t, luc] of [['Toi nay hop chi bo, 15h nop bao cao nhe', '15:00'], ['Hop phu huynh toi nay, 15h chot nhe', '15:00'], ['Gap co Hoa truoc 15h nhe', '15:00'], ['a gap co Hoa trc 15h nhe', '15:00'], ['Gap co Hoa ko qua 15h nhe', '15:00'], ['Gap co Hoa cham nhat la 15h nhe', '15:00'],
     ['a gap co Hoa truoc 15h nhe, 15h co hop', '15:00'], ['e gap thay truoc 15h nhe, 15h thay di hop BGH', '15:00'], ['Gap co Hoa dl 15h chieu nay, 15h co tiep doan', '15:00'],
-    ['15h chot danh sach hop khoa nhe', '15:00'], ['Em qua gap thay som nhe, 10h thay phai len lop', '10:00']]) assert.equal(gioLaHanChot(t, luc), true, t);
+    ['15h chot danh sach hop khoa nhe', '15:00'], ['Em qua gap thay som nhe, 10h thay phai len lop', '10:00'],
+    ['a gap anh Tuan truoc 15h nhe', '15:00'], ['Gap chi Lan trc 15h nhe', '15:00'], ['a gap Lan truoc 15h nhe, 15h co hop', '15:00'], ['a gap anh Tuan ky giay truoc 15h nhe', '15:00']]) assert.equal(gioLaHanChot(t, luc), true, t);
+  assert.equal(gioLaHanChot('Hop khoa nhu lan truoc 15h nhe', '15:00'), false);
+});
+
+test('một giờ nhắc hai lần: "gặp xong trước 15h" là hạn của cuộc gặp, lần sau có chữ họp cũng không đổi nghĩa', () => {
+  for (const [t, luc] of [['Anh gặp cô Hoa xong trước 15h nhé, 15h cô có họp', '15:00'], ['Họp xong trước 11h nhé, 11h đón đoàn', '11:00']]) assert.equal(gioLaHanChot(t, luc), true, t);
+  for (const [t, luc] of [['Các thầy cô nộp phiếu trước 15h nhé, 15h họp khoa', '15:00'], ['Gửi danh sách dự họp trước 15h nhé, 15h họp khoa', '15:00'], ['Mai họp khoa 15h, các bạn nộp phiếu trước 15h nhé', '15:00'], ['Mai họp khoa 15h các bạn nộp phiếu trước 15h nhé', '15:00']]) assert.equal(gioLaHanChot(t, luc), false, t);
 });
 
 // Khi quyết định gộp tin vào việc cũ thì "không rõ" phải hiểu ngược lại: coi là cuộc hẹn, để tin về buổi khác không bị nuốt.

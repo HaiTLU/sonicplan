@@ -163,10 +163,11 @@ const GIO_CU = new RegExp(`\\s+từ\\s+${GIO}(?:\\s+${CHU_GIO})*(?=\\s+(?:sang|t
 const CHI_TEN = new RegExp(`^(?:\\s+${CHU_GIO})*\\s+(?:bạn|anh|chị|em|thầy|cô|ông|bà|khối|khoa|lớp|nhóm|tổ|ca|phòng|đoàn|ban|bên|ứng viên)(?: (?!(?:đi|về|ra|rời|bay|phải|có)(?!${CHU}))\\S+){1,4}\\s*$`, 'u');
 // Tin gõ không dấu: các danh sách trên chỉ có chữ có dấu, nên xét gọn cả mệnh đề. Có chữ hẹn mà không có chữ chỉ hạn hay việc phải làm thì là giờ hẹn.
 const HEN_KD = tu('hop|gap|hen|an (?:sang|trua|toi|com|tiec)|tap|kham|phong van|giao ban|hoi (?:thao|nghi)|dai hoi|toa dam|du|co mat|lich|tiep|don|le|thi|sinh hoat|(?:qua|len|den) (?:cho|phong|gap)');
-const VIEC_KD = tu('nop|gui|ky (?:giup|to|cong|hop dong|quyet|van ban|nhay|duyet)|duyet|xong|han|(?<!(?:co mat|lan|hom|tuan) )truoc|deadline|tra|nhan|in|lay|bao cao|tai lieu|danh sach|slide|file|ho so|bien ban|cham|muon|tre|dong cua|khoa so|kip|can|phai(?! (?:co mat|hop|gap|du|den))|di roi|(?:co|bi|dang) ban|ban (?:roi|hop|day|viec)|nghi|(?:den|toi|het)(?= \\d)|bat buoc|chuan bi|dang ky|so (?:luong|lieu)');
+const TRUOC_KD = '(?<!(?:co mat|(?:nhu|giong) (?:lan|hom|bua|tuan)) )(?:truoc|trc)'; // "nhu lan truoc 15h" là như lần trước; "gap chi Lan truoc 15h" là hạn
+const VIEC_KD = tu(`nop|gui|ky (?:giup|to|cong|hop dong|quyet|van ban|nhay|duyet)|duyet|xong|han|${TRUOC_KD}|deadline|tra|nhan|in|lay|bao cao|tai lieu|danh sach|slide|file|ho so|bien ban|cham|muon|tre|dong cua|khoa so|kip|can|phai(?! (?:co mat|hop|gap|du|den))|di roi|(?:co|bi|dang) ban|ban (?:roi|hop|day|viec)|nghi|(?:den|toi|het)(?= \\d)|bat buoc|chuan bi|dang ky|so (?:luong|lieu)`);
 const CHOT_KD = tu('chot'); // "15h chot nhe" là hạn, "chot 15h gap khach nhe" là giờ gặp
 // Chữ chỉ hạn đứng ngay trước giờ thì giờ đó là hạn, dù chỗ khác trong tin nó đi với chữ hẹn: "gap co Hoa truoc 15h nhe, 15h co hop".
-const HAN_KD = new RegExp(`(?<!${CHU})(?:(?<!(?:co mat|lan|hom|tuan) )(?:truoc|trc)|dl|deadline|han(?: chot)?|(?:cham|muon|tre) nhat|(?:ko|k|khong) qua)(?: (?:la|luc|vao|sang|trua|chieu|toi|nay|mai))*\\s+$`, 'u');
+const HAN_KD = new RegExp(`(?<!${CHU})(?:${TRUOC_KD}|dl|deadline|han(?: chot)?|(?:cham|muon|tre) nhat|(?:ko|k|khong) qua)(?: (?:la|luc|vao|sang|trua|chieu|toi|nay|mai))*\\s+$`, 'u');
 const KHOANG_KD = /(?<=\d\s*(?:h|g|gio)\d{0,2})\s*(?:den|toi)\s+\d{1,2}\s*(?:h|g|gio)\d{0,2}/g; // "hop tu 9h den 11h"
 const nghiaKhongDau = (cau, i, m) => {
   if (HAN_KD.test(cau[i].slice(0, m.index).slice(-200))) return 'han';
@@ -191,13 +192,16 @@ function nghiaGio(cau, i, m, lui = 0) {
   const tr = HOI_AI.test(truoc) ? truoc : boChot(truoc); // "số người dự họp chốt 15h nhé" là hạn báo số người
   const trai = DOI_SAT.exec(tr) || CHU_HEN.exec(tr), phai = CHU_HEN.exec(sau);
   const xa = phai && boGio(sau.slice(0, phai.index)); // chữ chen giữa giờ và chữ hẹn
-  const ganTrai = trai && !CHAN_TRUOC.test(tr.slice(0, trai.index)) && !CHAN_GIUA.test(tr.slice(trai.index + trai[0].length));
+  const noi = trai && !CHAN_TRUOC.test(tr.slice(0, trai.index)) ? tr.slice(trai.index + trai[0].length) : null; // chữ giữa chữ hẹn và giờ
+  const ganTrai = noi !== null && !CHAN_GIUA.test(noi);
   const ganPhai = phai && !CHAN_SAU.test(sau.slice(0, phai.index));
   if (HAN_TRUOC.test(truoc) || HAN_SAU.test(sau)) {
     const viec = DONG_TU_VIEC.test(truoc);
     // Dặn đến sớm; "nộp hồ sơ trước 14h họp", chữ họp đứng liền sau giờ. Còn "gửi trước 17h qua email", "trước 9h lên nhóm này" là nơi nhận.
     if (/(?:có mặt|tập trung) trước\s*$/u.test(truoc) || (viec && ganPhai && !sau.slice(0, phai.index).trim() && !NOI_NHAN.test(phai[0]))) return 'hen';
-    return (ganTrai && !/^(?:đến|tới)$/u.test(trai[0])) || (ganPhai && !viec) ? 'han' : '';
+    // "Gặp cô Hoa xong trước 15h" là hạn của cuộc gặp, nên "15h cô có họp" ở sau không thành giờ gặp.
+    const henXong = noi !== null && !CHAN_GIUA.test(noi.replace(/ xong (?=\S+ *$)/u, ' '));
+    return (henXong && !/^(?:đến|tới)$/u.test(trai[0])) || (ganPhai && !viec) ? 'han' : '';
   }
   const gan = ganTrai ? trai[0] : ganPhai && (!xa || (xa.split(' ').length < 5 && MO_DAU.test(boGio(truoc)))) ? phai[0] : '';
   const nhoGapBen = [...benTrai, ...benPhai].some((c) => NHO_GAP.test(c) && !CO_GIO.test(c)), nhoGap = nhoGapBen || NHO_GAP.test(sau);

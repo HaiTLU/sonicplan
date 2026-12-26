@@ -21,6 +21,9 @@ const MOC_GIO = new RegExp(
   + `)(?!\\s*(?:\\d{2})?\\s*(?:nữa|nua|đồng hồ|dong ho|/\\s*(?:ngày|tuần|buổi|ngay|tuan|buoi)(?!\\s*\\d)))`, 'gu');
 // "8hsáng", "9hmai": viết liền giờ với chữ sau.
 const VIET_LIEN = new RegExp(`(\\d\\s?hh?)(?=(?:${TEN_BUOI}|mai|nay|nhé|nhe|nha|rưỡi|ruoi|thứ|thu|họp|hop)${HET})`, 'gu');
+// "2:30 PM", "8h30 pm" trong thư tiếng Anh: đổi ra giờ 24 trước khi đọc. "2 PM" không có phút thì để AI đọc, vì "3 PM" còn là ba quản lý dự án.
+const GIO_ANH = /(?<![\p{L}\d/.:,])(\d{1,2})[:h]([0-5]\d)\s?(?:(a)|p)\.?m(?!\p{L})\.?/gu;
+const doiGioAnh = (_, g, p, am) => `${am ? Number(g) % 12 : (Number(g) % 12) + 12}:${p}`;
 const NOI_KHOANG = /^\s*(?:-|đến|tới|den|toi)\s*$/;
 
 const NGAY_DAU = new RegExp(`^(?:[\\s(]*${NGAY}${HET})+`, 'u');
@@ -122,7 +125,7 @@ function doMoc(t, cacMoc, i) {
 // từ chữ không dấu hiểu được hai cách ("8h toi": tối hay tới). sangTu: từ giờ này trở đi có thể là giờ sáng ("sáng mai", "buổi sáng": mọi giờ; chỉ có chữ
 // "sáng", hay viết "6 rưỡi": từ 5 giờ); không có gì nói tới buổi sáng thì 24.
 export function docGio(chu) {
-  const t = String(chu || '').normalize('NFC').toLowerCase().replace(/[–—]/g, '-').replace(/\s+/g, (c) => (c.includes('\n') ? '\n' : ' ')).replace(VIET_LIEN, '$1 ');
+  const t = String(chu || '').normalize('NFC').toLowerCase().replace(/[–—]/g, '-').replace(/\s+/g, (c) => (c.includes('\n') ? '\n' : ' ')).replace(GIO_ANH, doiGioAnh).replace(VIET_LIEN, '$1 ');
   const cacMoc = [];
   for (const m of t.matchAll(MOC_GIO)) {
     cacMoc.push({ dau: m.index, cuoi: m.index + m[0].length, g: Number(m[1]), p: m[4] || m[6] || m[7] ? 30 : Number(m[2] || m[3] || m[5] || 0), haiCham: m[2] !== undefined, tran: Boolean(m[6] || m[7]) });
