@@ -101,7 +101,7 @@ test('"xem được rồi" mới là mở được tệp: việc sửa, xử lý
   const chac = (ten, chu) => { const x = cauXacNhan(chu); return hopTenViec(x.loai, ten, x.vat) && !chuaChac(x.loai, ten, x.cau); };
   for (const t of ['Sửa lỗi đăng nhập giúp cô Hoa', 'Xử lý lỗi trang mượn sách', 'Tạo tài khoản thư viện cho cô Hoa', 'Đổi mật khẩu web cho Dũng', 'Thêm cô Hoa vào nhóm Drive', 'Hỗ trợ cô Hoa vào thư mục chung', 'Mở quyền truy cập web cho Dũng', 'Khôi phục tệp cho cô Hoa', 'Sửa hợp đồng rồi gửi cô Hoa']) assert.equal(chac(t, 'Cô xem được rồi nhé'), true, t);
   for (const t of ['Sửa hợp đồng cho cô Hoa', 'Sửa danh sách lớp A theo góp ý', 'Xử lý đơn của cô Hoa', 'Đổi lịch trực giúp cô Hoa', 'Thêm hai mục vào báo cáo', 'Hỗ trợ cô Hoa soạn báo cáo', 'Tạo danh sách lớp A']) assert.equal(chac(t, 'Cô xem được rồi nhé'), false, t);
-  for (const c of ['Cô nhận được file rồi nhé', 'Cô xem được link rồi nhé', 'Cô nhận được tệp rồi nhé', 'Cô xem được rồi nhé', 'Cô mở được rồi nhé', 'Cô tải được rồi nhé']) {
+  for (const c of ['Cô nhận được file rồi nhé', 'Cô xem được link rồi nhé', 'Cô nhận được tệp rồi nhé', 'Cô xem được rồi nhé', 'Cô mở được rồi nhé', 'Cô tải được rồi nhé', 'Cô xem đc rồi nhé', 'Cô mở dc rồi nhé', 'Cô vào được rồi nhé']) {
     for (const t of ['Gửi bản cứng hợp đồng cho cô Hoa', 'Gửi hợp đồng bản giấy cho cô Hoa', 'Gửi hợp đồng bản in cho cô Hoa', 'Gửi hợp đồng bản chính cho cô Hoa', 'Gửi hồ sơ giấy cho cô Hoa', 'Gửi hợp đồng có dấu đỏ cho cô Hoa', 'Gửi văn bản gốc cho cô Hoa']) assert.equal(chac(t, c), false, `${t} | ${c}`);
     for (const t of ['Gửi hợp đồng cho cô Hoa', 'Gửi văn bản chính thức cho cô Hoa']) assert.equal(chac(t, c), true, `${t} | ${c}`);
   }

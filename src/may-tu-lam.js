@@ -113,7 +113,7 @@ export function hopTenViec(loai, tieuDe, vat = '') {
 
 // Hợp tên nhưng chưa đủ chắc để đóng: người ta mới có bản mềm ("nhận được file", "xem được rồi") mà việc là gửi bản giấy; hoặc mới mở được tệp mà việc là sửa,
 // xử lý chính tài liệu đó ("Sửa hợp đồng" khác "Sửa lỗi đăng nhập").
-const BAN_MEM = /(?<!\p{L})(?:file|tệp|link|đường dẫn|(?:xem|mở|tải) được)(?!\p{L})/iu;
+const BAN_MEM = /(?<!\p{L})(?:file|tệp|link|đường dẫn|(?:xem|mở|tải|vào|truy cập) (?:được|đc|dc))(?!\p{L})/iu;
 const BAN_GIAY = /bản (?:cứng|giấy|gốc)(?!\p{L})|(?<!văn )bản (?:in|chính)(?!\p{L})|hồ sơ giấy|dấu đỏ/u; // "văn bản chính thức" không phải bản chính
 const SUA_TAI_LIEU = /^(?:tạo|sửa|xử lý|hỗ trợ|đổi|thêm)(?!\p{L})(?!.*(?<!\p{L})(?:lỗi|quyền|truy cập|đăng nhập|tài khoản|mật khẩu|link|đường dẫn|web|website|drive|phần mềm|ứng dụng|vào (?:nhóm|thư mục|hệ thống))(?!\p{L}))/u;
 export function chuaChac(loai, tieuDe, cau) {
