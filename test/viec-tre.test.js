@@ -230,7 +230,7 @@ test('bấm Xong, Bỏ, Đồng ý trên việc đã gộp vào việc khác cò
 // Gửi một lượt bấm nút (data) hoặc một tin trả lời (tin) qua đúng đường Telegram gọi vào.
 async function quaWebhook(env, { data, tin }) {
   const cho = [];
-  const than = data ? { callback_query: { id: '1', data, message: { message_id: 7, chat: { id: 99 }, text: 'x' } } } : { message: { message_id: 8, chat: { id: 99, type: 'private' }, ...tin } };
+  const than = data ? { callback_query: { id: '1', data, message: { message_id: 7, chat: { id: 99 }, text: 'x', ...tin } } } : { message: { message_id: 8, chat: { id: 99, type: 'private' }, ...tin } };
   return ghiLai(env, async () => {
     await nhanWebhook(new Request('https://x/nhan/telegram', { method: 'POST', headers: { 'x-telegram-bot-api-secret-token': await biMatWebhook(BOT) }, body: JSON.stringify(than) }), env, { waitUntil: (p) => cho.push(p) });
     await Promise.all(cho);
@@ -284,6 +284,16 @@ test('bấm nút của một việc: chỉ gỡ nút của việc đó, ghi kế
   assert.deepEqual(mot.ma ?? [], []);
 });
 
+test('bấm nút của một tin đã dài gần hết giới hạn: bỏ bớt phần đầu tin để kết quả vẫn ghi được và nút vẫn gỡ được', async () => {
+  const { env } = await moiTruong({ han_ngay: '2026-12-10' });
+  const nut = [[{ text: '1. Xong', callback_data: 'v:1:xong' }]];
+  const goi = await quaWebhook(env, { data: 'v:1:xong', tin: { text: `Đầu tin ${'a'.repeat(4080)}`, reply_markup: { inline_keyboard: nut } } });
+  const sua = goi.find((g) => g.p === 'editMessageText');
+  assert.ok(sua.text.length <= 4096, 'Telegram từ chối tin trên 4.096 ký tự');
+  assert.match(sua.text, /a\n1\. Đã đánh dấu xong\.$/);
+  assert.deepEqual(sua.ma ?? [], []);
+});
+
 test('bấm nhanh nhiều việc trong một tin: lượt sau tới khi tin chưa kịp sửa thì vẫn giữ kết quả của lượt trước', async () => {
   const { db, env } = await moiTruong(...[1, 2, 3, 4].map(() => ({ han_ngay: '2026-12-10' })));
   const nut = [1, 2, 3, 4].map((i) => [{ text: `${i}. Đồng ý`, callback_data: `v:${i}:han:2099-12-30` }, { text: `${i}. Xong`, callback_data: `v:${i}:xong` }, { text: `${i}. Bỏ`, callback_data: `v:${i}:bo` }]);
@@ -335,6 +345,15 @@ test('sáng thứ Hai: việc cất bằng tay còn hạn phía trước thì Gi
   assert.deepEqual(goi[1].ma, [['v:1:han:2027-01-15', 'v:1:bo'], ['v:2:han:2026-12-30', 'v:2:bo']]);
   for (const ma of goi[1].ma) await apDungNutViec(env, 't', phanTichNut(ma[0]), T2);
   assert.deepEqual([1, 2].map((i) => [doc('de_sau_luc', i), doc('han_ngay', i)]), [[null, '2027-01-15'], [null, '2026-12-30']]);
+});
+
+test('sáng thứ Hai: việc cất bằng tay mà hạn đúng hôm nay thì Giữ đưa việc về với chính hạn hôm nay', async () => {
+  const T2 = vn('2026-12-28', '08:00');
+  const { env, doc } = await moiTruong({ han_ngay: '2026-12-28', de_sau_luc: vn('2026-12-22', '23:00') });
+  const [, tin] = await ghiLai(env, () => baoCaoTuan(env, T2));
+  assert.deepEqual([tin.nut, tin.ma], [[['1. Giữ, hạn 28/12', '1. Bỏ']], [['v:1:han:2026-12-28', 'v:1:bo']]]);
+  assert.equal(await apDungNutViec(env, 't', phanTichNut(tin.ma[0][0]), T2), 'Đã đặt hạn 28/12.');
+  assert.deepEqual([doc('de_sau_luc', 1), doc('han_ngay', 1)], [null, '2026-12-28']);
 });
 
 test('sáng thứ Hai: gửi hỏng giữa chừng thì tuần sau vẫn liệt kê đủ các việc chưa gửi; báo cáo tuần tắt, không có việc mới cất thì không gửi', async () => {
