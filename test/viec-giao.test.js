@@ -123,7 +123,9 @@ test('không chắc Telegram đã nhận hay chưa thì không gửi lại trong
 test('quá 8 việc tới hẹn: việc chưa được nhắc thì hôm sau được nhắc trước; lỡ cả hai ngày thì vẫn nhắc một lần', async () => {
   const { db, env, viec } = await moi();
   for (let i = 1; i <= 10; i++) viec(`V${i}`, { cho: 'Lan', hoi: '2026-12-14', han: '2026-12-14', doi: 3 });
-  await voiTelegram(async () => { assert.equal(await nhacViecGiao(env, 't', SANG), 8); });
+  const dau = await voiTelegram(async () => { assert.equal(await nhacViecGiao(env, 't', SANG), 8); });
+  assert.doesNotMatch(dau[0].b.text, /lần nhắc cuối/, 'đúng ngày hẹn thì hôm sau còn nhắc');
+  assert.match(dau.at(-1).b.text, /Còn 2 việc/);
   const da = await voiTelegram(async () => { assert.equal(await nhacViecGiao(env, 't', '2026-12-15T01:00:00.000Z'), 8); });
   assert.match(da[0].b.text, /V9.*\nĐây là lần nhắc cuối/);
   await CAC_TAC_VU['don-cuoi-ngay'](env, '2026-12-15T16:00:00.000Z');
@@ -134,6 +136,17 @@ test('quá 8 việc tới hẹn: việc chưa được nhắc thì hôm sau đư
     assert.equal(await nhacViecGiao(env, 't', '2026-12-16T01:00:00.000Z'), 1);
     assert.equal(await nhacViecGiao(env, 't', '2026-12-17T01:00:00.000Z'), 0);
   });
+});
+
+test('sự kiện Lịch đã giao, sáng vừa nhắc đúng ngày hẹn: 23h chưa đóng, hôm sau còn nhắc lần cuối', async () => {
+  const { db, env, viec } = await moi();
+  const id = viec('Đón đoàn', { cho: 'Lan', hoi: '2026-12-14', han: '2026-12-14' });
+  db.prepare("UPDATE viec SET nguon = 'lich', gio_hen = '09:00' WHERE id = ?").run(id);
+  await voiTelegram(() => nhacViecGiao(env, 't', SANG));
+  await CAC_TAC_VU['don-cuoi-ngay'](env, '2026-12-14T16:00:00.000Z');
+  assert.equal(db.prepare('SELECT trang_thai AS t FROM viec WHERE id = ?').get(id).t, 'mo');
+  const [lan2] = await voiTelegram(() => nhacViecGiao(env, 't', '2026-12-15T01:00:00.000Z'));
+  assert.match(lan2.b.text, /lần nhắc cuối/);
 });
 
 test('nối Zalo theo tên: so toàn bộ cuộc trò chuyện, chuẩn hóa tên, trùng thì không đoán', async () => {

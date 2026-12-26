@@ -23,10 +23,13 @@ test('dọn cuối ngày: chạy hai đêm liền thì hạn, giờ, dấu đã 
   const { db, env } = moiTruong();
   const homNay = themDong(db, '2026-10-14', '09:00');
   const tre = themDong(db, '2026-10-10');
+  // Mỗi loại việc một dòng, lượt 23h không được đụng tới loại nào.
+  for (const gan of ["buoi = 'sang'", "buoi = 'chieu'", "buoi = 'ca_ngay'", 'sao = 1', "giao_cho = 'Lan', hoi_lai_ngay = '2026-10-10', hoi_lai_nhac = '2026-10-11'", `viec_cha_id = ${homNay}, nguon = 'lich'`, 'nguon = NULL', "han_ngay = '2026-10-15'", 'han_ngay = NULL'])
+    db.exec(`UPDATE viec SET ${gan} WHERE id = ${themDong(db, '2026-10-14')}`);
   db.prepare('UPDATE viec SET so_lan_doi = 5 WHERE id = ?').run(tre); // từng bị dời nhiều lần theo cách cũ: vẫn không được tự ghi xong
   db.prepare('UPDATE viec SET can_dong_bo = 0').run();
   db.prepare("INSERT INTO nhac_da_gui (viec_id, loai, luc) VALUES (?, 'dung', 'x')").run(homNay);
-  const doc = () => db.prepare('SELECT id, trang_thai, han_ngay, gio_hen, han_goc, so_lan_doi, can_dong_bo, xong_luc, cap_nhat_luc FROM viec ORDER BY id').all().map((r) => ({ ...r }));
+  const doc = () => db.prepare('SELECT * FROM viec ORDER BY id').all().map(({ uu_tien: _, ...r }) => r); // chỉ được nâng ưu tiên
   const truoc = doc();
   for (const ngay of ['14', '15']) {
     const kq = await CAC_TAC_VU['don-cuoi-ngay'](env, `2026-10-${ngay}T16:00:00.000Z`);
@@ -138,13 +141,13 @@ test('giao việc sang GitHub tự động tắt sẵn, các khâu khác bật',
   assert.equal(lg.bat['don-cuoi-ngay'], true);
 });
 
-test('dọn cuối ngày nâng ưu tiên việc hạn đến hết ngày mai, không đụng việc còn xa', async () => {
+test('dọn cuối ngày nâng ưu tiên việc trễ, việc hôm nay và việc hạn đến hết ngày mai, không đụng việc còn xa', async () => {
   const { db, env } = moiTruong();
-  const gan = themDong(db, '2026-10-15');
+  const gan = ['2026-10-10', '2026-10-14', '2026-10-15'].map((han) => themDong(db, han));
   const xa = themDong(db, '2026-10-20');
   db.prepare("UPDATE viec SET uu_tien = 'thap'").run();
   await CAC_TAC_VU['don-cuoi-ngay'](env, '2026-10-14T16:00:00.000Z');
-  assert.equal(db.prepare('SELECT uu_tien FROM viec WHERE id = ?').get(gan).uu_tien, 'cao');
+  for (const id of gan) assert.equal(db.prepare('SELECT uu_tien FROM viec WHERE id = ?').get(id).uu_tien, 'cao');
   assert.equal(db.prepare('SELECT uu_tien FROM viec WHERE id = ?').get(xa).uu_tien, 'thap');
 });
 
@@ -220,7 +223,7 @@ test('kế hoạch ngày: bỏ dòng tiêu đề treo ở cuối, không gửi b
 test('dọn cuối ngày: sự kiện lấy từ Lịch đã qua thì tự đóng (PM dặn 17/12/2026); việc khác giữ nguyên hạn', async () => {
   const { db, env } = moiTruong();
   const lich = (han, gio, nguon) => { const id = themDong(db, han, gio); db.prepare('UPDATE viec SET nguon = ? WHERE id = ?').run(nguon, id); return id; };
-  const hop = lich('2026-10-14', '14:00', 'lich');       // họp hôm nay đã qua lúc 23 giờ
+  const hop = lich('2026-10-14', '19:00', 'lich');       // họp tối nay đã qua lúc 23 giờ
   const caNgay = lich('2026-10-14', null, 'lich_tlu');  // sự kiện cả ngày hôm nay
   const cu = lich('2026-10-12', '09:00', 'lich_tlu');   // sự kiện hôm kia còn sót
   const muon = lich('2026-10-14', '23:30', 'lich');     // còn sau giờ dọn: để nguyên, không dời
@@ -232,9 +235,7 @@ test('dọn cuối ngày: sự kiện lấy từ Lịch đã qua thì tự đón
   db.prepare('UPDATE viec SET viec_cha_id = ? WHERE id = ?').run(hop, con);
   const kq = await CAC_TAC_VU['don-cuoi-ngay'](env, '2026-10-14T16:00:00.000Z'); // 23:00 giờ Việt Nam
   const doc = (id) => db.prepare('SELECT trang_thai, han_ngay, so_lan_doi FROM viec WHERE id = ?').get(id);
-  for (const id of [hop, caNgay, cu]) assert.deepEqual({ ...doc(id) }, { ...doc(id), trang_thai: 'xong', so_lan_doi: 0 }, `đóng, giữ ngày thật: ${id}`);
-  assert.equal(doc(hop).han_ngay, '2026-10-14');
-  assert.equal(doc(cu).han_ngay, '2026-10-12');
+  for (const [id, han] of [[hop, '2026-10-14'], [caNgay, '2026-10-14'], [cu, '2026-10-12']]) assert.deepEqual({ ...doc(id) }, { trang_thai: 'xong', han_ngay: han, so_lan_doi: 0 }, `đóng, giữ ngày thật: ${han}`);
   assert.deepEqual({ ...doc(muon) }, { trang_thai: 'mo', han_ngay: '2026-10-14', so_lan_doi: 0 });
   assert.deepEqual({ ...doc(mai) }, { trang_thai: 'mo', han_ngay: '2026-10-15', so_lan_doi: 0 });
   assert.deepEqual({ ...doc(thuong) }, { trang_thai: 'mo', han_ngay: '2026-10-14', so_lan_doi: 0 });

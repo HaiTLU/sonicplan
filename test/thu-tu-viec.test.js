@@ -37,6 +37,11 @@ test('câu SQL xếp giống hàm xepDeDoc', () => {
   assert.deepEqual(ten(sql).slice(-3), ['mai', 'ba ngày nữa', 'chưa có hạn']);
 });
 
+test('thứ tự đọc: hôm nay theo giờ, việc trễ, việc sắp tới, việc chưa có hạn', () => {
+  const v = [{ id: 1 }, { id: 2, han_ngay: '2026-12-16' }, { id: 3, han_ngay: '2026-12-13' }, { id: 4, han_ngay: '2026-12-14', gio_hen: '15:00' }, { id: 5, han_ngay: '2026-12-14', gio_hen: '08:00' }];
+  assert.deepEqual(xepDeDoc(v, '2026-12-14').map((x) => x.id), [5, 4, 3, 2, 1]);
+});
+
 test('35 việc trễ: Claude (MCP), lệnh /viec và trang điều hành vẫn thấy việc hôm nay trước', async () => {
   const { env } = dung();
   const tq = await CONG_CU.find((c) => c.name === 'sonicplan_tong_quan').chay(env, 'tc1', {});

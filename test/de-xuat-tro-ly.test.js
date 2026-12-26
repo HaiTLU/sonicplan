@@ -114,6 +114,14 @@ test('dữ liệu đưa AI: chỉ việc chưa có dự án; cuộc hẹn đã q
   // Lọc trước rồi mới cắt: 35 cuộc hẹn đã qua không được đẩy việc thật ra khỏi danh sách.
   for (let i = 0; i < 35; i++) db.prepare("INSERT INTO viec (to_chuc_id, tieu_de, trang_thai, han_ngay, gio_hen, tao_luc, cap_nhat_luc) VALUES ('t', ?, 'mo', '2026-12-09', '08:00', '2026-12-08', 'x')").run(`Họp nhóm ${i}`);
   assert.deepEqual((await gomDauVao(env, 't', BAY, sau(-24))).viec.map((v) => v.id).sort(), [a, b].sort());
+  // Lịch 7 ngày cũng lọc trước rồi mới cắt; mỗi danh sách tối đa 30 dòng; việc đã giao thì AI thấy tên người nhận.
+  for (let i = 0; i < 31; i++) db.prepare("INSERT INTO viec (to_chuc_id, tieu_de, trang_thai, han_ngay, gio_hen, tao_luc, cap_nhat_luc) VALUES ('t', ?, 'mo', '2026-12-15', '07:00', '2026-12-14', 'x')").run(`Họp ca ${i}`);
+  db.prepare("UPDATE viec SET giao_cho = 'Tuấn' WHERE id = ?").run(a);
+  for (let i = 0; i < 40; i++) viec(`Việc ${i}`, { han: '2026-12-30' });
+  const nhieu = await gomDauVao(env, 't', BAY, sau(-24));
+  assert.deepEqual(nhieu.lich.map((v) => v.id), [b]);
+  assert.equal(nhieu.viec.length, 30);
+  assert.match(JSON.stringify(loiNhacDeXuat(nhieu)), /giao_cho[^}]*Tuấn/);
 });
 
 test('tin đã thành việc: AI được báo và máy không nhận đề xuất tạo lại, kể cả cuộc hẹn đã qua giờ', async () => {
