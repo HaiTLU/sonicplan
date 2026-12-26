@@ -16,7 +16,7 @@ import { baoToChucNut, doiHanViec } from './telegram.js';
 import { docTichHop } from './tich-hop.js';
 import { cat, chuanHoa, congNgay, doGiong, gioVN, ngayCoThat, ngayVN } from './tien-ich.js';
 import { NGUONG_TRUNG, NGUONG_TRUNG_CUNG_NGUON, themViec } from './viec.js';
-import { COT_HEN, coTheLaHen, henDaQua, KHONG_DE_SAU, laCuocHen, TU_VIEC } from './viec-qua-gio.js';
+import { COT_HEN, coTheLaHen, henDaQua, KHONG_DE_SAU, laCuocHen, moLaiHen, TU_VIEC } from './viec-qua-gio.js';
 
 export const LOAI_DE_XUAT = {
   nhap_tra_loi: 'Soạn nháp trả lời',
@@ -321,9 +321,10 @@ export async function quetDeXuat(env, bayGio, phu = {}) {
 
 const HANH_DONG = {
   async doi_han(env, tc, d, { bayGio, qua }) {
-    const v = await env.CSDL.prepare('SELECT id, tieu_de, han_ngay, trang_thai FROM viec WHERE id = ?1 AND to_chuc_id = ?2').bind(d.viec_id, tc).first();
-    if (!v || v.trang_thai !== 'mo') throw new Error('Việc này không còn mở.');
-    await doiHanViec(env, tc, v, d.han_moi, bayGio, { nguon: qua, loai: 'de_xuat_doi_han' });
+    const v = await env.CSDL.prepare('SELECT id, tieu_de, han_ngay, gio_hen, buoi, trang_thai FROM viec WHERE id = ?1 AND to_chuc_id = ?2').bind(d.viec_id, tc).first();
+    // Cuộc hẹn máy tự đóng sau lúc đề xuất thì vẫn dời được, miễn là ngày mới chưa qua giờ hẹn.
+    if (!v || (v.trang_thai !== 'mo' && !(await moLaiHen(env, tc, v.id, { ...v, han_ngay: d.han_moi }, bayGio)))) throw new Error('Việc này không còn mở.');
+    await doiHanViec(env, tc, { ...v, trang_thai: 'mo' }, d.han_moi, bayGio, { nguon: qua, loai: 'de_xuat_doi_han' });
     return { chu: `Đã dời "${cat(v.tieu_de, 60)}" sang ${d.han_moi.slice(8, 10)}/${d.han_moi.slice(5, 7)}.` };
   },
   async xep_du_an(env, tc, d, { bayGio, qua }) {
@@ -343,9 +344,10 @@ const HANH_DONG = {
   // Chỉ đổi ngày, giờ của việc ở đây (can_dong_bo = 1). Sự kiện Google Lịch đổi theo ở dongBoViec có sẵn: không mời khách, không xóa.
   async dat_lich(env, tc, d, { bayGio, qua }) {
     const v = await env.CSDL.prepare('SELECT id, tieu_de, han_ngay, gio_hen, trang_thai FROM viec WHERE id = ?1 AND to_chuc_id = ?2').bind(d.viec_id, tc).first();
-    if (!v || v.trang_thai !== 'mo') throw new Error('Việc này không còn mở.');
+    if (!v) throw new Error('Việc này không còn mở.');
     // Kiểm lại lúc duyệt: đề xuất sống 48 giờ, giờ hẹn có thể đã qua.
     if (!gioHopLe(d.ngay, d.gio, ngayVN(bayGio), gioPhutVN(bayGio))) throw new Error('Giờ hẹn này đã qua, sửa giờ khác rồi duyệt.');
+    if (v.trang_thai !== 'mo' && !(await moLaiHen(env, tc, v.id, { han_ngay: d.ngay, gio_hen: d.gio }, bayGio))) throw new Error('Việc này không còn mở.');
     await env.CSDL.prepare(
       `UPDATE viec SET so_lan_doi = CASE WHEN han_ngay IS ?3 THEN so_lan_doi ELSE 0 END, han_ngay = ?3, gio_hen = ?4, buoi = NULL, can_dong_bo = 1, cap_nhat_luc = ?5
        WHERE id = ?1 AND to_chuc_id = ?2`,

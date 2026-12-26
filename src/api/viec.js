@@ -12,6 +12,7 @@ import { chuanMau } from '../mau.js';
 import { docTichHop } from '../tich-hop.js';
 import { cat, DS_BUOI, json, loi, ngayCoThat, ngayVN } from '../tien-ich.js';
 import { doiHanKhiTrung, themViec, viecGiongKhiThemTay } from '../viec.js';
+import { MAY_DONG_HEN, moLaiHen } from '../viec-qua-gio.js';
 import { laChu } from './chung.js';
 import { chuanTepTuy, dsDinhKemTuDong } from '../tho-claude.js';
 import { hoiAi } from '../luong-thu.js';
@@ -201,6 +202,7 @@ export async function suaViec(env, tc, id, than) {
   for (const [loaiHd, a, b] of doi) await ghiHanhDong(env, tc, { nguon: 'web', loai: loaiHd, viecId: id, truoc: a, sau: b, lyDo: lyDo || null, luc: bayGio });
   // Đổi hạn hoặc giờ thì cho phép nhắc lại theo mốc mới.
   if ('han_ngay' in k.viec || 'gio_hen' in k.viec) await env.CSDL.prepare('DELETE FROM nhac_da_gui WHERE viec_id = ?1').bind(id).run();
+  if (!tt && ['han_ngay', 'gio_hen', 'buoi'].some(daDoi)) await moLaiHen(env, tc, id, { ...truoc, ...k.viec }, bayGio);
   return json({ ok: true });
 }
 
@@ -257,8 +259,8 @@ export async function xuLyViec(yeuCau, env, phien, url) {
     await ghiHanhDong(env, tc, { nguon: 'web', loai: 'web_giu_ca_hai', viecId: id });
     return json({ ok: true });
   }
-  // Chọn gộp: việc mới hay là tin đổi lịch của việc cũ, nên ngày giờ mới chuyển sang việc cũ (khi còn mở) rồi mới hủy việc mới. truoc: ngày giờ cũ để
-  // hoàn tác, null nếu không đổi.
+  // Chọn gộp: việc mới hay là tin đổi lịch của việc cũ, nên ngày giờ mới chuyển sang việc cũ (khi còn mở, hoặc máy tự đóng vì đã qua giờ) rồi mới hủy
+  // việc mới. truoc: ngày giờ cũ, kèm trạng thái nếu đã đóng, để hoàn tác; null nếu không đổi.
   if ((khop = p.match(/^\/api\/viec\/(\d+)\/gop$/)) && m === 'POST') {
     const id = Number(khop[1]);
     const v = await env.CSDL.prepare("SELECT id, tieu_de, han_ngay, gio_hen, buoi FROM viec WHERE id = ?1 AND to_chuc_id = ?2 AND trang_thai = 'mo'").bind(id, tc).first();
@@ -266,13 +268,13 @@ export async function xuLyViec(yeuCau, env, phien, url) {
     const co = await env.CSDL.prepare("SELECT loai, noi_dung FROM viec_su_kien WHERE viec_id = ?1 AND to_chuc_id = ?2 AND loai IN ('nghi_trung', 'giu_ca_hai') ORDER BY id DESC LIMIT 1").bind(id, tc).first();
     const ma = co?.loai === 'nghi_trung' && Number(/#(\d+)/.exec(co.noi_dung)?.[1]);
     if (!ma) return loi(409, 'Việc này không có cờ nghi trùng.');
-    const cu = await env.CSDL.prepare('SELECT id, tieu_de, trang_thai, han_ngay, gio_hen, buoi FROM viec WHERE id = ?1 AND to_chuc_id = ?2').bind(ma, tc).first();
+    const cu = await env.CSDL.prepare(`SELECT id, tieu_de, trang_thai, han_ngay, gio_hen, buoi, ${MAY_DONG_HEN} AS may_dong FROM viec WHERE id = ?1 AND to_chuc_id = ?2`).bind(ma, tc).first();
     if (!cu || cu.trang_thai === 'huy') return loi(409, 'Việc kia không còn nên không gộp được.');
-    const doi = cu.trang_thai === 'mo' ? doiHanKhiTrung(cu, v) : null;
+    const doi = cu.trang_thai === 'mo' || cu.may_dong ? doiHanKhiTrung(cu, v) : null;
     const kq = [...(doi ? [[cu.id, { han_ngay: doi.han_ngay, gio_hen: doi.gio_hen, buoi: doi.buoi || null }]] : []), [id, { trang_thai: 'huy', ly_do: `Trùng việc #${cu.id}` }]];
     for (const [so, than] of kq) { const r = await suaViec(env, tc, so, than); if (!r.ok) return r; }
     await ghiSuKien(env, tc, cu.id, 'tin_trung', `Gộp việc #${id} vào việc này: ${v.tieu_de}`);
-    return json({ ok: true, viec_id: cu.id, tieu_de: cu.tieu_de, truoc: doi && { han_ngay: cu.han_ngay, gio_hen: cu.gio_hen, buoi: cu.buoi } });
+    return json({ ok: true, viec_id: cu.id, tieu_de: cu.tieu_de, truoc: doi && { han_ngay: cu.han_ngay, gio_hen: cu.gio_hen, buoi: cu.buoi, ...(cu.trang_thai === 'xong' && { trang_thai: 'xong' }) } });
   }
   // Gợi ý cách làm một việc theo yêu cầu (bấm nút trong ngăn việc): không ghi gì vào việc, chỉ trả gợi ý kèm nguồn đã dùng.
   if ((khop = p.match(/^\/api\/viec\/(\d+)\/goi-y$/)) && m === 'POST') {
