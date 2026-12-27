@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { chamViecToChuc, docKetQuaCham, heSoHoc, layHieuSuat, mucTai, phutThuc, tinhHieuSuat } from '../src/hieu-suat.js';
 import { d1, dungCsdl } from './csdl-thu.js';
 import { suaViec } from '../src/api/viec.js';
+import { xuLyGame } from '../src/game.js';
 
 // Giờ UTC; 03:00Z = 10:00 giờ Việt Nam.
 const v = (id, o) => ({ id, tieu_de: `Việc ${id}`, trang_thai: 'mo', tao_luc: '2026-10-10T01:00:00Z', ...o });
@@ -143,5 +144,21 @@ test('trang Hiệu suất: việc đóng khi dọn dữ liệu không tính là 
   await dong(4, { ly_do: '[Sửa dữ liệu] Đã xong từ tháng trước' });
   await suaViec(env, 't', 4, { trang_thai: 'mo' });
   await dong(4);
+  // Lịch sử của tổ chức khác, dù ghi trùng mã việc, không đổi được số của tổ chức này.
+  db.exec("INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, ly_do, luc) VALUES ('t2', 1, 'xong', '[Sửa dữ liệu] x', 'x')");
   assert.equal((await layHieuSuat(env, 't')).xong.hom_nay, 3);
+  const troChoi = await (await xuLyGame(new Request('https://x/api/game'), env, 't', '/api/game')).json();
+  assert.equal(troChoi.man.da_ha, 3, 'trò chơi ở đầu trang Hiệu suất ra cùng số');
+});
+
+test('trang Hiệu suất: việc con đóng khi dọn dữ liệu vẫn là một phần đã xong của việc cha, chỉ không tính vào số việc xong hôm nay', async () => {
+  const db = dungCsdl();
+  db.exec("INSERT INTO to_chuc (id, ten, tao_luc) VALUES ('t', 'T', '2026-01-01')");
+  const env = { CSDL: d1(db) };
+  for (const cha of [null, 1, 1, 1]) db.prepare("INSERT INTO viec (to_chuc_id, tieu_de, trang_thai, viec_cha_id, tao_luc, cap_nhat_luc) VALUES ('t', 'Soạn hồ sơ', 'mo', ?, '2026-10-01T00:00:00.000Z', 'x')").run(cha);
+  await suaViec(env, 't', 2, { trang_thai: 'xong' });
+  await suaViec(env, 't', 3, { trang_thai: 'xong', ly_do: '[Sửa dữ liệu] Đã xong từ tháng trước' });
+  const kq = await layHieuSuat(env, 't');
+  const { tong, xong } = kq.mo.find((v) => v.id === 1).con;
+  assert.deepEqual([tong, xong, kq.xong.hom_nay], [3, 2, 1]);
 });

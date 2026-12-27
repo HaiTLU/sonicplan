@@ -19,7 +19,7 @@ import { boQuaDangCho, phanTichNutCho } from './dang-cho.js';
 import { boDeXuat, duyetDeXuat, hoanTacMayLam, phanTichNutDeXuat } from './de-xuat-tro-ly.js';
 import { docTichHop } from './tich-hop.js';
 import { bam, cat, congNgay, maNgauNhien, ngayCoThat, ngayVN, sangUTC } from './tien-ich.js';
-import { catChoAi, cauCat, docViecMo, lucDaQua } from './viec-qua-gio.js';
+import { catChoAi, cauCat, docViecMo, dongCoNhan, lucDaQua } from './viec-qua-gio.js';
 import { dauTuanSau, ngayItViec, ngayNgan } from './viec-tre.js';
 import { xuLyVanBanTrucTiep } from './viec.js';
 
@@ -128,7 +128,7 @@ const KET_QUA_NUT = {
 
 // Áp một lựa chọn nút lên việc của tổ chức. Trả câu ghi lại dưới tin nhắn, hoặc null nếu không tìm thấy việc.
 export async function apDungNutViec(env, tc, { viec_id: id, hanh_dong: nut, ngay: ngayNut = null }, bayGio = new Date().toISOString()) {
-  const v = await env.CSDL.prepare('SELECT id, tieu_de, han_ngay, gio_hen, buoi, trang_thai, de_sau_luc FROM viec WHERE id = ?1 AND to_chuc_id = ?2').bind(id, tc).first();
+  const v = await env.CSDL.prepare(`SELECT id, tieu_de, han_ngay, gio_hen, buoi, trang_thai, de_sau_luc, trang_thai = 'xong' AND ${dongCoNhan('viec')} AS dong_ho FROM viec WHERE id = ?1 AND to_chuc_id = ?2`).bind(id, tc).first();
   if (!v) return null;
   const homNay = ngayVN(bayGio);
   // Nút Mai, Tuần sau của việc mới: tính ngày lúc bấm, rồi đi chung đường với nút đặt hạn.
@@ -146,7 +146,8 @@ export async function apDungNutViec(env, tc, { viec_id: id, hanh_dong: nut, ngay
     await env.CSDL.prepare(`UPDATE viec SET trang_thai = ?3, xong_luc = ?4, cap_nhat_luc = ?5 WHERE id = ?1 AND to_chuc_id = ?2`)
       .bind(id, tc, thanh, thanh === 'xong' ? bayGio : null, bayGio).run();
     // Ghi như trên web. Thiếu dòng này thì cuộc hẹn máy từng đóng, người dùng mở lại rồi bấm Xong vẫn bị coi là do máy đóng (MAY_DONG_HEN).
-    if (v.trang_thai !== thanh) await suKien(thanh);
+    // Việc phiên Claude hay lần dọn dữ liệu đã đóng (dong_ho) cũng ghi: từ đây là chính người dùng xác nhận đã xong, lời nhắc lại không sinh việc mới.
+    if (v.trang_thai !== thanh || v.dong_ho) await suKien(thanh);
     if (v.trang_thai === 'mo') await ghiHanhDong(env, tc, { nguon: 'telegram', loai: hanhDong === 'xong' ? 'nut_xong' : 'nut_bo', viecId: id, truoc: 'mo', sau: thanh, luc: bayGio });
     return KET_QUA_NUT[hanhDong === 'xong' ? 'nut_xong' : 'nut_bo']();
   }

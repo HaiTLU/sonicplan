@@ -7,7 +7,7 @@ import { docCaiDat, ghiCaiDat } from './hop-tin.js';
 import { giaiThich, phutCua, phutThuc } from './hieu-suat.js';
 import { baoToChuc } from './telegram.js';
 import { congNgay, json, loi, ngayVN } from './tien-ich.js';
-import { KHONG_DE_SAU_TRU_CON } from './viec-qua-gio.js';
+import { dongDoDon, KHONG_DE_SAU_TRU_CON } from './viec-qua-gio.js';
 
 export const LOAI_QUAI = { nhe: 'slime', vua: 'goblin', nang: 'golem', rat_nang: 'rong' };
 export const TEN_QUAI = { slime: 'Slime', goblin: 'Yêu tinh', golem: 'Người đá', rong: 'Rồng lửa' };
@@ -102,7 +102,7 @@ export function lanHaBoss(viecDuAn) {
 }
 
 export function tinhGame(viec, homNay, bayGio = new Date().toISOString(), duAn = []) {
-  const xong = viec.filter((v) => v.trang_thai === 'xong' && v.xong_luc).sort((a, b) => a.xong_luc.localeCompare(b.xong_luc));
+  const xong = viec.filter((v) => v.trang_thai === 'xong' && v.xong_luc && !v.do_don).sort((a, b) => a.xong_luc.localeCompare(b.xong_luc));
   const mo = viec.filter((v) => v.trang_thai === 'mo');
   const conTheoCha = new Map();
   for (const v of viec) if (v.viec_cha_id && v.trang_thai !== 'huy') {
@@ -220,7 +220,7 @@ async function layGame(env, tc) {
   const [viec, duAn] = await env.CSDL.batch([
     env.CSDL.prepare(
       `SELECT id, tieu_de, trang_thai, tao_luc, xong_luc, han_ngay, han_goc, gio_hen, do_nang, phut_uoc, bat_dau_luc, viec_cha_id, du_an_id, nguon,
-         CASE WHEN trang_thai = 'mo' THEN ghi_chu END AS ghi_chu, do_nang_nguon, do_nang_ly_do, chua_ro
+         CASE WHEN trang_thai = 'mo' THEN ghi_chu END AS ghi_chu, do_nang_nguon, do_nang_ly_do, chua_ro, trang_thai = 'xong' AND ${dongDoDon('viec')} AS do_don
        FROM viec WHERE to_chuc_id = ?1 AND ((trang_thai = 'mo' AND ${KHONG_DE_SAU_TRU_CON}) OR trang_thai = 'xong')`,
     ).bind(tc),
     env.CSDL.prepare('SELECT id, ten, mau FROM du_an WHERE to_chuc_id = ?1').bind(tc),

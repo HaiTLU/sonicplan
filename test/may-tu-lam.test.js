@@ -11,7 +11,7 @@ import { xuLyDeXuatTroLy } from '../src/api/de-xuat-tro-ly.js';
 import { docCaiDat, ghiCaiDat } from '../src/hop-tin.js';
 import { maHoa } from '../src/ma-hoa.js';
 import { CAC_TAC_VU, tinViecMoi } from '../src/tac-vu.js';
-import { biMatWebhook, nhanWebhook } from '../src/telegram.js';
+import { apDungNutViec, biMatWebhook, nhanWebhook } from '../src/telegram.js';
 import { duAnCuaCuoc, tachViecChoToChuc } from '../src/viec.js';
 import { ngayVN, congNgay } from '../src/tien-ich.js';
 import { GHI_HAN_CHOT } from '../src/viec-qua-gio.js';
@@ -303,17 +303,19 @@ test('đóng việc: máy vừa đóng mà lô sau người nhờ xin gửi lạ
   }
 });
 
-test('việc đóng kèm nhãn "[Claude làm xong]" hay "[Sửa dữ liệu]" không nhận tin mới: người nhờ xin lại thì thành việc mới; tự bấm xong sau đó thì lại nhận', async () => {
+test('việc đóng kèm nhãn "[Claude làm xong]" hay "[Sửa dữ liệu]" không nhận tin mới: người nhờ xin lại thì thành việc mới; người dùng tự bấm Xong sau đó, trên web hay ở tin Telegram cũ, thì lại nhận', async () => {
   const [TEN, LAI] = ['Gửi danh sách lớp A cho cô Hoa', 'Gửi lại danh sách lớp A cho cô Hoa'];
-  for (const nhan of ['[Claude làm xong] https://vi-du.vn/ket-qua', '[CLAUDE LÀM XONG] viết hoa', '[Sửa dữ liệu] Đã gửi từ tuần trước']) for (const tuBam of [false, true]) {
+  for (const nhan of ['[Claude làm xong] https://vi-du.vn/ket-qua', '[CLAUDE LÀM XONG] viết hoa', '[Sửa dữ liệu] Đã gửi từ tuần trước']) for (const tuBam of ['', 'web', 'telegram']) {
     const m = moiTruong();
     const v = m.viec({ ten: TEN });
     await suaViec(m.env, 't', v, { trang_thai: 'xong', ly_do: nhan });
-    if (tuBam) for (const tt of ['mo', 'xong']) await suaViec(m.env, 't', v, { trang_thai: tt });
+    if (tuBam === 'web') for (const tt of ['mo', 'xong']) await suaViec(m.env, 't', v, { trang_thai: tt });
+    if (tuBam === 'telegram') for (const _ of [1, 2]) assert.equal(await apDungNutViec(m.env, 't', { viec_id: v, hanh_dong: 'xong' }), 'Đã đánh dấu xong.');
+    assert.equal(m.suKien(v, 'xong').length, tuBam ? 2 : 1, 'bấm lại lần nữa không ghi thêm');
     await m.nhan({ noi: 'Em gửi lại danh sách giúp cô' }, VIEC_MOI({ tieu_de: LAI }));
-    const ten = `${nhan}, ${tuBam ? 'mở lại rồi tự bấm xong' : 'để nguyên'}`;
+    const ten = `${nhan}, ${tuBam ? `tự bấm xong ở ${tuBam}` : 'để nguyên'}`;
     assert.deepEqual([m.theoTen(LAI).length, m.suKien(v, 'tin_trung_xong').length], tuBam ? [0, 1] : [1, 0], ten);
-    assert.equal(/\[đã xong\] Gửi danh sách lớp A/.test(m.env.loiNhac), tuBam, ten);
+    assert.equal(/\[đã xong\] Gửi danh sách lớp A/.test(m.env.loiNhac), Boolean(tuBam), ten);
   }
 });
 

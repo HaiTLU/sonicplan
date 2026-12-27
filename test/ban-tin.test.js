@@ -174,6 +174,16 @@ test('bản tổng hợp: dữ liệu đưa AI không có cuộc hẹn đã qua,
   assert.equal(JSON.parse(nhieu.ai).viecMo.length, 60, 'tối đa 60 việc');
 });
 
+test('bản tổng hợp: việc đóng khi dọn dữ liệu không kể là việc xong trong tuần', async () => {
+  const xong = { trang_thai: 'xong', xong_luc: '2026-12-13T03:00:00.000Z' };
+  const { ai } = await guiThu(H8, [
+    { ten: 'Soạn đề cương', han: '2026-12-14' },
+    { ten: 'Ký hợp đồng', cot: xong, su_kien: [['xong', '2026-12-13T03:00:00.000Z']] },
+    { ten: 'Nộp hồ sơ thầu', cot: xong, su_kien: [['xong', '2026-12-13T03:00:00.000Z', { ly_do: '[Sửa dữ liệu] Đã xong từ tháng trước' }]] },
+  ], (env, luc) => tongHopChoToChuc(env, 't', luc));
+  assert.deepEqual(JSON.parse(ai).viecXongTuan, ['Ký hợp đồng']);
+});
+
 test('báo việc mới: không báo cuộc hẹn đã qua giờ, và không để nó chiếm chỗ của việc mới khác', async () => {
   const tao = '2026-12-14T09:30:00.000Z'; // tin về muộn: tạo lúc 16:30, hẹn 14:00 cùng ngày
   const chay = async (env, luc) => { await env.CSDL.prepare("INSERT INTO cai_dat (to_chuc_id, khoa, gia_tri) VALUES ('t', 'bao_viec_luc', '2026-12-14T09:00:00.000Z')").run(); return CAC_TAC_VU['bao-viec-moi'](env, luc); };

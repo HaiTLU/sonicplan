@@ -504,13 +504,15 @@ export function motDong(x, toiDa) {
   return cat(g, toiDa);
 }
 
-// Tin Zalo chỉ vài chữ không số, không "@" ("ok", "dạ", "được", "haha"), hay thông báo về cuộc gọi chính người dùng vừa gọi đi: không thể là việc. Cả lô toàn
-// tin loại này thì khỏi gọi AI.
-const CUOC_GOI = /^\[chat\.recommended\]\s*sendBubbleMessage\s*-\s*Cuộc gọi/iu;
+// Thông báo Zalo về cuộc gọi chính người dùng vừa gọi đi: đã gọi rồi, đưa cho AI chỉ sinh ra việc "Gọi cho ...".
+const chuGon = (t) => String(t.noi_dung || '').normalize('NFC').trim();
+const laCuocGoiDi = (t) => t.nguon === 'zalo' && t.nguoi_gui === 'Tôi' && /^\[chat\.recommended\]\s*sendBubbleMessage\s*-\s*Cuộc gọi/iu.test(chuGon(t));
+
+// Tin Zalo chỉ vài chữ không số, không "@" ("ok", "dạ", "được", "haha"), hay cuộc gọi đi: không thể là việc. Cả lô toàn tin loại này thì khỏi gọi AI.
 export function laTinVun(t) {
   if (t?.nguon !== 'zalo') return false;
-  const chu = String(t.noi_dung || '').normalize('NFC').trim();
-  if (t.nguoi_gui === 'Tôi' && CUOC_GOI.test(chu)) return true;
+  if (laCuocGoiDi(t)) return true;
+  const chu = chuGon(t);
   if (t.tieu_de) return false;
   if (/[\d@]/.test(chu)) return false;
   return (chu.match(/\p{L}/gu) || []).length <= 5;
@@ -726,7 +728,7 @@ export async function tachViecChoToChuc(env, toChucId) {
       continue;
     }
 
-    const { soViec, soLienKet, soCauHoi, viec, soAi, duPhong } = await chayLoTin(env, toChucId, tin, bayGio, dau.khoa);
+    const { soViec, soLienKet, soCauHoi, viec, soAi, duPhong } = await chayLoTin(env, toChucId, tin.filter((t) => !laCuocGoiDi(t)), bayGio, dau.khoa);
     await env.CSDL.prepare(
       `UPDATE tin_nhan SET da_tach = 1 WHERE to_chuc_id = ?1 AND da_tach = 2 AND id IN (${tin.map((_, j) => `?${j + 2}`).join(',')})`,
     ).bind(toChucId, ...tin.map((t) => t.id)).run();

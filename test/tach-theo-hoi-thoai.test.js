@@ -37,6 +37,19 @@ test('mỗi cuộc trò chuyện một lượt AI, tin mình gửi nằm cùng c
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM tin_nhan WHERE da_tach = 1').get().n, 4);
 });
 
+test('cuộc gọi do chính người dùng gọi đi không tới AI dù nằm chung lượt với tin thật; mọi tin của lượt vẫn ghi là đã đọc', async () => {
+  const { db, goi, env } = moiTruong();
+  const cuocGoi = (nguoi, kieu) => them(db, { nguoi, ten: 'Lan', ma: 'ca-nhan:1', noi: `[chat.recommended] sendBubbleMessage - Cuộc gọi ${kieu}` });
+  cuocGoi('Tôi', 'thoại');
+  them(db, { nguoi: 'Lan', ten: 'Lan', ma: 'ca-nhan:1', noi: 'anh gửi em báo giá nhé' });
+  cuocGoi('Lan', 'nhỡ');
+  assert.equal((await tachViecChoToChuc(env, 'tc1')).so_tin, 3);
+  assert.equal(goi.length, 1);
+  assert.match(goi[0], /báo giá[\s\S]*Cuộc gọi nhỡ/, 'người khác gọi tới thì AI vẫn đọc');
+  assert.doesNotMatch(goi[0], /Cuộc gọi thoại/);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM tin_nhan WHERE da_tach = 1').get().n, 3);
+});
+
 test('tin trước đó chỉ lấy của chính cuộc trò chuyện', async () => {
   const { db, goi, env } = moiTruong();
   them(db, { nguoi: 'Lan', ten: 'Lan', ma: 'ca-nhan:1', noi: 'anh xem giúp em hợp đồng IPSOS', daTach: 1 });

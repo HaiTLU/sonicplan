@@ -64,3 +64,16 @@ test('lần Bỏ cũ đã mở lại không che việc mất về sau; việc c�
   const k = await moiTruong();
   assert.equal(await k.mat((i) => (i <= 8 ? bo(k.env, i) : huy(k.env, i))), undefined, 'bốn việc không rõ lý do thì chưa tới ngưỡng');
 });
+
+test('nhãn dọn dữ liệu ở lần ghi xong hay mở lại, và dấu của tổ chức khác, không che việc mất về sau', async () => {
+  const don = (tt) => (m, i) => suaViec(m.env, 't', i, { trang_thai: tt, ly_do: '[Sửa dữ liệu] Rà lại danh sách' });
+  for (const dau of [
+    don('xong'),
+    async (m, i) => { await don('huy')(m, i); await don('mo')(m, i); },
+    (m, i) => m.db.prepare("INSERT INTO nhat_ky_hanh_dong (to_chuc_id, nguon, loai, viec_id, luc) VALUES ('t2', 'telegram', 'nut_bo', ?, 'x')").run(i),
+  ]) {
+    const m = await moiTruong();
+    assert.equal(await m.mat((i) => dau(m, i)), undefined);
+    assert.match(await m.mat((i) => m.db.prepare("UPDATE viec SET trang_thai = 'huy' WHERE id = ?").run(i)), /^Cảnh báo: 12 việc/);
+  }
+});

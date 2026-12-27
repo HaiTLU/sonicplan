@@ -266,6 +266,13 @@ test('đặt hạn lần đầu cho việc chưa có hạn không phải dời h
   assert.deepEqual(phanTichThoiQuen([...dat(6, null), ...lap('nut_bo', 5)]), [], '5 trên 11 việc bị bỏ, chưa tới một nửa');
 });
 
+test('dời hạn tính theo lần đổi thật của từng việc: bấm đúp một nút thì không phải dời, xóa hạn rồi đặt hạn khác thì vẫn là dời', () => {
+  const sauViec = (...cap) => phanTichThoiQuen(Array.from({ length: 6 }, (_, i) => cap.map(([truoc, sau], j) => ({ ...hd('nut_dat_han'), id: i * 10 + j, viec_id: i + 1, truoc, sau }))).flat()).map((x) => x.ma);
+  assert.deepEqual(sauViec([null, '2026-12-28'], ['2026-12-28', '2026-12-28']), []);
+  assert.deepEqual(sauViec(['2026-12-20', null], [null, '2026-12-28']), ['hay_doi']);
+  assert.deepEqual(sauViec([null, '2026-12-28'], ['2026-12-28', '2026-12-30']), ['hay_doi']);
+});
+
 test('chỉ số "Đúng hạn" bỏ khỏi cả hai phía việc mà người dùng đặt hạn lần đầu, trên web hay bằng nút Telegram', async () => {
   const { env, db } = await dung();
   const luc = new Date(Date.now() - 3600000).toISOString();

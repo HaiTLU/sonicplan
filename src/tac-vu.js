@@ -345,7 +345,7 @@ export const CAC_TAC_VU = {
         // lệnh sửa qua MCP cũng ghi y như vậy.
         const { results: chuY } = await env.CSDL.prepare(
           `SELECT v.id FROM viec v WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'huy' AND v.id IN (SELECT value FROM json_each(?2)) AND (
-             SELECT h.loai = 'nut_bo' OR NOT (${khongPhaiSuaDuLieu('h')}) FROM nhat_ky_hanh_dong h WHERE h.to_chuc_id = v.to_chuc_id AND h.viec_id = v.id
+             SELECT h.loai = 'nut_bo' OR (h.loai = 'web_huy' AND NOT (${khongPhaiSuaDuLieu('h')})) FROM nhat_ky_hanh_dong h WHERE h.to_chuc_id = v.to_chuc_id AND h.viec_id = v.id
                AND h.loai IN ('nut_bo', 'web_huy', 'nut_xong', 'web_xong', 'nut_mo_lai', 'web_mo_lai') ORDER BY h.id DESC LIMIT 1)`,
         ).bind(tc.id, JSON.stringify(truoc.map((v) => v.id))).all();
         for (const v of chuY) con.add(v.id);
