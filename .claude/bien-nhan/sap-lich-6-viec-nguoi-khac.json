@@ -1,0 +1,49 @@
+{
+  "id": "sap-lich-6-viec-nguoi-khac",
+  "trang_thai": "DAT",
+  "luc": "2026-12-27T15:58:49",
+  "sha256_hop_dong": "8c71f6526a5af84cae2ab7bd7f7b9e1e431c57bcd58f032da59b7ff112d20eef",
+  "lenh_kiem": [
+    {
+      "lenh": "npm test",
+      "ma_thoat": 0,
+      "dau_ra_cuoi": "a\nok 1146 - lệnh chờ quá 3 phút thì bỏ, không gửi muộn; lệnh đã lấy mà im lặng thì báo không rõ đã gửi chưa\n  ---\n  duration_ms: 35.761734\n  type: 'test'\n  ...\n# Subtest: gửi dồn dập quá 20 lần trong 10 phút thì từ chối\nok 1147 - gửi dồn dập quá 20 lần trong 10 phút thì từ chối\n  ---\n  duration_ms: 50.243789\n  type: 'test'\n  ...\n# (node:18122) ExperimentalWarning: SQLite is an experimental feature and might change at any time\n# (Use `node --trace-warnings ...` to show where the warning was created)\n# Subtest: máy chủ Linux: tìm thư mục theo dịch vụ systemd, ghi mã mới và khởi động lại đúng dịch vụ\nok 1148 - máy chủ Linux: tìm thư mục theo dịch vụ systemd, ghi mã mới và khởi động lại đúng dịch vụ\n  ---\n  duration_ms: 120.612756\n  type: 'test'\n  ...\n# Subtest: máy Mac: vẫn dùng ~/.zalo-listener và launchctl như cũ\nok 1149 - máy Mac: vẫn dùng ~/.zalo-listener và launchctl như cũ\n  ---\n  duration_ms: 88.021663\n  type: 'test'\n  ...\n# Subtest: máy không có chương trình: báo rõ và thoát lỗi, không khởi động lại gì\nok 1150 - máy không có chương trình: báo rõ và thoát lỗi, không khởi động lại gì\n  ---\n  duration_ms: 43.458618\n  type: 'test'\n  ...\n# Subtest: ảnh, tệp, thu hồi, nhãn dán, bình chọn\nok 1151 - ảnh, tệp, thu hồi, nhãn dán, bình chọn\n  ---\n  duration_ms: 2.656764\n  type: 'test'\n  ...\n# Subtest: thẻ liên kết, danh thiếp, cuộc gọi\nok 1152 - thẻ liên kết, danh thiếp, cuộc gọi\n  ---\n  duration_ms: 0.725883\n  type: 'test'\n  ...\n# Subtest: chữ có liên kết được tách, bỏ dấu câu cuối\nok 1153 - chữ có liên kết được tách, bỏ dấu câu cuối\n  ---\n  duration_ms: 0.493401\n  type: 'test'\n  ...\n# Subtest: chỉ tải từ máy chủ Zalo\nok 1154 - chỉ tải từ máy chủ Zalo\n  ---\n  duration_ms: 0.209782\n  type: 'test'\n  ...\n# Subtest: dòng xem nhanh: tin đặc biệt thành câu ngắn\nok 1155 - dòng xem nhanh: tin đặc biệt thành câu ngắn\n  ---\n  duration_ms: 0.60348\n  type: 'test'\n  ...\n1..1155\n# tests 1155\n# suites 0\n# pass 1154\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 1\n# duration_ms 30357.710982\n"
+    }
+  ],
+  "tep_ngoai_pham_vi": [],
+  "dau_ra_thieu": [],
+  "tep": {
+    "CHANGELOG.md": "d658d3afb8e91e00e5ed8247079f0d4c185f148ce14957cd730df3cca5b07c8b",
+    "DECISIONS.md": "2a70dab878bacb7d50d69ff43d85cc2ff736d9f25b20f8b3e5f217080192952f",
+    "KE-HOACH.md": "052544fa6b5b0cce56e73f1d5d18d8b0e6dfcfe04aaeff9413b8d8f74b97a12f",
+    "TIEN-DO.md": "3b46881ab831629245b6166be3bfa6a2b2ac949ead0f7df3c8bd82883c9cd853",
+    "public/index.html": "effd0cf3b79a6cb5230d65fb03d370f30a3572e51bda733c02d5aa08a3468230",
+    "public/kieu.css": "a93cf07721463f6a18202029d9a08acb445e15057ca85ed9c1ec22d036e271df",
+    "public/trang/tro-ly.js": "d073cf83963a9dcffebc4c3c79965411c5e9ff125b3ee63b97323ba08ebf00ec",
+    "public/trang/viec-nguoi-khac.js": "f663e29ec5b5482a482e463dfb23e6d6cebbbeb380d8ae8183f7c524f88901a2",
+    "public/trang/viec.js": "0822a47734d82042a7731ef2110f2b409fe7a5ea54975973bf837e6e0d84812d",
+    "scripts/kiem-tro-nang.mjs": "6555eeb07cb2c98d4ff03067df29bc6aaa21b96b57412d88ded24dca6ed60ec5",
+    "spec.md": "755d19437d1605974a332424091fe5d3f48d0d2650154a0219126e636d3ad434",
+    "src/ai.js": "423f461719165d3e7a51016e1aedca6698b28b4b7e89727a0d20b2c5b0466df7",
+    "src/api/de-xuat-tro-ly.js": "dc9796b8e6c8104aeb8e8501f70d609c1c0e6b7bf96a8a7f1aaed0c4414e2a65",
+    "src/de-xuat-tro-ly.js": "070a8d085db1ef1c0dc055972c59737ad14ea6442a50ec922aab3ec0b3683544",
+    "src/hoi-y-kien.js": "f9bb5d3e95c0bbb05ca46c0b7022bd060a55ed01eceaafa9265ce54716c18aca",
+    "src/may-tu-lam.js": "d654f9c742d9068e7bc60ee78dc06e0a99fffaf2a767dfbf915d74d4cfe270cb",
+    "src/mcp.js": "ac5dae89c5fab66fe2f2663bce84e5f0131acaf52d73a7f841243428e0fa9ec4",
+    "src/tac-vu.js": "c5e888eb2d31575cc2696c930b0369ecc7894aa9f488fbd15f7a045781e71d2c",
+    "src/telegram.js": "2540030abbd5da2b8d61a600cf13e8b6fdc7bb65b9fa6be69478ac8f9349606d",
+    "src/viec-nguoi-khac.js": "b1506b8332d6ea1499a7ba49736421d3db5b2983dd6083b31f966fd61f48ec5b",
+    "src/viec.js": "96c897eeedb4af3ea93fc62ae15c64d4c264ce4daca53388736994ad7a552aa6",
+    "test/ghi-nho.test.js": "4a79ba050642a2754967c5201b243c36b27acfcb9966c625bbd58eaa1fa632a8",
+    "test/muc-nguoi-khac.test.js": "32b7de6dfce65bdcf53ac3834c9536c080f71e96c00c54ba341d4833d7da99df",
+    "test/nguon-viec.test.js": "f39aefacdb902ce38278ea8b5f78b3e4dfedccb1a910c268af751773fc7d158f",
+    "test/viec-nguoi-khac.test.js": "3482cc98d18b8307b272a6aab3af25ae25c11ba904c0293c4b486037f0932b45"
+  },
+  "thay_the": {},
+  "phan_bien": {
+    "ket_luan": "APPROVED",
+    "bao_cao": "/home/user/sonicplan-6/.claude/bien-nhan/phan-bien-sap-lich-6-viec-nguoi-khac.md",
+    "sha256_bao_cao": "b4dfe9fb900457f739e355d4f7e78fdb4e6e09c184a0a8f9d6e3869b8f559698",
+    "luc": "2026-12-27T15:59:00"
+  }
+}
