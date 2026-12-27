@@ -8,6 +8,7 @@ import { NHOM, S, api, bao, capNhatDem, congNgay, fmt, h, homNay, icon, khungLoi
 import { luuTuyChonViec } from './tuy-chon-viec.js';
 import { DA_NGUNG, DA_NHAN_LAI, ganOChonDuAn, tenDuAn } from './du-an-viec.js';
 import { ganOGiao, nhanGiao } from './viec-giao.js';
+import { veNguoiKhac } from './viec-nguoi-khac.js';
 import { moBangLenh } from './bang-lenh.js';
 import { moMuc } from './dieu-huong.js';
 import { doiXong, huyViec, moTinhChinh, moTrinhDonViec, mucTrinhDonViec, suaNhanh, DA_DUA_VE } from './tong-quan.js';
@@ -60,6 +61,7 @@ export async function veViec(goc) {
 
   const tab = (ma, nhan) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(v.tab === ma), onclick: () => { v.tab = ma; veViec(goc); } }, nhan);
   const vung = h('div', { class: 'cot-viec-wrap' }, ...[1, 2, 3].map(() => h('div', { class: 'cot-viec', style: 'padding:16px' }, xuong(16, '40%'), h('div', { style: 'height:14px' }), xuong(70), h('div', { style: 'height:8px' }), xuong(70))));
+  const nguoiKhac = h('div', { class: 'muc-nguoi-khac' });
   const locDuAn = h('div', { class: 'thanh-loc loc-du-an', role: 'group', 'aria-label': 'Lọc theo dự án' });
   const chon = (khoa, nhan, ds) => h('label', { class: 'chon-loc' }, h('span', { text: nhan }), h('select', { 'aria-label': nhan, onchange: (e) => { v[khoa] = e.target.value; luuTuyChonViec(v); napViec(); } }, ...ds.map(([ma, ten]) => h('option', { value: ma, selected: v[khoa] === ma, text: ten }))));
   // Bộ lọc phụ gom vào nút "Lọc" kèm số bộ lọc đang bật; máy tính mở sẵn, điện thoại gập sẵn trừ khi đang lọc.
@@ -81,7 +83,7 @@ export async function veViec(goc) {
     h('button', { class: 'chip chip-sao', type: 'button', 'aria-pressed': String(v.chiSao), onclick: () => { v.chiSao = !v.chiSao; luuTuyChonViec(v); veViec(goc); } }, icon('sao'), 'Có sao'),
   )) : null;
   const xem = (ma, nhan) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(v.xem === ma), onclick: () => { v.xem = ma; luuTuyChonViec(v); veViec(goc); } }, nhan);
-  thay(goc, form, h('div', { class: 'thanh-loc' }, tab('mo', 'Đang mở'), tab('xong', 'Đã xong'), v.tab === 'mo' ? h('span', { class: 'gian' }) : null, v.tab === 'mo' ? chon('sapXep', 'Sắp xếp', [['tay', 'Thứ tự tay kéo'], ['han', 'Hạn và giờ'], ['moi', 'Mới thêm'], ['ten', 'Tên A-Z']]) : null, h('button', { class: 'chip', type: 'button', 'aria-pressed': String(v.anNhan), title: 'Ẩn nguồn, dự án và nhãn Claude trên thẻ', onclick: () => { v.anNhan = !v.anNhan; luuTuyChonViec(v); veViec(goc); } }, 'Ẩn nhãn'), v.tab === 'mo' ? xem('han', 'Theo hạn') : null, v.tab === 'mo' ? xem('du-an', 'Theo dự án') : null, v.tab === 'mo' && v.xem === 'du-an' ? h('button', { class: 'chip', type: 'button', 'aria-pressed': String(v.anTrong), title: 'Ẩn các cột dự án chưa có việc', onclick: () => { v.anTrong = !v.anTrong; luuTuyChonViec(v); napViec(); } }, 'Ẩn cột trống') : null), locDuAn, locKhac, vung);
+  thay(goc, form, h('div', { class: 'thanh-loc' }, tab('mo', 'Đang mở'), tab('xong', 'Đã xong'), v.tab === 'mo' ? h('span', { class: 'gian' }) : null, v.tab === 'mo' ? chon('sapXep', 'Sắp xếp', [['tay', 'Thứ tự tay kéo'], ['han', 'Hạn và giờ'], ['moi', 'Mới thêm'], ['ten', 'Tên A-Z']]) : null, h('button', { class: 'chip', type: 'button', 'aria-pressed': String(v.anNhan), title: 'Ẩn nguồn, dự án và nhãn Claude trên thẻ', onclick: () => { v.anNhan = !v.anNhan; luuTuyChonViec(v); veViec(goc); } }, 'Ẩn nhãn'), v.tab === 'mo' ? xem('han', 'Theo hạn') : null, v.tab === 'mo' ? xem('du-an', 'Theo dự án') : null, v.tab === 'mo' && v.xem === 'du-an' ? h('button', { class: 'chip', type: 'button', 'aria-pressed': String(v.anTrong), title: 'Ẩn các cột dự án chưa có việc', onclick: () => { v.anTrong = !v.anTrong; luuTuyChonViec(v); napViec(); } }, 'Ẩn cột trống') : null), locDuAn, locKhac, vung, nguoiKhac);
   batKeoTha(vung, { khiTha: (d) => khiThaViec(d, v, napViec), nhanDuoc: (ma) => ma !== 'qua-han' && v.tab === 'mo',
     khiThaCot: async (ids) => {
       try { await api('/api/du-an/sap-xep', { method: 'POST', body: JSON.stringify({ ids }) }); bao('Đã lưu thứ tự dự án.'); } catch (err) { bao(err.message, { loi: true }); }
@@ -142,6 +144,7 @@ export async function veViec(goc) {
   }
   S.napLaiViec = napViec;
   napViec();
+  if (v.tab === 'mo' && trang.toi?.to_chuc?.vai_tro === 'chu') veNguoiKhac(nguoiKhac, napViec);
 }
 
 // Nhóm trạng thái Claude của việc để lọc: chưa giao, đang chạy (chờ hoặc đang làm), hỏi lại, đã xong.

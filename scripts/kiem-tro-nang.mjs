@@ -47,6 +47,7 @@ async function dungDuLieu() {
   db.exec(`INSERT INTO viec (to_chuc_id, tieu_de, trang_thai, du_an_id, tao_luc, cap_nhat_luc) VALUES ('tc_thu', 'Trả sách mượn từ mùa hè', 'mo', 2, '${luc(70)}', '${luc(70)}')`);
   db.exec(`INSERT INTO viec (id, to_chuc_id, tieu_de, han_ngay, gio_hen, trang_thai, xong_luc, tao_luc, cap_nhat_luc) VALUES (90, 'tc_thu', 'Họp nhóm biên soạn', date('now', '-1 day'), '09:00', 'xong', '${luc(1440)}', '${luc(3000)}', '${luc(300)}')`);
   db.exec(`INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, luc) VALUES ('tc_thu', 90, 'dong_hen', 'Đã qua giờ hẹn', '${luc(300)}')`);
+  db.exec(`INSERT INTO de_xuat_tro_ly (to_chuc_id, loai, tieu_de, du_lieu, khoa, trang_thai, tao_luc, xu_ly_luc, xu_ly_qua) VALUES ('tc_thu', 'may_nguoi_khac', 'Lan: Gửi bảng kê kho sách', '{"moi":{"tieu_de":"Gửi bảng kê kho sách","han_ngay":"2026-12-30"},"nguoi_lam":"Lan","nguoi_nho":"Minh","chua_chac":true}', 'may:nguoi_khac:2:thu', 'duyet', '${luc(45)}', '${luc(45)}', 'may')`);
   db.exec(`INSERT INTO de_xuat_tro_ly (to_chuc_id, loai, tieu_de, du_lieu, khoa, trang_thai, tao_luc, xu_ly_luc, xu_ly_qua) VALUES ('tc_thu', 'may_xep_du_an', 'Xếp "Gửi báo cáo tuần" vào dự án Khóa học mùa thu (theo cuộc trò chuyện)', '{"viec_id":1,"du_an_id":1}', 'may:xep_du_an:1:a', 'duyet', '${luc(50)}', '${luc(50)}', 'may')`);
   return env;
 }
@@ -112,6 +113,16 @@ async function moTrang(tab, t) {
 }
 const loiTrang = [];
 
+// Mục "Của người khác" ở trang Việc gập sẵn, axe không soát được phần bên trong: mở ra trước. Trả nút của dòng mẫu.
+async function moNguoiKhac(tab) {
+  const muc = tab.locator('.muc-nguoi-khac');
+  await muc.locator('summary').click({ timeout: 5000 });
+  const nut = muc.getByRole('button', { name: 'Của tôi: Lan: Gửi bảng kê kho sách' });
+  await nut.waitFor({ timeout: 5000 });
+  return nut;
+}
+const ghiLoi = (ten) => (e) => { loiTrang.push(`${ten}: ${e.message.split('\n')[0]}`); };
+
 for (const cheDo of ['light', 'dark']) {
   for (const [rong, cao] of [[1280, 900], [390, 844]]) {
     const ctx = await trinhDuyet.newContext({ viewport: { width: rong, height: cao }, colorScheme: cheDo, reducedMotion: 'reduce' });
@@ -119,6 +130,7 @@ for (const cheDo of ['light', 'dark']) {
     tab.on('pageerror', (e) => loiTrang.push(`${cheDo} ${rong}px: ${e.message}`));
     for (const t of TRANG) {
       if (!await moTrang(tab, t)) { chuaDung.push(`${cheDo} ${rong}px #${t}`); continue; }
+      if (t === 'viec') await moNguoiKhac(tab).catch(ghiLoi(`${cheDo} ${rong}px, mục Của người khác`));
       if (process.env.CHUP) await tab.screenshot({ path: `${process.env.CHUP}/${cheDo}-${rong}-${t.replace('/', '-')}.png`, fullPage: false });
       await tab.addScriptTag({ content: axe });
       const kq = await tab.evaluate((the) => window.axe.run(document, { runOnly: { type: 'tag', values: the }, resultTypes: ['violations'] }), THE_WCAG);
@@ -132,6 +144,15 @@ for (const cheDo of ['light', 'dark']) {
     await ctx.close();
   }
 }
+
+// Bấm "Của tôi": việc phải hiện trong cột việc, mục hết dòng thì ẩn. Làm sau cùng vì các lượt trên dùng chung dữ liệu.
+const tabNut = await trinhDuyet.newPage();
+await moTrang(tabNut, 'viec');
+await (async () => {
+  await (await moNguoiKhac(tabNut)).click();
+  await tabNut.locator('.cot-viec-wrap').getByText('Gửi bảng kê kho sách', { exact: true }).waitFor({ timeout: 5000 });
+  await tabNut.locator('.muc-nguoi-khac details').waitFor({ state: 'detached', timeout: 5000 });
+})().catch(ghiLoi('nút Của tôi'));
 
 await trinhDuyet.close();
 may.close();
