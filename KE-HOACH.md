@@ -54,13 +54,25 @@ Mỗi đêm lúc 23:00 máy đổi hạn của mọi việc chưa xong sang ngà
   - [x] Phản biện (ba người đọc): tám lỗi chặn, đã sửa kèm bài thử; hai người kiểm phần sửa: duyệt.
   - [x] Một người đọc bản gộp với phần 3: duyệt. Phần sửa các góp ý nhỏ bị một người đọc khác trả về vì đóng nhầm việc; đã tách bước đếm và bước đóng, bỏ hai chỗ vá, một người đọc lại.
   - [x] Biên nhận, gộp 21:12 ngày 26/12; bản chạy thật trả lời đúng. Dự án, từ khóa và việc cũ đã xếp lại qua MCP trưa 27/12.
-- [ ] **Phần 5, nhánh `claude/sap-lich-5-chua-co-ngay`, không migration.** Hỏi ngày cho việc mới; việc chưa có hạn để lâu thì vào Để sau.
+- [ ] **Phần 5, nhánh `claude/sap-lich-5-chua-co-ngay` (PR 234), không migration.** Hỏi ngày cho việc mới; việc chưa có hạn để lâu thì vào Để sau.
   - [x] Tin báo mỗi giờ có hàng nút chọn ngày; bấm một nút không làm mất nút của dòng khác.
   - [x] Việc chưa có hạn 30 ngày không ai động tới thì vào Để sau; danh sách sáng thứ Hai tối đa 30 việc.
   - [x] Nhãn "[Claude làm xong]"; việc đóng bằng nhãn không nhận tin mới; việc đóng khi dọn dữ liệu không tính vào số đã xong.
   - [x] Phản biện: ba người đọc, rồi ba lượt đọc phần sửa. Hai lượt giữa trả về ba lỗi, đã sửa kèm bài thử; lượt cuối duyệt.
-  - [ ] Gộp, kiểm trên bản chạy thật: tin mỗi giờ có nút chọn ngày, lượt dọn 23h, danh sách sáng thứ Hai.
+  - [x] Biên nhận, gộp 14:31 ngày 27/12; bản chạy thật trả lời đúng.
+  - [ ] Kiểm trên bản chạy thật: tin mỗi giờ có nút chọn ngày, lượt dọn 23h, danh sách sáng thứ Hai.
+  - Không sửa: giờ người dùng tự nhắn riêng mà câu không có chữ hẹn ("5h anh Bình nhé") vẫn là hạn chót. Ba bản sửa đều bị người đọc trả về nên đã dừng, xem quyết định 39.
 - [ ] **Phần 6, nhánh `claude/sap-lich-6-viec-nguoi-khac`, không migration.** Mục "Của người khác" cho lời nhờ giữa những người khác.
+  - [x] AI trả thêm mảng `viec_nguoi_khac`; máy kiểm lại từng dòng bằng luật cố định, chưa chắc mà có dấu hiệu là việc của người dùng thì hỏi.
+  - [x] Tin báo mỗi giờ có khối "Của người khác", nút Của tôi; trang Việc có mục gập sẵn; MCP đọc được mục này.
+  - [x] Phản biện lượt đầu: ba người đọc đều trả về. Đã đảo mặc định của luật thành không ghi, sửa ô hỏi, nút Của tôi, tin báo mỗi giờ và câu trả lời AI bị cắt, đều kèm bài thử.
+  - [x] Phản biện lượt hai: hai người duyệt, một trả về vì đơn vị, chức danh được gọi bằng "@", "ơi" bị ghi mà không hỏi. Đã sửa chỗ này và phần lớn các điểm nên sửa, đều kèm bài thử.
+  - [x] Đo trên 206 lô tin thật, AI do Claude đóng vai: 33 lời nhờ vào mục, không có việc nào của người dùng; danh sách việc 98 so với 95 của bản đang chạy, câu hỏi 35 so với 34.
+  - [x] Đo trên 270 câu do người không xem luật viết: 153 câu không được ghi thì máy ghi một, là câu hỏi thăm việc của người khác.
+  - [x] Phản biện lượt ba, chỉ đọc phần sửa: hai người duyệt. Sửa thêm hai chỗ làm mất lời nhờ mà không để lại dấu. Một là việc khác có tên gần giống bị coi là nhắc lại, nay ghi vào mục. Hai là câu hỏi quá 3 ngày không ai trả lời vẫn bị coi là còn chờ, nay hỏi lại.
+  - [x] Đọc lại phần sửa ba lần nữa, một người đọc, lần nào cũng duyệt. Sửa thêm: tên chỉ gần giống thì máy không đổi hạn của việc người dùng đã nhận; lời nhắc sau cùng ngày mà không nêu giờ thì dòng giữ giờ cũ.
+  - Không sửa, người dùng còn gặp: tên đơn vị, chức danh lạ hay viết tắt chữ thường bị coi là tên người; tên viết hoa cả chữ bị hỏi thừa; hai lời nhờ tên gần giống, cùng người làm, cùng cuộc trò chuyện thì có khi chung một dòng ở mục, và dòng đó chỉ giữ tên của lời nhờ đầu; người dùng đã nhận một việc rồi người ta giục sớm hơn mà AI đặt tên khác thì hạn của việc giữ nguyên, lời giục nằm ở mục; Telegram không gửi được thì mất câu hỏi của lượt đó; máy tắt đúng lúc đang gửi câu hỏi thì có lần nhận hai câu giống nhau; bấm Của tôi, đổi tên việc rồi bỏ thì lần nhắc sau thêm một việc.
+  - [ ] Sau hai ngày chạy thật: đọc lại mục này và các tin gọi tên người dùng mà không sinh việc.
 
 ## Cách làm mỗi phần
 

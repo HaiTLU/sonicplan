@@ -11,9 +11,9 @@ import { docNgayGio, ngayChoGio } from './ngay-viet.js';
 import { cat, chuanHoa, ngayCoThat } from './tien-ich.js';
 import { MAY_DONG_HEN, moLaiHen } from './viec-qua-gio.js';
 
-export const TOI_DA_MOI_LUOT = 3; // ô hỏi tối đa cho một lượt tách việc
+export const TOI_DA_MOI_LUOT = 3; // ô hỏi tối đa cho một cuộc trò chuyện trong một lượt tách việc
 export const TOI_DA_DANG_CHO = 8; // chưa trả lời quá số này thì không hỏi thêm
-const HET_HAN_NGAY = 3;
+export const HET_HAN_NGAY = 3; // gửi quá số ngày này chưa ai trả lời thì thôi chờ
 
 export const TEN_LOAI = { gio: 'giờ hẹn', han: 'hạn', nguoi: 'tên người', du_an: 'dự án', nhom: 'loại việc', viec: 'có phải việc không', them: 'có thêm việc không' };
 const CO_DINH = { viec: ['Đúng là việc', 'Không phải việc'], nhom: ['Claude tự làm', 'Claude chuẩn bị', 'Tôi tự làm'], them: ['Thêm', 'Không'] };
@@ -47,21 +47,21 @@ export async function taoCauHoi(env, tc, { viecId, chuaChac, tenDuAn = [], boiCa
   return dong.id;
 }
 
-// Dọn ô quá hạn rồi cho biết còn được hỏi thêm không (chưa trả lời quá TOI_DA_DANG_CHO thì thôi).
-async function conCho(env, tc, bayGio) {
+// Dọn ô quá hạn rồi cho biết còn được hỏi thêm không (chưa trả lời tới toiDa ô thì thôi).
+async function conCho(env, tc, bayGio, toiDa = TOI_DA_DANG_CHO) {
   await env.CSDL.prepare(`UPDATE cau_hoi_ai SET trang_thai = 'het_han' WHERE to_chuc_id = ?1 AND trang_thai = 'cho' AND tao_luc < ?2`)
     .bind(tc, new Date(Date.parse(bayGio) - HET_HAN_NGAY * 86400000).toISOString()).run();
   await env.CSDL.prepare(`UPDATE cau_hoi_ai SET trang_thai = 'bo' WHERE to_chuc_id = ?1 AND trang_thai = 'moi' AND tao_luc < ?2`)
     .bind(tc, new Date(Date.parse(bayGio) - 86400000).toISOString()).run();
   const dang = await env.CSDL.prepare(`SELECT COUNT(*) AS n FROM cau_hoi_ai WHERE to_chuc_id = ?1 AND trang_thai IN ('moi', 'cho')`).bind(tc).first();
-  return (dang?.n || 0) < TOI_DA_DANG_CHO;
+  return (dang?.n || 0) < toiDa;
 }
 
 // Ô "Có thêm việc này không?": AI phân vân một tin trong hộp tin. Chưa tạo việc; đề xuất giữ trong de_xuat tới khi bấm Thêm.
 // Mỗi tin chỉ hỏi một lần, kể cả khi đã trả lời hay bỏ qua. Trả id, hoặc null khi không hỏi.
-export async function taoCauHoiThem(env, tc, { tinNhanId, deXuat, boiCanh = '', tinTrich = '' }, bayGio = new Date().toISOString()) {
+export async function taoCauHoiThem(env, tc, { tinNhanId, deXuat, boiCanh = '', tinTrich = '', toiDa }, bayGio = new Date().toISOString()) {
   if (!tinNhanId || !deXuat?.tieu_de) return null;
-  if (!(await conCho(env, tc, bayGio))) return null;
+  if (!(await conCho(env, tc, bayGio, toiDa))) return null;
   const trung = await env.CSDL.prepare(`SELECT 1 AS x FROM cau_hoi_ai WHERE to_chuc_id = ?1 AND loai = 'them' AND tin_nhan_id = ?2`).bind(tc, tinNhanId).first();
   if (trung) return null;
   const dong = await env.CSDL.prepare(

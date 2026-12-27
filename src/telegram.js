@@ -410,7 +410,7 @@ async function tinSauNut(env, tc, cb, ketQua) {
   const so = new Map(); // khóa -> số ghi trên nút; cả tin chỉ có một việc thì không có số
   for (const n of hang.flat()) {
     const khoa = khoaNut(n.callback_data);
-    if (khoa) so.set(khoa, so.get(khoa) || Number(/^(\d+)\. |^Hoàn tác (\d+)$/.exec(n.text)?.slice(1).find(Boolean)) || null);
+    if (khoa) so.set(khoa, so.get(khoa) || Number(/^(\d+)\. |^(?:Hoàn tác|Của tôi) (\d+)$/.exec(n.text)?.slice(1).find(Boolean)) || null);
   }
   const xong = new Map([[khoaNut(cb.data), ketQua]]);
   const ma = (loai) => JSON.stringify([...so].filter(([k, s]) => s && k[0] === loai && !xong.has(k)).map(([k]) => Number(k.slice(1))));

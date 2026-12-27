@@ -14,7 +14,7 @@ import { docCaiDat, ghiCaiDat, ghiTinHieu } from './hop-tin.js';
 import { dongBoKho } from './kho.js';
 import { quetHop } from './ghi-am-hop.js';
 import { nhacViec } from './nhac-viec.js';
-import { LA_MAY, TACH_TU_GOP, VI_SAO_DU_AN } from './may-tu-lam.js';
+import { LA_MAY, LA_NGUOI_KHAC, NGAY_NGUOI_KHAC, TACH_TU_GOP, VI_SAO_DU_AN } from './may-tu-lam.js';
 import { khongPhaiSuaDuLieu } from './nhat-ky-hanh-dong.js';
 import { bamNutDuocChua, baoToChuc, baoToChucNut, nutChonNgay } from './telegram.js';
 import { docTichHop } from './tich-hop.js';
@@ -25,8 +25,9 @@ import { COT_HEN, donViecQua, henDaQua, KHONG_DE_SAU, TU_VIEC } from './viec-qua
 
 // Một dòng cho việc mới trong tin Telegram: tên, hạn, và bước đầu nếu AI đã soạn gợi ý. Đây là tin báo việc mới duy nhất.
 const NHOM_NGAN = { 1: 'AI tự làm', 2: 'AI chuẩn bị, bạn quyết định', 3: 'bạn tự làm' };
+const chuHan = (v) => (v.han_ngay ? ` (hạn ${v.han_ngay.slice(8, 10)}/${v.han_ngay.slice(5, 7)}${v.gio_hen ? ` ${v.gio_hen}` : ''})` : '');
 export function dongViecMoi(v) {
-  const han = v.han_ngay ? ` (hạn ${v.han_ngay.slice(8, 10)}/${v.han_ngay.slice(5, 7)}${v.gio_hen ? ` ${v.gio_hen}` : ''})` : '';
+  const han = chuHan(v);
   const nhom = /\[Gợi ý\] Nhóm ([123])/.exec(v.ghi_chu || '')?.[1];
   const buoc = nhom && /^1\. (.+)$/m.exec(v.ghi_chu || '')?.[1];
   return `- ${v.tieu_de}${han}${nhom ? `: ${NHOM_NGAN[nhom]}` : ''}${buoc ? `. Bước tiếp: ${cat(buoc, 120)}` : ''}`;
@@ -36,6 +37,16 @@ export function dongViecMoi(v) {
 // (người dùng chọn 27/12/2026), trừ việc con: việc con theo việc cha. Mỗi việc máy làm có một nút Hoàn tác. Nút mang số của dòng; cả lượt không có nút nào
 // thì dòng mở đầu bằng gạch. Tối đa 10 dòng một tin, số chạy liền sang tin sau. Trả [{ chu, nut, ma }], ma là mã các dòng
 // trong tin, để lượt sau không gửi lại dòng đã tới nơi.
+// Việc của người khác đứng cuối, tối đa 5 dòng, dòng máy chưa chắc rồi tới hạn gần, mỗi dòng một nút "Của tôi"; chỉ có loại này thì chưa gửi, chờ đi cùng tin sau.
+const KHOI_KHAC = 'Của người khác:';
+const TOI_DA_KHAC = 5;
+function dongNguoiKhac(may) {
+  const thuTu = ({ du_lieu: { moi, chua_chac } }) => `${chua_chac ? 0 : 1} ${moi.han_ngay || '9999'} ${moi.gio_hen || '99'}`;
+  const ds = may.filter((m) => m.loai === 'may_nguoi_khac').sort((a, b) => thuTu(a).localeCompare(thuTu(b)));
+  const con = ds.length - TOI_DA_KHAC;
+  return ds.slice(0, TOI_DA_KHAC).map((m, i) => ({ khoi: KHOI_KHAC, ma: `m${m.id}`, m, nut: 'Của tôi',
+    chu: `${m.tieu_de}${chuHan(m.du_lieu.moi)}${m.du_lieu.nguoi_nho ? `. ${m.du_lieu.nguoi_nho} nhờ` : ''}${m.du_lieu.chua_chac ? '. Có thể là việc của anh' : ''}${con > 0 && i === TOI_DA_KHAC - 1 ? `\nCòn ${con} việc nữa ở mục Của người khác, trang Việc.` : ''}` }));
+}
 const HOAN_TAC_LA = { may_xep_du_an: 'gỡ việc khỏi dự án', may_gop: 'tách thành việc riêng', may_dong: 'mở lại việc' };
 export function tinViecMoi(dau, viec, may) {
   const xep = new Map(may.filter((m) => m.loai === 'may_xep_du_an').map((m) => [`${m.du_lieu.viec_id}:${m.du_lieu.du_an_id}`, m]));
@@ -45,8 +56,10 @@ export function tinViecMoi(dau, viec, may) {
       const co = v.nghi_trung?.replace(/ #\d+/, '').replace(/ \(giống \d+%\)$/, '');
       return { khoi: dau, ma: `v${v.id}`, m, hoiNgay: !v.han_ngay && !v.viec_cha_id && v.id, chu: [dongViecMoi(v).slice(2), m && `Dự án ${m.du_lieu.du_an} (${VI_SAO_DU_AN[m.du_lieu.cach]})`, co].filter(Boolean).join('. ') };
     }),
-    ...may.filter((m) => m.loai !== 'may_xep_du_an').map((m) => ({ khoi: 'Máy đã tự làm:', ma: `m${m.id}`, m, chu: m.tieu_de })),
+    ...may.filter((m) => m.loai !== 'may_xep_du_an' && m.loai !== 'may_nguoi_khac').map((m) => ({ khoi: 'Máy đã tự làm:', ma: `m${m.id}`, m, chu: m.tieu_de })),
+    ...dongNguoiKhac(may),
   ].map((d, i) => ({ ...d, so: i + 1 }));
+  if (dong.every((d) => d.khoi === KHOI_KHAC)) return [];
   const coNut = dong.some((d) => d.m || d.hoiNgay);
   const tin = [];
   for (const d of dong) {
@@ -58,11 +71,12 @@ export function tinViecMoi(dau, viec, may) {
     t.dong.push(d);
   }
   return tin.map((t) => {
-    const nut = t.dong.filter((d) => d.m).map((d) => ({ text: `Hoàn tác ${d.so}`, callback_data: `dx:${d.m.id}:ht` }));
+    const nut = t.dong.filter((d) => d.m).map((d) => ({ text: `${d.nut || 'Hoàn tác'} ${d.so}`, callback_data: `dx:${d.m.id}:ht` }));
     const la = Object.keys(HOAN_TAC_LA).filter((loai) => t.dong.some((d) => d.m?.loai === loai)).map((loai) => HOAN_TAC_LA[loai]);
     const chonNgay = t.dong.filter((d) => d.hoiNgay).map((d) => nutChonNgay(d.hoiNgay, d.so));
     const chuThich = [
       la.length && `Bấm Hoàn tác để ${la.join(', ').replace(/, (?=[^,]*$)/, ' hoặc ')}.`,
+      t.dong.some((d) => d.khoi === KHOI_KHAC) && 'Bấm Của tôi để đưa việc vào danh sách của anh.',
       chonNgay.length && 'Việc chưa có ngày: bấm nút cùng số để chọn. Không bấm thì việc nằm lại.',
     ].filter(Boolean).join('\n');
     return {
@@ -261,12 +275,14 @@ export const CAC_TAC_VU = {
       try {
         const lanTruoc = (await docCaiDat(env, tc.id, 'bao_viec_luc')) || new Date(Date.now() - 3600000).toISOString();
         const moc = lanTruoc < xaNhat ? xaNhat : lanTruoc;
+        // Việc của người khác có khi phải chờ mấy ngày mới có tin khác để đi cùng, và mỗi tin chỉ nêu 5 dòng nên không sợ dội.
+        const mocKhac = [lanTruoc, new Date(Date.parse(bayGio) - NGAY_NGUOI_KHAC * 86400000).toISOString()].sort()[1];
         // Lượt trước gửi dở thì mốc chưa tiến; các dòng đã tới nơi nằm ở đây để không gửi lặp mỗi giờ.
         const daToi = new Set(JSON.parse((await docCaiDat(env, tc.id, 'bao_viec_da_gui')) || '[]'));
         // Chỉ lấy tới giờ chạy: dòng ghi trong lúc tác vụ đang chạy để lượt sau báo, khỏi báo hai lần.
         const [{ results }, { results: may }] = await env.CSDL.batch([
           env.CSDL.prepare(`SELECT ${COT_HEN}, v.ghi_chu, v.du_an_id, ${CO_NGHI_TRUNG} AS nghi_trung FROM ${TU_VIEC} WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'mo' AND ${KHONG_DE_SAU} AND v.tao_luc > ?2 AND v.tao_luc <= ?3 AND NOT ${TACH_TU_GOP} ORDER BY v.id`).bind(tc.id, moc, bayGio),
-          env.CSDL.prepare(`SELECT id, loai, tieu_de, du_lieu FROM de_xuat_tro_ly WHERE to_chuc_id = ?1 AND ${LA_MAY} AND trang_thai = 'duyet' AND tao_luc > ?2 AND tao_luc <= ?3 ORDER BY id`).bind(tc.id, moc, bayGio),
+          env.CSDL.prepare(`SELECT id, loai, tieu_de, du_lieu FROM de_xuat_tro_ly WHERE to_chuc_id = ?1 AND ${LA_MAY} AND trang_thai = 'duyet' AND tao_luc > CASE WHEN ${LA_NGUOI_KHAC} THEN ?4 ELSE ?2 END AND tao_luc <= ?3 ORDER BY id`).bind(tc.id, moc, bayGio, mocKhac),
         ]);
         const moi = results.filter((v) => !daToi.has(`v${v.id}`) && !henDaQua(v, bayGio)); // tin về muộn: cuộc hẹn đã qua giờ thì không còn gì để làm
         const dau = gio === lg.nguong.yen_den ? `Trong đêm có ${moi.length} việc mới từ tin nhắn:` : `${moi.length} việc mới từ tin nhắn:`;

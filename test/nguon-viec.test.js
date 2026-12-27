@@ -28,6 +28,10 @@ import { laViecVanVat } from '../src/viec.js';
 test('việc vụn vặt đời thường bị loại, việc công việc thì giữ', () => {
   for (const ten of ['Mua trà thạch đào cho nhóm', 'Đi ăn trưa với các chị', 'Nhận hoa quả', 'Mua nước cho cô giáo', 'Đặt cà phê cho cả lớp']) assert.equal(laViecVanVat({ tieu_de: ten }), true, ten);
   for (const ten of ['Gửi báo giá cho Ipsos', 'Review tờ trình tổ chức Workshop', 'Gọi lại thầy Khẩn', 'Trả lại chị Hà 2 triệu']) assert.equal(laViecVanVat({ tieu_de: ten }), false, ten);
+  // So đúng dấu: "nhận hóa đơn" không phải "nhận hoa", "dự án sang" không phải "ăn sáng". Tên gõ không dấu thì vẫn so bản không dấu.
+  for (const ten of ['Xác nhận hóa đơn với phòng Kế toán', 'Chuyển hồ sơ dự án sang phòng Pháp chế', 'Gửi báo cáo dự án tới Ban Giám hiệu', 'Kiểm tra đào tạo nội bộ', 'Rà nhân sự ca trực', 'Đi An Giang khảo sát thư viện', 'Kiểm tra đa phương tiện'.normalize('NFD')]) assert.equal(laViecVanVat({ tieu_de: ten }), false, ten);
+  for (const ten of ['Mua tra sua cho nhom', 'ĐI ĂN TRƯA với nhóm', 'Đặt cà phê'.normalize('NFD'), 'Đi café với cả nhóm']) assert.equal(laViecVanVat({ tieu_de: ten }), true, ten);
+  assert.equal(laViecVanVat({ tieu_de: 'Đặt trà sữa cho lễ khai giảng' }), false, 'việc chung của trường');
   assert.equal(laViecVanVat({ tieu_de: 'Đặt cà phê tiếp khách Ipsos', uu_tien: 'cao' }), false);
   assert.equal(laViecVanVat({ tieu_de: 'Mua nước cho khách họp', du_an: 'AI Lab' }), false);
 });

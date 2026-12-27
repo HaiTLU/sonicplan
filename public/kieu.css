@@ -455,6 +455,7 @@ td.ghi-chu { max-width: 30rem; overflow-wrap: anywhere; color: var(--chu-2); }
 .them-nhanh input:focus { border-color: var(--nhan); }
 .them-nhanh input::placeholder { color: var(--mo); }
 .cot-viec-wrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 16px; align-items: start; }
+.muc-nguoi-khac:not(:empty) { margin-top: 16px; }
 .cot-viec { display: flex; flex-direction: column; min-height: 140px; background: color-mix(in srgb, var(--mat) 60%, transparent); border: 1px solid var(--vach); border-radius: var(--r-lon); }
 .cot-viec > header { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 10px; }
 .cot-viec > header h2 { font-size: 16px; display: flex; align-items: center; gap: 8px; }

@@ -13,7 +13,7 @@ import { taoNhapGmail } from './google.js';
 import { laHetHanMucNgay } from './han-muc-ai.js';
 import { docCaiDat, ghiCaiDat } from './hop-tin.js';
 import { dangYenLang, docLuong } from './luong.js';
-import { DA_DONG, docLuc, LA_MAY, LA_VIEC_DA_GOP } from './may-tu-lam.js';
+import { DA_DONG, docLuc, LA_MAY, LA_NGUOI_KHAC, LA_VIEC_DA_GOP, NGAY_NGUOI_KHAC } from './may-tu-lam.js';
 import { ghiHanhDong } from './nhat-ky-hanh-dong.js';
 import { baoToChucNut, doiHanViec } from './telegram.js';
 import { docTichHop } from './tich-hop.js';
@@ -478,6 +478,8 @@ async function traLucCu(env, tc, id, d, bayGio) {
   if (tra[3] !== nay[3]) await (tra[3] ? ghiHanChot : boGhiHanChot)(env, tc, d.viec_id);
 }
 
+const duAnConNhan = (env, tc, d) => d.du_an_id && env.CSDL.prepare('SELECT ten FROM du_an WHERE id = ?1 AND to_chuc_id = ?2 AND ngung_luc IS NULL').bind(d.du_an_id, tc).first();
+
 // Mỗi hàm trả câu báo, hoặc null khi việc đã bị đổi sau đó. So đúng trường máy đã đặt, không so cap_nhat_luc vì tác vụ gợi ý sửa cột này mỗi giờ.
 const HOAN_TAC = {
   // Gỡ dự án tính là một lần người dùng sửa: cuộc trò chuyện đó thôi tự xếp vào dự án này (duAnCuaCuoc).
@@ -490,7 +492,7 @@ const HOAN_TAC = {
   // Trả hạn, giờ của việc giữ lại rồi tạo việc từ tin đã gộp. Dự án của tin đó nay đã ngừng hoặc đã xóa thì để trống. Lần trước bị ngắt sau khi đã tạo thì thôi.
   async may_gop(env, tc, d, bayGio, id) {
     if (d.cu) await traLucCu(env, tc, id, d, bayGio);
-    const da = d.du_an_id && await env.CSDL.prepare('SELECT ten FROM du_an WHERE id = ?1 AND to_chuc_id = ?2 AND ngung_luc IS NULL').bind(d.du_an_id, tc).first();
+    const da = await duAnConNhan(env, tc, d);
     const daTach = await env.CSDL.prepare(`SELECT 1 AS x FROM viec v, de_xuat_tro_ly g WHERE g.id = ?1 AND g.to_chuc_id = ?2 AND v.to_chuc_id = ?2 AND ${LA_VIEC_DA_GOP}`).bind(id, tc).first();
     if (!daTach) await themViec(env, tc, d.moi, { tinNhanId: d.tin_nhan_id, boQuaTrung: true, duAnId: da ? d.du_an_id : null, duAnCach: da ? d.du_an_cach : null, nguon: d.nguon });
     return `Đã tách thành việc riêng: ${cat(d.moi.tieu_de, 80)}${da ? ` (dự án ${da.ten})` : ''}.`;
@@ -501,21 +503,34 @@ const HOAN_TAC = {
     await ghiSuKien(env, tc, d.viec_id, 'mo_lai', d.viec);
     return `Đã mở lại: ${cat(d.viec, 80)}.`;
   },
+  // Nút "Của tôi": người dùng đã chọn nên luôn có việc mới, không gộp vào việc tên gần giống, trừ khi việc đúng tên và ngày đó đang mở trong danh sách hằng ngày.
+  async may_nguoi_khac(env, tc, d) {
+    const { results } = await env.CSDL.prepare(`SELECT v.tieu_de, v.han_ngay FROM viec v WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'mo' AND ${KHONG_DE_SAU}`).bind(tc).all();
+    const cu = results.find((v) => chuanHoa(v.tieu_de) === chuanHoa(d.moi.tieu_de) && (!d.moi.han_ngay || v.han_ngay === d.moi.han_ngay));
+    if (cu) return `Việc này đã có sẵn: ${cat(cu.tieu_de, 80)}.`;
+    const da = await duAnConNhan(env, tc, d);
+    await themViec(env, tc, d.moi, { tinNhanId: d.tin_nhan_id, boQuaTrung: true, duAnId: da ? d.du_an_id : null, duAnCach: da ? d.du_an_cach : null, nguon: d.nguon });
+    return `Đã chuyển thành việc của anh: ${cat(d.moi.tieu_de, 80)}.`;
+  },
 };
 
 // Bấm hai lần chỉ chạy một lần: hành động chỉ chạy khi chính lệnh UPDATE này đổi trạng thái từ 'duyet'. Dòng nằm ở 'dang_chay' quá 5 phút là máy chủ
 // tắt giữa chừng, cho bấm lại.
 const GIO_KET = 5 / 60;
+const CHU_CUA_TOI = { dang: 'Đang đưa việc về danh sách của anh, anh chờ vài phút rồi xem lại.', xong: 'Việc này đã nằm trong danh sách của anh.', loi: 'Chưa đưa việc về danh sách của anh được' };
+const CHU_HOAN_TAC = { dang: 'Đang hoàn tác, anh chờ vài phút rồi xem lại.', xong: 'Việc này đã được hoàn tác.', loi: 'Chưa hoàn tác được' };
+const chuNut = (loai) => (loai === 'may_nguoi_khac' ? CHU_CUA_TOI : CHU_HOAN_TAC);
 export async function hoanTacMayLam(env, tc, id, { qua = 'web' } = {}, bayGio = new Date().toISOString()) {
+  const truoc = await env.CSDL.prepare('SELECT xu_ly_luc FROM de_xuat_tro_ly WHERE id = ?1 AND to_chuc_id = ?2').bind(id, tc).first(); // giờ nhắc cuối, để trả lại khi lỗi
   const dx = await env.CSDL.prepare(`UPDATE de_xuat_tro_ly SET trang_thai = 'dang_chay', xu_ly_luc = ?3 WHERE id = ?1 AND to_chuc_id = ?2 AND ${LA_MAY}
     AND (trang_thai = 'duyet' OR (trang_thai = 'dang_chay' AND xu_ly_luc < ?4)) RETURNING *`).bind(id, tc, bayGio, luiGio(bayGio, GIO_KET)).first();
   if (!dx) {
-    const cu = await env.CSDL.prepare(`SELECT trang_thai FROM de_xuat_tro_ly WHERE id = ?1 AND to_chuc_id = ?2 AND ${LA_MAY}`).bind(id, tc).first();
+    const cu = await env.CSDL.prepare(`SELECT loai, trang_thai FROM de_xuat_tro_ly WHERE id = ?1 AND to_chuc_id = ?2 AND ${LA_MAY}`).bind(id, tc).first();
     if (!cu) return { loi: 'Không tìm thấy việc máy đã làm này.', ma: 404 };
-    return cu.trang_thai === 'dang_chay' ? { loi: 'Đang hoàn tác, anh chờ vài phút rồi xem lại.', ma: 422 } : { loi: 'Việc này đã được hoàn tác.', ma: 409 };
+    return cu.trang_thai === 'dang_chay' ? { loi: chuNut(cu.loai).dang, ma: 422 } : { loi: chuNut(cu.loai).xong, ma: 409 };
   }
   const dat = (trangThai, chu, qua2, luc) => env.CSDL.prepare('UPDATE de_xuat_tro_ly SET trang_thai = ?3, ket_qua = ?4, xu_ly_qua = ?5, xu_ly_luc = ?6 WHERE id = ?1 AND to_chuc_id = ?2').bind(id, tc, trangThai, chu, qua2, luc).run();
-  const traLai = () => dat('duyet', null, 'may', dx.tao_luc);
+  const traLai = () => dat('duyet', null, 'may', truoc.xu_ly_luc);
   try {
     const chu = await HOAN_TAC[dx.loai](env, tc, JSON.parse(dx.du_lieu), bayGio, id);
     if (!chu) {
@@ -527,7 +542,7 @@ export async function hoanTacMayLam(env, tc, id, { qua = 'web' } = {}, bayGio = 
     return { ok: true, chu };
   } catch (e) {
     await traLai();
-    return { loi: `Chưa hoàn tác được: ${cat(String(e.message || e), 200)}`, ma: 422 };
+    return { loi: `${chuNut(dx.loai).loi}: ${cat(String(e.message || e), 200)}`, ma: 422 };
   }
 }
 
@@ -541,7 +556,7 @@ export async function dsDeXuat(env, tc, bayGio = new Date().toISOString()) {
     env.CSDL.prepare(`SELECT * FROM de_xuat_tro_ly WHERE to_chuc_id = ?1 AND trang_thai <> 'cho' AND NOT ${LA_MAY} AND COALESCE(xu_ly_luc, tao_luc) >= ?2 ORDER BY COALESCE(xu_ly_luc, tao_luc) DESC LIMIT 50`).bind(tc, tuNgay),
     // Dòng xếp dự án nhiều gấp bội: dòng gộp, dòng đóng lấy trước, còn chỗ mới tới xếp dự án.
     env.CSDL.prepare(`SELECT * FROM (SELECT id, loai, tieu_de, CASE WHEN trang_thai = 'dang_chay' AND xu_ly_luc < ?3 THEN 'duyet' ELSE trang_thai END AS trang_thai, ket_qua, tao_luc, du_lieu
-      FROM de_xuat_tro_ly WHERE to_chuc_id = ?1 AND ${LA_MAY} AND tao_luc >= ?2 ORDER BY loai = 'may_xep_du_an', id DESC LIMIT 100) ORDER BY id DESC`).bind(tc, tuNgay, luiGio(bayGio, GIO_KET)),
+      FROM de_xuat_tro_ly WHERE to_chuc_id = ?1 AND ${LA_MAY} AND NOT ${LA_NGUOI_KHAC} AND tao_luc >= ?2 ORDER BY loai = 'may_xep_du_an', id DESC LIMIT 100) ORDER BY id DESC`).bind(tc, tuNgay, luiGio(bayGio, GIO_KET)),
     env.CSDL.prepare(`SELECT id, tieu_de, xong_luc FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'xong' AND ${MAY_DONG_HEN}
       AND id IN (SELECT viec_id FROM viec_su_kien WHERE to_chuc_id = ?1 AND loai = 'dong_hen' AND luc >= ?2) ORDER BY xong_luc DESC LIMIT 50`).bind(tc, tuNgay),
   ]);
@@ -552,6 +567,16 @@ export async function dsDeXuat(env, tc, bayGio = new Date().toISOString()) {
     hen_dong: henDong.results,
     lan_quet: await docCaiDat(env, tc, 'de_xuat_quet_luc'),
   };
+}
+
+// Mục "Của người khác": lời nhờ giữa những người khác, dòng máy chưa chắc trước, rồi mới nhắc trước, tối đa 100 dòng. Đã bấm "Của tôi" thì nằm trong danh sách việc, không còn ở đây.
+export async function dsNguoiKhac(env, tc, bayGio = new Date().toISOString()) {
+  const { results } = await env.CSDL.prepare(`SELECT id, du_lieu, xu_ly_luc AS luc FROM de_xuat_tro_ly WHERE to_chuc_id = ?1 AND ${LA_NGUOI_KHAC} AND xu_ly_luc >= ?2
+    AND (trang_thai = 'duyet' OR (trang_thai = 'dang_chay' AND xu_ly_luc < ?3)) ORDER BY COALESCE(json_extract(du_lieu, '$.chua_chac'), 0) DESC, xu_ly_luc DESC, id DESC LIMIT 100`).bind(tc, luiGio(bayGio, NGAY_NGUOI_KHAC * 24), luiGio(bayGio, GIO_KET)).all();
+  return results.map((r) => {
+    const { moi, nguoi_lam, nguoi_nho, can_cu, tin_nhan_id, chua_chac } = JSON.parse(r.du_lieu);
+    return { id: r.id, tieu_de: moi.tieu_de, nguoi_lam, nguoi_nho, han_ngay: moi.han_ngay || null, gio_hen: moi.gio_hen || null, can_cu, tin_nhan_id, chua_chac: Boolean(chua_chac), luc: r.luc };
+  });
 }
 
 export async function motDeXuat(env, tc, id) {

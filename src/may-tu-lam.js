@@ -176,6 +176,9 @@ export async function docLuc(env, tc, viecId) {
 }
 const chuLuc = ([han, gio, buoi]) => (han ? [gio || { sang: 'sáng', chieu: 'chiều', ca_ngay: 'cả ngày' }[buoi], ngayNgan(han)].filter(Boolean).join(' ') : '');
 
+// Việc chưa tạo: giữ đủ để tạo được sau này.
+const gonViec = (v) => Object.fromEntries(['tieu_de', 'ghi_chu', 'han_ngay', 'gio_hen', 'buoi', 'nhom', 'uu_tien', 'han_chot'].filter((c) => v[c]).map((c) => [c, v[c]]));
+
 // trung: việc giữ lại, đọc trước khi gộp. viec: việc đáng lẽ được tạo, giữ đủ để tạo lại khi hoàn tác. Tin này làm đổi hạn, giờ hay dòng hạn chót của việc
 // giữ lại thì ghi cả giá trị trước (cu) và sau (da_doi) để hoàn tác, và nêu giờ cũ, giờ mới ở dòng báo để người dùng có căn cứ mà bấm.
 export async function ghiMayGop(env, tc, trung, viec, { nguoi, tinNhanId, duAnId, duAnCach, nguon }) {
@@ -184,11 +187,10 @@ export async function ghiMayGop(env, tc, trung, viec, { nguoi, tinNhanId, duAnId
   const daDoi = await docLuc(env, tc, trung.id);
   const [tu, sang] = [chuLuc(cu), chuLuc(daDoi)];
   const doiLuc = !sang || tu === sang ? '' : tu ? `, đổi từ ${tu} sang ${sang}` : `, đặt hạn ${sang}`;
-  const moi = Object.fromEntries(['tieu_de', 'ghi_chu', 'han_ngay', 'gio_hen', 'buoi', 'nhom', 'uu_tien', 'han_chot'].filter((c) => viec[c]).map((c) => [c, viec[c]]));
   await cauGhiMay(env, tc, {
     loai: 'may_gop', viecId: trung.id,
     tieuDe: trung.trang_thai === 'xong' ? `Không thêm việc từ tin của ${ten}, vì "${trung.tieu_de}" vừa xong` : `Gộp tin của ${ten} vào việc "${trung.tieu_de}"${doiLuc}`,
-    duLieu: { viec: trung.tieu_de, moi, tin_nhan_id: tinNhanId, du_an_id: duAnId, du_an_cach: duAnCach, nguon, ...(cu.join() === daDoi.join() ? {} : { cu, da_doi: daDoi }) },
+    duLieu: { viec: trung.tieu_de, moi: gonViec(viec), tin_nhan_id: tinNhanId, du_an_id: duAnId, du_an_cach: duAnCach, nguon, ...(cu.join() === daDoi.join() ? {} : { cu, da_doi: daDoi }) },
   }, new Date().toISOString()).run();
 }
 
@@ -206,4 +208,34 @@ export async function dongViecMay(env, tc, viec, tin, cau, dong = '') {
       .bind(viec.id, tc, `Máy đóng việc: ${loiHo}`, tin.id, luc),
     env.CSDL.prepare("UPDATE viec SET trang_thai = 'xong', xong_luc = ?3, cap_nhat_luc = ?3, ghi_chu = replace(ghi_chu, ?4, ?5) WHERE id = ?1 AND to_chuc_id = ?2 AND trang_thai = 'mo'").bind(viec.id, tc, luc, dong, dong.replace(GOI_Y_DONG, DA_DONG)),
   ]);
+}
+
+// Lời nhờ giữa những người khác: một dòng riêng, không thành việc của người dùng (mục "Của người khác", người dùng chọn 27/12/2026).
+// duLieu: { moi, nguoi_lam, nguoi_nho, can_cu, tin_nhan_id, cuoc, chua_chac... }. moi đủ để tạo việc khi bấm "Của tôi"; chua_chac: có thể là việc của người dùng
+// mà máy không hỏi (hết chỗ, hay tên gần giống việc đã hỏi, đang mở). laCu(duLieu, daNhan): dòng cũ của cùng cuộc trò chuyện nói về chính lời nhờ này; khi đó chỉ ghi ngày
+// giờ mới vào dòng cũ, không báo lại, trừ khi nay mới thành chưa chắc. Trả false khi người dùng đã nhận dòng cũ về mình: lần nhắc này cũng là việc của họ.
+export const NGAY_NGUOI_KHAC = 30;
+export const LA_NGUOI_KHAC = "loai = 'may_nguoi_khac'";
+export async function ghiMayNguoiKhac(env, tc, duLieu, laCu, luc = new Date().toISOString()) {
+  const { results } = await env.CSDL.prepare(`SELECT id, trang_thai, du_lieu FROM de_xuat_tro_ly WHERE to_chuc_id = ?1 AND ${LA_NGUOI_KHAC} AND xu_ly_luc >= ?2 AND json_extract(du_lieu, '$.cuoc') = ?3 ORDER BY id DESC`)
+    .bind(tc, new Date(Date.parse(luc) - NGAY_NGUOI_KHAC * 86400000).toISOString(), duLieu.cuoc).all();
+  const moi = gonViec(duLieu.moi);
+  const ds = results.map((r) => ({ ...r, du_lieu: JSON.parse(r.du_lieu) })).filter((r) => laCu(r.du_lieu, r.trang_thai !== 'duyet'));
+  const cu = ds.find((r) => chuanHoa(r.du_lieu.moi.tieu_de) === chuanHoa(moi.tieu_de)) || ds[0];
+  if (!cu) {
+    await env.CSDL.prepare("INSERT INTO de_xuat_tro_ly (to_chuc_id, loai, tieu_de, du_lieu, khoa, trang_thai, tao_luc, xu_ly_luc, xu_ly_qua) VALUES (?1, 'may_nguoi_khac', ?2, ?3, ?4, 'duyet', ?5, ?5, 'may')")
+      .bind(tc, `${duLieu.nguoi_lam}: ${moi.tieu_de}`, JSON.stringify({ ...duLieu, moi }), `may:nguoi_khac:${duLieu.tin_nhan_id}:${crypto.randomUUID().slice(0, 8)}`, luc).run();
+    return true;
+  }
+  if (cu.trang_thai !== 'duyet') {
+    // Nhận rồi lại bỏ việc đó là bấm nhầm: dòng trở lại mục, không thì mỗi lần người ta nhắc lại có thêm một việc.
+    const v = await env.CSDL.prepare('SELECT trang_thai FROM viec WHERE to_chuc_id = ?1 AND tin_nhan_id = ?2 AND tieu_de = ?3 ORDER BY id DESC LIMIT 1').bind(tc, cu.du_lieu.tin_nhan_id, cu.du_lieu.moi.tieu_de).first();
+    if (v?.trang_thai !== 'huy') return false;
+  }
+  // Lời sau không nêu ngày giờ nào khác thì dòng giữ giờ và câu trích của chính nó.
+  const doiLuc = ['han_ngay', 'gio_hen'].some((x) => moi[x] && moi[x] !== cu.du_lieu.moi[x]);
+  const du = { ...cu.du_lieu, chua_chac: duLieu.chua_chac, ...(doiLuc ? { moi: { ...moi, tieu_de: cu.du_lieu.moi.tieu_de } } : {}) };
+  await env.CSDL.prepare("UPDATE de_xuat_tro_ly SET du_lieu = ?3, xu_ly_luc = ?4, trang_thai = 'duyet', tao_luc = CASE WHEN ?5 THEN ?4 ELSE tao_luc END WHERE id = ?1 AND to_chuc_id = ?2 AND trang_thai = ?6")
+    .bind(cu.id, tc, JSON.stringify(du), luc, duLieu.chua_chac && !cu.du_lieu.chua_chac ? 1 : 0, cu.trang_thai).run();
+  return true;
 }

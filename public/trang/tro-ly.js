@@ -85,7 +85,7 @@ function dongLichSu(dx) {
 }
 
 // Một việc máy đã tự làm. nut: chữ của nút, rỗng khi đã hoàn tác. lam: gọi API, trả câu báo.
-function dongMayLam({ ten, phu, nut, lam }, veLai) {
+export function dongMayLam({ ten, phu, nut, lam }, veLai) {
   const bam = nut && h('button', { class: 'nut nut-phu nut-nho', type: 'button', 'aria-label': `${nut}: ${ten}`, onclick: async () => {
     bam.disabled = true;
     try { bao(await lam()); } catch (e) { bao(e.message, { loi: true }); }
