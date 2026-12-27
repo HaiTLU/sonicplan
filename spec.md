@@ -44,6 +44,7 @@ Cập nhật 13/12/2026, viết lại từ mã đang chạy. Thêm hay đổi t�
 | CN14 | Bộ nhớ theo người và việc, tìm mọi nơi, đề xuất gộp mục trùng | Điều AI suy ra không bao giờ mang nhãn lời người dùng; chưa duyệt thì không mục nào bị ẩn hay xóa; chat Telegram chỉ chủ tổ chức tìm thấy | `test/bo-nho-nguoi.test.js` |
 | CN15 | Giao việc cho Claude Code từ Telegram, trả lời bằng nút, báo kết quả | Chỉ người đã nối bot giao được; tin Zalo, thư, tin chuyển tiếp không kích hoạt được; quá trần lượt mỗi ngày thì từ chối; có lệnh dừng hết | `test/giao-claude.test.js` |
 | CN16 | Máy tự làm ba bước rồi báo: xếp dự án, gộp tin trùng, đóng việc khi người nhờ xác nhận | Mỗi việc có nút Hoàn tác, bấm hai lần chỉ chạy một lần, không ghi đè thứ người dùng đã đổi sau đó; tin ở nhóm nhiều người, câu chưa rõ, việc đã giao thì không tự đóng | `test/may-tu-lam.test.js` |
+| CN17 | Lời nhờ giữa những người khác vào mục "Của người khác", không vào danh sách việc | Chỉ ghi khi rõ ai làm và không có dấu hiệu là việc của người dùng; có dấu hiệu thì hỏi; hết chỗ hỏi, hay tên gần giống một việc đã hỏi hoặc đang mở, thì ghi kèm "Có thể là việc của bạn"; mục này không có trong bản tin sáng, nhắc việc, lịch và báo cáo; bấm Của tôi thì thành việc, bấm hai lần chỉ ra một việc; mục giữ 30 ngày | Luật đọc tin: `test/viec-nguoi-khac.test.js`. Cả luồng: `test/muc-nguoi-khac.test.js` |
 
 ## Yêu cầu phi chức năng
 
