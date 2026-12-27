@@ -508,8 +508,8 @@ export function motDong(x, toiDa) {
 const chuGon = (t) => String(t.noi_dung || '').normalize('NFC').trim();
 const DAU_CUOC_GOI = '[chat.recommended] sendBubbleMessage - Cuộc gọi';
 const laCuocGoiDi = (t) => t.nguon === 'zalo' && t.nguoi_gui === 'Tôi' && chuGon(t).startsWith(DAU_CUOC_GOI);
-// Cùng luật, cho câu SQL trên bảng tin_nhan.
-export const CUOC_GOI_DI = `COALESCE(nguon = 'zalo' AND nguoi_gui = 'Tôi' AND noi_dung LIKE '${DAU_CUOC_GOI}%', 0)`;
+// Cùng luật, cho câu SQL trên bảng tin_nhan. Dùng substr vì D1 chỉ nhận mẫu LIKE tới 50 byte.
+export const CUOC_GOI_DI = `COALESCE(nguon = 'zalo' AND nguoi_gui = 'Tôi' AND substr(noi_dung, 1, ${DAU_CUOC_GOI.length}) = '${DAU_CUOC_GOI}', 0)`;
 
 // Tin Zalo chỉ vài chữ không số, không "@" ("ok", "dạ", "được", "haha"), hay cuộc gọi đi: không thể là việc. Cả lô toàn tin loại này thì khỏi gọi AI.
 export function laTinVun(t) {
