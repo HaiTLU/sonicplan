@@ -132,13 +132,15 @@ function nguonChung(tin) {
 
 // Việc đời thường vụn vặt (ăn uống, mua nước, quà, chuyện lớp): AI hay lỡ tạo dù đã dặn, nên chặn thêm bằng code.
 // Việc có hạn thuộc dự án hoặc ưu tiên cao thì giữ lại, vì đó là việc người dùng chủ động đặt ra.
-const TU_VAN = /\b(an trua|an toi|an sang|di an|bua an|com trua|uong nuoc|tra sua|tra thach|tra dao|ca phe|cafe|mua nuoc|mua tra|mua do an|banh ngot|hoa qua|nhan hoa|ra nhan|tang qua|nuoc ngot|tra da|chai nuoc)\b/;
+// Tên có dấu thì so đúng dấu: "xác nhận hóa đơn", "hồ sơ dự án sang phòng Pháp chế" không phải "nhận hoa", "ăn sáng".
+const CHUYEN_VAT = 'ăn trưa|ăn tối|ăn sáng|đi ăn|bữa ăn|cơm trưa|uống nước|trà sữa|trà thạch|trà đào|cà phê|cafe|café|mua nước|mua trà|mua đồ ăn|bánh ngọt|hoa quả|nhận hoa|ra nhận|tặng quà|nước ngọt|trà đá|chai nước';
+const [TU_VAN, TU_VAN_KD] = [CHUYEN_VAT, CHUYEN_VAT.split('|').map(chuanHoa).join('|')].map((ds) => new RegExp(`(?:^| )(?:${ds})(?: |$)`));
 // Việc chung của nhóm (sự kiện, kinh phí, đầu mối, hưởng ứng) không phải chuyện vặt dù có trà sữa hoặc hoa trong tên.
 const VIEC_CHUNG = /\b(su kien|kinh phi|ngan sach|du toan|dau moi|hung ung|le ky niem|le khai|khai truong|khanh thanh|hoi nghi|hoi thao|workshop|ban to chuc)\b/;
 export function laViecVanVat(v) {
-  const ten = chuanHoa(v?.tieu_de);
-  if (!TU_VAN.test(ten)) return false;
-  if (VIEC_CHUNG.test(`${ten} ${chuanHoa(v?.ghi_chu)}`)) return false;
+  const kd = chuanHoa(v?.tieu_de), ten = String(v?.tieu_de || '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  if (!(ten === kd ? TU_VAN_KD : TU_VAN).test(ten)) return false;
+  if (VIEC_CHUNG.test(`${kd} ${chuanHoa(v?.ghi_chu)}`)) return false;
   return v?.uu_tien !== 'cao' && !v?.du_an;
 }
 
