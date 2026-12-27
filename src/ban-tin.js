@@ -18,7 +18,7 @@ import { khoiClaudeDem } from './giao-claude.js';
 import { khoiLich, lichHomNay } from './lich-hom-nay.js';
 import { baoToChuc, baoToChucNut } from './telegram.js';
 import { congNgay, doGiong, gioVN, ngayVN } from './tien-ich.js';
-import { demChuaCoHan, docViecMo, donViecQua, KHONG_DE_SAU, xepDeDoc } from './viec-qua-gio.js';
+import { demChuaCoHan, docViecMo, dongDoDon, donViecQua, KHONG_DE_SAU, xepDeDoc } from './viec-qua-gio.js';
 import { chonViecTre, docDaHoi, docDeSauMoi, ghiDaHoi, ghiDaLietKe, ngayNgan, tenVaHan, tinDeSau, tinViecTre, TOI_DA_HOI_TRE } from './viec-tre.js';
 
 export async function cacToChuc(env) {
@@ -152,8 +152,9 @@ async function soanBaoCaoTuan(env, tc, bayGio) {
   const hongGoiY = viecMo.filter((v) => v.hong_goi_y).slice(0, 5);
   const treNhatTruoc = viecMo.filter((v) => v.han_ngay && v.han_ngay < homNay).sort((a, b) => a.han_ngay.localeCompare(b.han_ngay));
   const [mo, qua] = [viecMo.length, treNhatTruoc.length];
+  const xongTrongTuan = `trang_thai = 'xong' AND xong_luc >= ?2 AND NOT ${dongDoDon('viec')}`;
   const [xong, tuTin, deSau, chuaCoHan] = await Promise.all([
-    dem(`trang_thai = 'xong' AND xong_luc >= ?2`, tuan),
+    dem(xongTrongTuan, tuan),
     dem(`tin_nhan_id IS NOT NULL AND tao_luc >= ?2`, tuan),
     dem(`trang_thai = 'mo' AND de_sau_luc IS NOT NULL`),
     demChuaCoHan(env, tc.id, bayGio),
@@ -180,7 +181,7 @@ async function soanBaoCaoTuan(env, tc, bayGio) {
   // Phân tích tuần do AI viết từ số liệu thật; lỗi thì báo cáo vẫn gửi phần số liệu.
   try {
     const [muon, nguoi, duAn] = await env.CSDL.batch([
-      env.CSDL.prepare(`SELECT tieu_de FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'xong' AND xong_luc >= ?2 AND han_ngay IS NOT NULL AND date(datetime(xong_luc, '+7 hours')) > han_ngay LIMIT 8`).bind(tc.id, tuan),
+      env.CSDL.prepare(`SELECT tieu_de FROM viec WHERE to_chuc_id = ?1 AND ${xongTrongTuan} AND han_ngay IS NOT NULL AND date(datetime(xong_luc, '+7 hours')) > han_ngay LIMIT 8`).bind(tc.id, tuan),
       env.CSDL.prepare(`SELECT t.nguoi_gui AS ten, COUNT(*) AS so FROM viec v JOIN tin_nhan t ON t.id = v.tin_nhan_id WHERE v.to_chuc_id = ?1 AND v.tao_luc >= ?2 AND COALESCE(t.nguoi_gui, '') <> '' GROUP BY t.nguoi_gui ORDER BY so DESC LIMIT 4`).bind(tc.id, tuan),
       env.CSDL.prepare(`SELECT tieu_de FROM ghi_nho WHERE to_chuc_id = ?1 AND loai = 'du_an' AND thay_the_boi IS NULL AND cap_nhat_luc < ?2 LIMIT 6`).bind(tc.id, tuan),
     ]);

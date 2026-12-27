@@ -4,7 +4,7 @@ import { chuanMau, MAU_HOP_LE } from './mau.js';
 import { chuanHoa, ngayVN } from './tien-ich.js';
 import { nhayCam } from './ghi-nho.js';
 import { chanLyDo } from './nhat-ky-hanh-dong.js';
-import { KHONG_DE_SAU } from './viec-qua-gio.js';
+import { dongDoDon, KHONG_DE_SAU } from './viec-qua-gio.js';
 
 export const DU_AN_TOI_DA = 30;
 
@@ -235,7 +235,7 @@ export async function dsDuAnKemSo(env, tc) {
   const { results: so2 } = await env.CSDL.prepare(
     `SELECT du_an_id,
        SUM(CASE WHEN trang_thai = 'mo' AND ${KHONG_DE_SAU} AND han_ngay IS NOT NULL AND han_ngay < ?2 THEN 1 ELSE 0 END) AS qua_han,
-       SUM(CASE WHEN trang_thai = 'xong' AND xong_luc >= ?3 THEN 1 ELSE 0 END) AS xong_7_ngay
+       SUM(CASE WHEN trang_thai = 'xong' AND xong_luc >= ?3 AND NOT ${dongDoDon('viec')} THEN 1 ELSE 0 END) AS xong_7_ngay
      FROM viec WHERE to_chuc_id = ?1 AND du_an_id IS NOT NULL GROUP BY du_an_id`,
   ).bind(tc, homNay, bayNgay).all();
   const dem = (d, ngan) => results.find((r) => r.du_an_id === d.id && r.ngan === ngan)?.so || 0;

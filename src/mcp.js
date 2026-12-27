@@ -286,7 +286,7 @@ export const CONG_CU = [
         ...TRUONG_SUA,
         de_sau: { type: 'boolean', description: 'true: cất vào Để sau (việc vẫn mở, rời các danh sách hằng ngày). false: đưa về.' },
         trang_thai: { type: 'string', enum: ['mo', 'xong', 'huy'] },
-        ly_do: { ...T, description: 'Lý do sửa hoặc hủy, tối đa 200 ký tự.' },
+        ly_do: { ...T, description: 'Lý do sửa hoặc hủy, tối đa 200 ký tự. Phiên Claude vừa làm xong việc này: mở đầu "[Claude làm xong]" kèm đường dẫn kết quả. Dọn danh sách, việc đã xong hay hết cần từ trước: mở đầu "[Sửa dữ liệu]".' },
       },
       required: ['id'],
     },

@@ -37,6 +37,19 @@ test('mỗi cuộc trò chuyện một lượt AI, tin mình gửi nằm cùng c
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM tin_nhan WHERE da_tach = 1').get().n, 4);
 });
 
+test('cuộc gọi do chính người dùng gọi đi không tới AI dù nằm chung lượt với tin thật; mọi tin của lượt vẫn ghi là đã đọc', async () => {
+  const { db, goi, env } = moiTruong();
+  const cuocGoi = (nguoi, kieu) => them(db, { nguoi, ten: 'Lan', ma: 'ca-nhan:1', noi: `[chat.recommended] sendBubbleMessage - Cuộc gọi ${kieu}` });
+  cuocGoi('Tôi', 'thoại');
+  them(db, { nguoi: 'Lan', ten: 'Lan', ma: 'ca-nhan:1', noi: 'anh gửi em báo giá nhé' });
+  cuocGoi('Lan', 'nhỡ');
+  assert.equal((await tachViecChoToChuc(env, 'tc1')).so_tin, 3);
+  assert.equal(goi.length, 1);
+  assert.match(goi[0], /báo giá[\s\S]*Cuộc gọi nhỡ/, 'người khác gọi tới thì AI vẫn đọc');
+  assert.doesNotMatch(goi[0], /Cuộc gọi thoại/);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM tin_nhan WHERE da_tach = 1').get().n, 3);
+});
+
 test('tin trước đó chỉ lấy của chính cuộc trò chuyện', async () => {
   const { db, goi, env } = moiTruong();
   them(db, { nguoi: 'Lan', ten: 'Lan', ma: 'ca-nhan:1', noi: 'anh xem giúp em hợp đồng IPSOS', daTach: 1 });
@@ -46,6 +59,19 @@ test('tin trước đó chỉ lấy của chính cuộc trò chuyện', async ()
   assert.equal(goi.length, 1);
   assert.match(goi[0], /Tin trước đó[\s\S]*hợp đồng IPSOS/);
   assert.doesNotMatch(goi[0], /chuyện khác hẳn/);
+});
+
+test('tin trước đó bỏ cuộc gọi người dùng gọi đi; cuộc gọi cũng không chiếm chỗ của tám tin gần nhất', async () => {
+  const { db, goi, env } = moiTruong();
+  const cu = (nguoi, noi) => them(db, { nguoi, ten: 'Lan', ma: 'ca-nhan:1', noi, daTach: 1 });
+  for (let i = 1; i <= 9; i++) cu('Lan', `em gửi anh bản in số ${i}`);
+  for (let i = 0; i < 45; i++) cu('Tôi', '[chat.recommended] sendBubbleMessage - Cuộc gọi thoại');
+  cu('Lan', '[chat.recommended] sendBubbleMessage - Cuộc gọi nhỡ');
+  them(db, { nguoi: 'Lan', ten: 'Lan', ma: 'ca-nhan:1', noi: 'anh đã xem chưa ạ' });
+  await tachViecChoToChuc(env, 'tc1');
+  assert.doesNotMatch(goi[0], /Cuộc gọi thoại/);
+  assert.match(goi[0], /Tin trước đó[\s\S]*Cuộc gọi nhỡ/, 'người khác gọi tới thì vẫn kèm');
+  assert.deepEqual(goi[0].match(/bản in số \d/g), [3, 4, 5, 6, 7, 8, 9].map((i) => `bản in số ${i}`));
 });
 
 // Cơ sở dữ liệu ghi giờ UTC. Đưa nguyên cho AI thì tin gửi 6 giờ sáng thứ Sáu thành 23 giờ thứ Năm, "mai" lệch một ngày.

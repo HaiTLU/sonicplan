@@ -7,7 +7,7 @@ import { docCaiDat } from '../hop-tin.js';
 import { docTichHop } from '../tich-hop.js';
 import { docThoiQuen } from '../rut-kinh-nghiem.js';
 import { KHONG_PHAI_SUA_DU_LIEU } from '../nhat-ky-hanh-dong.js';
-import { KHONG_DE_SAU } from '../viec-qua-gio.js';
+import { dongDoDon, KHONG_DE_SAU } from '../viec-qua-gio.js';
 
 export function locDuAn(url, alias = '') {
   const raw = url.searchParams.get('du_an') || 'all';
@@ -18,6 +18,7 @@ export function locDuAn(url, alias = '') {
   return { sql: ` AND ${p}du_an_id = ?`, args: [Number(raw)] };
 }
 const ngayThem = (n) => new Date(Date.parse(`${ngayVN()}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+const XONG = `trang_thai='xong' AND NOT ${dongDoDon('viec')}`; // việc đóng khi dọn dữ liệu đã xong từ trước nên không đếm
 const all = async (env, sql, args) => (await env.CSDL.prepare(sql).bind(...args).all()).results;
 
 async function core(env, tc, filter, mode = 'all') {
@@ -35,7 +36,7 @@ async function core(env, tc, filter, mode = 'all') {
       SUM(trang_thai='mo' AND ${KHONG_DE_SAU} AND han_ngay < '${today}') AS viec_qua_han,
       SUM(trang_thai='mo' AND ${KHONG_DE_SAU} AND han_ngay = '${today}') AS viec_hom_nay,
       SUM(trang_thai='mo' AND ${KHONG_DE_SAU} AND uu_tien='cao') AS viec_uu_tien,
-      SUM(trang_thai='xong' AND date(datetime(xong_luc,'+7 hours'))='${today}') AS xong_hom_nay
+      SUM(${XONG} AND date(datetime(xong_luc,'+7 hours'))='${today}') AS xong_hom_nay
       FROM viec WHERE to_chuc_id=? ${filter.sql.replaceAll('v.','')}`, args),
     all(env, `SELECT SUM(da_tach=0) AS tin_cho,SUM(da_tach=3) AS tin_loi,SUM(da_tach=2) AS dang_xu_ly,MIN(CASE WHEN da_tach IN (0,2) THEN tao_luc END) AS cu_nhat,MIN(CASE WHEN da_tach=2 THEN COALESCE(tach_luc,tao_luc) END) AS xu_ly_cu_nhat FROM tin_nhan WHERE to_chuc_id=? AND an=0`, [tc]),
     all(env, `SELECT id,tac_vu,bat_dau,ket_thuc,trang_thai,so_muc,ghi_chu FROM nhat_ky_chay WHERE to_chuc_id=? AND id IN (SELECT MAX(id) FROM nhat_ky_chay WHERE to_chuc_id=? GROUP BY tac_vu) ORDER BY id DESC`, [tc,tc]),
@@ -67,7 +68,7 @@ async function history(env, tc, filter, days) {
   const [tin,viec,xong,errors] = await Promise.all([
     group('tin_nhan','tach_luc','AND an=0 AND da_tach=1',[]),
     group('viec','tao_luc',filter.sql,filter.args),
-    group('viec','xong_luc',`AND trang_thai='xong' ${filter.sql}`,filter.args),
+    group('viec','xong_luc',`AND ${XONG} ${filter.sql}`,filter.args),
     group('nhat_ky_chay','bat_dau',"AND trang_thai='loi'",[]),
   ]);
   return { cap_nhat_luc: new Date().toISOString(), ds: Array.from({length: days},(_,i) => {
@@ -119,7 +120,7 @@ export async function xuLyDashboard(req, env, phien, url) {
     else if(kind==='loi') ds=await all(env,`SELECT id,tac_vu AS tieu_de,bat_dau AS luc,trang_thai FROM nhat_ky_chay WHERE to_chuc_id=? AND trang_thai='loi' AND bat_dau>=? AND bat_dau<? ORDER BY bat_dau DESC LIMIT 100`,[tc,start,end]);
     else {
       const field=kind==='xong'?'xong_luc':'tao_luc';
-      ds=await all(env,`SELECT id,tieu_de,han_ngay,gio_hen,trang_thai,${field} AS luc FROM viec WHERE to_chuc_id=? AND ${field}>=? AND ${field}<? ${kind==='xong'?"AND trang_thai='xong'":''} ${f.sql} ORDER BY ${field} DESC LIMIT 100`,[tc,start,end,...f.args]);
+      ds=await all(env,`SELECT id,tieu_de,han_ngay,gio_hen,trang_thai,${field} AS luc FROM viec WHERE to_chuc_id=? AND ${field}>=? AND ${field}<? ${kind==='xong'?`AND ${XONG}`:''} ${f.sql} ORDER BY ${field} DESC LIMIT 100`,[tc,start,end,...f.args]);
     }
     return json({ds});
   }

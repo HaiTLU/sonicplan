@@ -9,7 +9,7 @@ import { ghiHanhDong } from './nhat-ky-hanh-dong.js';
 import { docTichHop } from './tich-hop.js';
 import { congNgay, json, loi, ngayVN } from './tien-ich.js';
 import { themViec } from './viec.js';
-import { docViecMo, KHONG_DE_SAU, KHONG_DE_SAU_TRU_CON } from './viec-qua-gio.js';
+import { docViecMo, dongDoDon, KHONG_DE_SAU, KHONG_DE_SAU_TRU_CON } from './viec-qua-gio.js';
 import { khoangNgay, tinhChatLuongTachViec } from './danh-gia-tach-viec.js';
 
 export const DO_NANG = ['nhe', 'vua', 'nang', 'rat_nang'];
@@ -58,7 +58,7 @@ export function mucTai(tyLe) {
 
 // Tính toàn bộ chỉ số từ danh sách việc (mở và xong trong 90 ngày). Hàm thuần để kiểm thử.
 export function tinhHieuSuat(viec, homNay, duAn = [], bayGio = new Date().toISOString()) {
-  const xong = viec.filter((v) => v.trang_thai === 'xong' && v.xong_luc);
+  const xong = viec.filter((v) => v.trang_thai === 'xong' && v.xong_luc && !v.do_don); // đóng khi dọn dữ liệu: đã xong từ trước, không biết ngày thật
   const mo = viec.filter((v) => v.trang_thai === 'mo' && !v.da_dien_ra); // cuộc hẹn đã qua giờ không còn tốn giờ, cũng không phải việc trễ
   const dauTien = viec.reduce((m, v) => (v.tao_luc && ngayCua(v.tao_luc) < m ? ngayCua(v.tao_luc) : m), homNay);
   const soNgayCo = Math.max(1, Math.round((Date.parse(homNay) - Date.parse(dauTien)) / NGAY_MS) + 1);
@@ -176,7 +176,7 @@ async function docViec(env, tc) {
   const [viec, duAn] = await env.CSDL.batch([
     env.CSDL.prepare(
       `SELECT id, tieu_de, trang_thai, tao_luc, xong_luc, han_ngay, han_goc, gio_hen, do_nang, phut_uoc, do_nang_nguon, bat_dau_luc, du_an_id, nguon, viec_cha_id,
-         CASE WHEN trang_thai = 'mo' THEN ghi_chu END AS ghi_chu, do_nang_ly_do, chua_ro
+         CASE WHEN trang_thai = 'mo' THEN ghi_chu END AS ghi_chu, do_nang_ly_do, chua_ro, trang_thai = 'xong' AND ${dongDoDon('viec')} AS do_don
        FROM viec WHERE to_chuc_id = ?1 AND ((trang_thai = 'mo' AND ${KHONG_DE_SAU_TRU_CON}) OR (trang_thai = 'xong' AND xong_luc >= ?2))`,
     ).bind(tc, tu),
     env.CSDL.prepare('SELECT id, ten, mau FROM du_an WHERE to_chuc_id = ?1').bind(tc),

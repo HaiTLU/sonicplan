@@ -174,6 +174,16 @@ test('bản tổng hợp: dữ liệu đưa AI không có cuộc hẹn đã qua,
   assert.equal(JSON.parse(nhieu.ai).viecMo.length, 60, 'tối đa 60 việc');
 });
 
+test('bản tổng hợp: việc đóng khi dọn dữ liệu không kể là việc xong trong tuần', async () => {
+  const xong = { trang_thai: 'xong', xong_luc: '2026-12-13T03:00:00.000Z' };
+  const { ai } = await guiThu(H8, [
+    { ten: 'Soạn đề cương', han: '2026-12-14' },
+    { ten: 'Ký hợp đồng', cot: xong, su_kien: [['xong', '2026-12-13T03:00:00.000Z']] },
+    { ten: 'Nộp hồ sơ thầu', cot: xong, su_kien: [['xong', '2026-12-13T03:00:00.000Z', { ly_do: '[Sửa dữ liệu] Đã xong từ tháng trước' }]] },
+  ], (env, luc) => tongHopChoToChuc(env, 't', luc));
+  assert.deepEqual(JSON.parse(ai).viecXongTuan, ['Ký hợp đồng']);
+});
+
 test('báo việc mới: không báo cuộc hẹn đã qua giờ, và không để nó chiếm chỗ của việc mới khác', async () => {
   const tao = '2026-12-14T09:30:00.000Z'; // tin về muộn: tạo lúc 16:30, hẹn 14:00 cùng ngày
   const chay = async (env, luc) => { await env.CSDL.prepare("INSERT INTO cai_dat (to_chuc_id, khoa, gia_tri) VALUES ('t', 'bao_viec_luc', '2026-12-14T09:00:00.000Z')").run(); return CAC_TAC_VU['bao-viec-moi'](env, luc); };
@@ -244,4 +254,12 @@ test('tin Zalo vài chữ không số không gọi AI, tin có giờ hay có "@"
   for (const c of ['a 5h30 nhé', '@Hải gửi file', 'Gửi báo giá cho chị Lan']) assert.equal(laTinVun({ nguon: 'zalo', noi_dung: c }), false, c);
   assert.equal(laTinVun({ nguon: 'telegram', noi_dung: 'ok' }), false);
   assert.equal(laTinVun({ nguon: 'zalo', tieu_de: 'Biên bản', noi_dung: 'ok' }), false);
+});
+
+// Zalo ghi mỗi cuộc gọi thành một tin. Cuộc gọi do người dùng gọi đi thì đã gọi xong: đưa cho AI chỉ sinh ra việc "Gọi cho ...".
+test('thông báo cuộc gọi do chính người dùng gọi đi không gọi AI; người khác gọi tới, hay chữ người dùng tự viết thì vẫn đọc', async () => {
+  const { laTinVun } = await import('../src/viec.js');
+  const goi = (o) => laTinVun({ nguon: 'zalo', nguoi_gui: 'Tôi', tieu_de: 'Lan', noi_dung: '[chat.recommended] sendBubbleMessage - Cuộc gọi', ...o });
+  assert.deepEqual([goi(), goi({ noi_dung: '[chat.recommended] sendBubbleMessage - Cuộc gọi thoại' }), goi({ tieu_de: null })], [true, true, true]);
+  for (const o of [{ nguoi_gui: 'Lan' }, { nguoi_gui: 'Lan', noi_dung: '[chat.recommended] sendBubbleMessage - Cuộc gọi nhỡ' }, { noi_dung: 'Cuộc gọi lúc 3h chiều mai với chị Lan' }, { noi_dung: '[chat.recommended] https://vi-du.vn - Cuộc gọi vốn đợt 2' }, { nguon: 'gmail' }]) assert.equal(goi(o), false, JSON.stringify(o));
 });

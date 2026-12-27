@@ -7,7 +7,7 @@ import { duyetDeXuat } from '../src/de-xuat-tro-ly.js';
 import { apDungTraLoi } from '../src/hoi-y-kien.js';
 import { CONG_CU } from '../src/mcp.js';
 import { themViec } from '../src/viec.js';
-import { catDeSau, docViecMo, dongHenDaQua } from '../src/viec-qua-gio.js';
+import { catDeSau, cauCat, docViecMo, dongHenDaQua } from '../src/viec-qua-gio.js';
 
 // v: cột của bảng viec; goc: chữ của tin gốc; su_kien, hanh_dong: [loại, lúc, lý do hoặc nguồn].
 function moiTruong(...ds) {
@@ -341,4 +341,53 @@ test('có tin nhắc tới việc trong Để sau thì việc trở lại danh s
   const m = moiTruong(nop({ de_sau_luc: DEM, to_chuc_id: 't2' }));
   m.db.exec("INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, luc) VALUES ('t', 1, 'tin_trung', 'x')");
   assert.equal(m.doc('de_sau_luc', 1), DEM);
+});
+
+// Việc chưa có hạn (PM chọn 27/12/2026): 30 ngày không ai động tới thì vào Để sau. Lượt dọn 22/12 nên mốc 30 ngày là 22/11.
+const [TRUOC_MOC, SAU_MOC] = [vn('2026-11-21', '10:00'), vn('2026-11-23', '10:00')];
+const khongHan = (o = {}) => nop({ han_ngay: null, tao_luc: TRUOC_MOC, ...o });
+
+test('việc chưa có hạn: 31 ngày không ai động tới thì vào Để sau, 29 ngày thì chưa; vẫn mở, ghi lịch sử', async () => {
+  const m = moiTruong(khongHan(), khongHan({ tao_luc: SAU_MOC }), khongHan({ trang_thai: 'xong' }), khongHan({ to_chuc_id: 't2' }));
+  assert.equal(await catDeSau(m.env, 't', DEM), 1);
+  assert.deepEqual([1, 2, 3, 4].map((id) => m.doc('de_sau_luc', id)), [DEM, null, null, null]);
+  assert.deepEqual([m.doc('trang_thai', 1), m.doc('han_ngay', 1)], ['mo', null]);
+  assert.deepEqual(m.db.prepare('SELECT viec_id, loai FROM viec_su_kien').all().map((r) => ({ ...r })), [{ viec_id: 1, loai: 'de_sau' }]);
+});
+
+test('việc chưa có hạn không bị cất khi trong 30 ngày có người mở xem, bấm, sửa hay có tin nhắc; việc có sao, việc đang làm, việc giao còn hẹn hỏi cũng vậy', async () => {
+  const giu = [
+    khongHan({ sao: 1 }), khongHan({ bat_dau_luc: SAU_MOC }), khongHan({ giao_cho: 'Lan', hoi_lai_ngay: '2026-12-25' }),
+    khongHan({ hanh_dong: [['web', SAU_MOC]] }), khongHan({ hanh_dong: [['telegram', SAU_MOC]] }), khongHan({ su_kien: [['tin_trung', SAU_MOC]] }), khongHan({ su_kien: [['dua_ve', SAU_MOC]] }),
+  ];
+  const cat = [khongHan({ hanh_dong: [['web', TRUOC_MOC], ['web', SAU_MOC, '[Sửa dữ liệu] Chuyển dự án']] }), khongHan({ su_kien: [['doi_du_an', SAU_MOC, '[Sửa dữ liệu] Chuyển dự án']] })];
+  const m = moiTruong(...giu, ...cat);
+  assert.equal(await catDeSau(m.env, 't', DEM), cat.length);
+  assert.deepEqual(m.db.prepare('SELECT id FROM viec WHERE de_sau_luc IS NOT NULL ORDER BY id').all().map((r) => r.id), cat.map((_, i) => giu.length + i + 1));
+});
+
+test('việc chưa có hạn: việc con theo việc cha, còn việc cha thì chờ việc con có hạn hoặc mới thêm', async () => {
+  const con = (cha, o) => khongHan({ viec_cha_id: cha, ...o });
+  const m = moiTruong(
+    khongHan(), con(1), // 1, 2: cả hai đều để lâu: cha đi trước, lượt sau con theo
+    khongHan(), con(3, { han_ngay: '2027-01-10' }), // 3, 4: con còn hạn phía trước
+    khongHan(), con(5, { tao_luc: SAU_MOC }), // 5, 6: con mới thêm
+    khongHan({ sao: 1 }), con(7), // 7, 8: cha còn trong danh sách hằng ngày
+    khongHan({ trang_thai: 'xong' }), con(9), // 9, 10: cha đã đóng mà còn sót việc con
+    khongHan(), con(11, { han_ngay: '2027-01-10', trang_thai: 'xong' }), // 11, 12: việc con có hạn đã xong
+    khongHan(), con(13, { han_ngay: '2027-01-10', de_sau_luc: CU }), // 13, 14: việc con có hạn đang ở Để sau
+  );
+  const daCat = () => m.db.prepare('SELECT id FROM viec WHERE de_sau_luc IS NOT NULL ORDER BY id').all().map((r) => r.id);
+  await catDeSau(m.env, 't', DEM);
+  assert.deepEqual(daCat(), [1, 10, 11, 13, 14]);
+  await catDeSau(m.env, 't', vn('2026-12-23', '08:00'));
+  assert.deepEqual(daCat(), [1, 2, 10, 11, 13, 14]);
+});
+
+test('việc vừa được đóng hay cất xong đúng lúc máy đang dọn thì câu cất không ghi gì thêm', async () => {
+  const m = moiTruong(khongHan({ trang_thai: 'xong' }), khongHan({ trang_thai: 'huy' }), khongHan({ de_sau_luc: CU }), khongHan());
+  for (const id of [1, 2, 3, 4]) await m.env.CSDL.batch(cauCat(m.env, 't', id, DEM));
+  await m.env.CSDL.batch(cauCat(m.env, 't2', 4, vn('2026-12-23', '08:00')));
+  assert.deepEqual([1, 2, 3, 4].map((id) => m.doc('de_sau_luc', id)), [null, null, CU, DEM]);
+  assert.deepEqual(m.db.prepare("SELECT viec_id FROM viec_su_kien WHERE loai = 'de_sau'").all().map((r) => r.viec_id), [4]);
 });

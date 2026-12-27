@@ -15,7 +15,8 @@ import { dongBoKho } from './kho.js';
 import { quetHop } from './ghi-am-hop.js';
 import { nhacViec } from './nhac-viec.js';
 import { LA_MAY, TACH_TU_GOP, VI_SAO_DU_AN } from './may-tu-lam.js';
-import { bamNutDuocChua, baoToChuc, baoToChucNut } from './telegram.js';
+import { khongPhaiSuaDuLieu } from './nhat-ky-hanh-dong.js';
+import { bamNutDuocChua, baoToChuc, baoToChucNut, nutChonNgay } from './telegram.js';
 import { docTichHop } from './tich-hop.js';
 import { bam, cat, congNgay, gioVN, ngayVN } from './tien-ich.js';
 import { CO_NGHI_TRUNG, tachViecChoToChuc } from './viec.js';
@@ -31,8 +32,9 @@ export function dongViecMoi(v) {
   return `- ${v.tieu_de}${han}${nhom ? `: ${NHOM_NGAN[nhom]}` : ''}${buoc ? `. Bước tiếp: ${cat(buoc, 120)}` : ''}`;
 }
 
-// Tin báo mỗi giờ: việc mới, rồi việc máy đã tự gộp, tự đóng. Dự án máy xếp nằm ngay ở dòng của việc mới. Mỗi việc máy làm có một nút Hoàn tác mang số của
-// dòng đó; cả lượt không có nút nào thì dòng mở đầu bằng gạch. Tối đa 10 dòng một tin, số chạy liền sang tin sau. Trả [{ chu, nut, ma }], ma là mã các dòng
+// Tin báo mỗi giờ: việc mới, rồi việc máy đã tự gộp, tự đóng. Dự án máy xếp nằm ngay ở dòng của việc mới. Việc mới chưa có ngày thì có một hàng nút chọn ngày
+// (người dùng chọn 27/12/2026), trừ việc con: việc con theo việc cha. Mỗi việc máy làm có một nút Hoàn tác. Nút mang số của dòng; cả lượt không có nút nào
+// thì dòng mở đầu bằng gạch. Tối đa 10 dòng một tin, số chạy liền sang tin sau. Trả [{ chu, nut, ma }], ma là mã các dòng
 // trong tin, để lượt sau không gửi lại dòng đã tới nơi.
 const HOAN_TAC_LA = { may_xep_du_an: 'gỡ việc khỏi dự án', may_gop: 'tách thành việc riêng', may_dong: 'mở lại việc' };
 export function tinViecMoi(dau, viec, may) {
@@ -41,11 +43,11 @@ export function tinViecMoi(dau, viec, may) {
     ...viec.map((v) => {
       const m = xep.get(`${v.id}:${v.du_an_id}`);
       const co = v.nghi_trung?.replace(/ #\d+/, '').replace(/ \(giống \d+%\)$/, '');
-      return { khoi: dau, ma: `v${v.id}`, m, chu: [dongViecMoi(v).slice(2), m && `Dự án ${m.du_lieu.du_an} (${VI_SAO_DU_AN[m.du_lieu.cach]})`, co].filter(Boolean).join('. ') };
+      return { khoi: dau, ma: `v${v.id}`, m, hoiNgay: !v.han_ngay && !v.viec_cha_id && v.id, chu: [dongViecMoi(v).slice(2), m && `Dự án ${m.du_lieu.du_an} (${VI_SAO_DU_AN[m.du_lieu.cach]})`, co].filter(Boolean).join('. ') };
     }),
     ...may.filter((m) => m.loai !== 'may_xep_du_an').map((m) => ({ khoi: 'Máy đã tự làm:', ma: `m${m.id}`, m, chu: m.tieu_de })),
   ].map((d, i) => ({ ...d, so: i + 1 }));
-  const coNut = dong.some((d) => d.m);
+  const coNut = dong.some((d) => d.m || d.hoiNgay);
   const tin = [];
   for (const d of dong) {
     let t = tin.at(-1);
@@ -58,9 +60,14 @@ export function tinViecMoi(dau, viec, may) {
   return tin.map((t) => {
     const nut = t.dong.filter((d) => d.m).map((d) => ({ text: `Hoàn tác ${d.so}`, callback_data: `dx:${d.m.id}:ht` }));
     const la = Object.keys(HOAN_TAC_LA).filter((loai) => t.dong.some((d) => d.m?.loai === loai)).map((loai) => HOAN_TAC_LA[loai]);
+    const chonNgay = t.dong.filter((d) => d.hoiNgay).map((d) => nutChonNgay(d.hoiNgay, d.so));
+    const chuThich = [
+      la.length && `Bấm Hoàn tác để ${la.join(', ').replace(/, (?=[^,]*$)/, ' hoặc ')}.`,
+      chonNgay.length && 'Việc chưa có ngày: bấm nút cùng số để chọn. Không bấm thì việc nằm lại.',
+    ].filter(Boolean).join('\n');
     return {
-      chu: la.length ? `${t.chu}\n\nBấm Hoàn tác để ${la.join(', ').replace(/, (?=[^,]*$)/, ' hoặc ')}.` : t.chu,
-      nut: Array.from({ length: Math.ceil(nut.length / 3) }, (_, i) => nut.slice(i * 3, i * 3 + 3)),
+      chu: chuThich ? `${t.chu}\n\n${chuThich}` : t.chu,
+      nut: [...chonNgay, ...Array.from({ length: Math.ceil(nut.length / 3) }, (_, i) => nut.slice(i * 3, i * 3 + 3))],
       ma: t.dong.map((d) => d.ma),
     };
   });
@@ -334,6 +341,14 @@ export const CAC_TAC_VU = {
       const truoc = cu ? await cu.json().catch(() => null) : null;
       if (Array.isArray(truoc)) {
         const con = new Set(results.map((v) => v.id));
+        // Việc người dùng tự bấm Bỏ trên Telegram, hay hủy khi dọn dữ liệu, là mất có chủ ý nên không đếm. Việc hủy trên web không kèm nhãn thì vẫn đếm, vì
+        // lệnh sửa qua MCP cũng ghi y như vậy.
+        const { results: chuY } = await env.CSDL.prepare(
+          `SELECT v.id FROM viec v WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'huy' AND v.id IN (SELECT value FROM json_each(?2)) AND (
+             SELECT h.loai = 'nut_bo' OR (h.loai = 'web_huy' AND NOT (${khongPhaiSuaDuLieu('h')})) FROM nhat_ky_hanh_dong h WHERE h.to_chuc_id = v.to_chuc_id AND h.viec_id = v.id
+               AND h.loai IN ('nut_bo', 'web_huy', 'nut_xong', 'web_xong', 'nut_mo_lai', 'web_mo_lai') ORDER BY h.id DESC LIMIT 1)`,
+        ).bind(tc.id, JSON.stringify(truoc.map((v) => v.id))).all();
+        for (const v of chuY) con.add(v.id);
         const mat = truoc.filter((v) => !con.has(v.id));
         const matMo = mat.filter((v) => v.trang_thai === 'mo');
         if (mat.length >= lg.nguong.mat_viec || matMo.length >= lg.nguong.mat_viec_mo) {

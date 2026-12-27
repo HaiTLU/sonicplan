@@ -1,6 +1,6 @@
 # Kế hoạch: sửa cách sắp lịch và xếp dự án
 
-PM duyệt ngày 26/12/2026. Bản cũ (Hệ thống rút kinh nghiệm) nằm trong lịch sử git. Tệp này không ghi tên người, tên việc thật vì kho công khai.
+PM duyệt ngày 26/12/2026, đợt 2 (phần 5 và 6) ngày 27/12/2026. Bản cũ (Hệ thống rút kinh nghiệm) nằm trong lịch sử git. Tệp này không ghi tên người, tên việc thật vì kho công khai.
 
 ## Vì sao làm
 
@@ -13,7 +13,11 @@ Mỗi đêm lúc 23:00 máy đổi hạn của mọi việc chưa xong sang ngà
 3. Trễ quá 7 ngày mà không ai động tới: vào mục Để sau, không tính là xong. Thứ Hai liệt kê một lượt.
 4. Máy được tự làm rồi báo kèm nút Hoàn tác, chỉ ba bước: xếp dự án khi chắc, gộp việc trùng rõ, đóng việc khi chính người nhờ xác nhận đã xong.
 
-## Bốn phần, mỗi phần một PR
+5. Việc mới chưa có ngày: hỏi ngay trong tin báo mỗi giờ, nút Mai, Tuần sau, Để sau, Bỏ. Không bấm thì việc nằm lại; 30 ngày không ai động tới thì vào Để sau.
+6. Lời nhờ giữa những người khác: ghi kèm tên người làm vào một mục riêng, không vào danh sách hằng ngày; bấm một nút thì thành việc của người dùng.
+7. Phiên Claude làm xong một việc thì tự ghi xong kèm đường dẫn kết quả.
+
+## Sáu phần, mỗi phần một PR
 
 - [x] **Phần 1, nhánh `claude/sap-lich-1-dung-doi` (PR 229).**
   - [x] Bỏ bước đổi hạn và tự ghi xong lúc 23:00 (commit riêng, đứng đầu).
@@ -42,14 +46,21 @@ Mỗi đêm lúc 23:00 máy đổi hạn của mọi việc chưa xong sang ngà
   - [x] Phản biện (ba người đọc), sửa các lỗi bị trả về; một người đọc riêng phần vá: duyệt.
   - [x] Một người đọc bản gộp với phần 2: duyệt.
   - [x] Biên nhận, gộp 20:58 ngày 26/12; bản chạy thật trả lời đúng.
-- [ ] **Phần 4, nhánh `claude/sap-lich-4-du-an`, migration 0062.** Ngừng dự án; xếp dự án theo cuộc trò chuyện; ba bước máy tự làm.
+- [x] **Phần 4, nhánh `claude/sap-lich-4-du-an` (PR 232), migration 0062.** Ngừng dự án; xếp dự án theo cuộc trò chuyện; ba bước máy tự làm.
   - [x] Dự án của việc mới lấy theo tên nêu trong tin, rồi dự án của cuộc trò chuyện, tên nhóm hoặc người gửi, cuối cùng mới tới AI.
   - [x] Ngừng dự án: không nhận việc mới, giữ việc cũ và lịch sử; MCP có công cụ tạo và sửa dự án.
   - [x] Ba bước máy tự làm rồi báo kèm nút Hoàn tác: xếp dự án, gộp tin trùng, đóng việc khi người nhờ xác nhận.
   - [x] Trang Trợ lý có danh sách máy đã làm; kiểm nền sáng, nền tối, cỡ điện thoại.
   - [x] Phản biện (ba người đọc): tám lỗi chặn, đã sửa kèm bài thử; hai người kiểm phần sửa: duyệt.
   - [x] Một người đọc bản gộp với phần 3: duyệt. Phần sửa các góp ý nhỏ bị một người đọc khác trả về vì đóng nhầm việc; đã tách bước đếm và bước đóng, bỏ hai chỗ vá, một người đọc lại.
-  - [ ] Biên nhận, gộp, kiểm trên bản chạy thật.
+  - [x] Biên nhận, gộp 21:12 ngày 26/12; bản chạy thật trả lời đúng. Dự án, từ khóa và việc cũ đã xếp lại qua MCP trưa 27/12.
+- [ ] **Phần 5, nhánh `claude/sap-lich-5-chua-co-ngay`, không migration.** Hỏi ngày cho việc mới; việc chưa có hạn để lâu thì vào Để sau.
+  - [x] Tin báo mỗi giờ có hàng nút chọn ngày; bấm một nút không làm mất nút của dòng khác.
+  - [x] Việc chưa có hạn 30 ngày không ai động tới thì vào Để sau; danh sách sáng thứ Hai tối đa 30 việc.
+  - [x] Nhãn "[Claude làm xong]"; việc đóng bằng nhãn không nhận tin mới; việc đóng khi dọn dữ liệu không tính vào số đã xong.
+  - [x] Phản biện: ba người đọc, rồi ba lượt đọc phần sửa. Hai lượt giữa trả về ba lỗi, đã sửa kèm bài thử; lượt cuối duyệt.
+  - [ ] Gộp, kiểm trên bản chạy thật: tin mỗi giờ có nút chọn ngày, lượt dọn 23h, danh sách sáng thứ Hai.
+- [ ] **Phần 6, nhánh `claude/sap-lich-6-viec-nguoi-khac`, không migration.** Mục "Của người khác" cho lời nhờ giữa những người khác.
 
 ## Cách làm mỗi phần
 

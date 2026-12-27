@@ -10,15 +10,20 @@ export const LOAI_MO_XEM = 'web_mo_viec';
 // nên mọi chỗ học từ lịch sử phải bỏ qua. Câu SQL nhận tên bảng (viec_su_kien hoặc nhat_ky_hanh_dong) đang dùng trong truy vấn.
 const NHAN_SUA_DU_LIEU = '[Sửa dữ liệu]';
 export const laSuaDuLieu = (lyDo) => String(lyDo || '').startsWith(NHAN_SUA_DU_LIEU);
+// Phiên Claude làm xong một việc thì tự ghi xong kèm nhãn này và đường dẫn kết quả. Việc xong thật nên mọi số liệu vẫn tính.
+const NHAN_CLAUDE_XONG = '[Claude làm xong]';
+const nhanCua = (s) => [NHAN_SUA_DU_LIEU, NHAN_CLAUDE_XONG].find((n) => s.toLowerCase().startsWith(n.toLowerCase()));
 // Chữ có dấu rời hay viết hoa khác đi thì đưa nhãn về đúng một cách viết, vì câu SQL so từng ký tự.
 export const chuanLyDo = (lyDo) => {
   const s = lyDo && String(lyDo).normalize('NFC');
-  return s && s.toLowerCase().startsWith(NHAN_SUA_DU_LIEU.toLowerCase()) ? NHAN_SUA_DU_LIEU + s.slice(NHAN_SUA_DU_LIEU.length) : s;
+  const nhan = s && nhanCua(s);
+  return nhan ? nhan + s.slice(nhan.length) : s;
 };
 export const khongPhaiSuaDuLieu = (bang) => `COALESCE(${bang}.ly_do, '') NOT LIKE '${NHAN_SUA_DU_LIEU}%'`;
 export const KHONG_PHAI_SUA_DU_LIEU = khongPhaiSuaDuLieu('e');
-// Lý do có chữ nhạy cảm thì thay bằng dấu chặn, nhưng giữ nhãn dọn dữ liệu, nếu không lần dọn lại bị học như người dùng sửa.
-export const chanLyDo = (lyDo) => (laSuaDuLieu(lyDo) ? `${NHAN_SUA_DU_LIEU} [đã chặn]` : '[đã chặn]');
+export const khongCoNhan = (bang) => `${khongPhaiSuaDuLieu(bang)} AND COALESCE(${bang}.ly_do, '') NOT LIKE '${NHAN_CLAUDE_XONG}%'`;
+// Lý do có chữ nhạy cảm thì thay bằng dấu chặn, nhưng giữ nhãn, nếu không lần dọn lại bị học như người dùng sửa.
+export const chanLyDo = (lyDo) => [nhanCua(String(lyDo)), '[đã chặn]'].filter(Boolean).join(' ');
 
 const cat = (v) => (v == null || v === '' ? null : String(v).slice(0, TOI_DA_CHU));
 

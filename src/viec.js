@@ -16,7 +16,7 @@ import { chonDuAn, docDuAn, ghiSuKien } from './du-an.js';
 import { moTaViec, taoThongBao } from './thong-bao.js';
 import { TOI_DA_MOI_LUOT as TOI_DA_HOI, taoCauHoi, taoCauHoiThem } from './hoi-y-kien.js';
 import { cauXacNhan, chiLichSu, chuaChac, DANG_GOP, dongViecMay, ghiMayGop, ghiMayXepDuAn, GOI_Y_DONG, hopTenViec, MAY_DA_DONG, nguoiNhanKhac } from './may-tu-lam.js';
-import { boGhiHanChot, COT_HEN, coTheLaHen, docViecMo, GHI_HAN_CHOT, ghiHanChot, henDaQua, laCuocHen, laHanChot, laHen, TU_VIEC } from './viec-qua-gio.js';
+import { boGhiHanChot, COT_HEN, coTheLaHen, docViecMo, dongCoNhan, GHI_HAN_CHOT, ghiHanChot, henDaQua, laCuocHen, laHanChot, laHen, TU_VIEC } from './viec-qua-gio.js';
 
 // Tiêu đề giống từ 80% với một việc đang mở trong 60 ngày (hoặc vừa xong 3 ngày) thì coi là trùng.
 export const NGUONG_TRUNG = 0.8;
@@ -34,7 +34,7 @@ export async function tinTruocChoLo(env, toChucId, tin, khoa) {
   if (!ids.length || !khoa) return [];
   const { results } = await env.CSDL.prepare(
     `SELECT nguon, nguoi_gui, nhom, tieu_de, noi_dung, thoi_diem FROM tin_nhan
-     WHERE to_chuc_id = ?1 AND da_tach = 1 AND an = 0 AND id < ?2 AND tao_luc >= ?3 AND (${KHOA_HOI_THOAI}) = ?4 ORDER BY id DESC LIMIT 8`,
+     WHERE to_chuc_id = ?1 AND da_tach = 1 AND an = 0 AND id < ?2 AND tao_luc >= ?3 AND (${KHOA_HOI_THOAI}) = ?4 AND NOT ${CUOC_GOI_DI} ORDER BY id DESC LIMIT 8`,
   ).bind(toChucId, Math.min(...ids), new Date(Date.now() - 3 * 86400000).toISOString(), khoa).all();
   return results.reverse().map((t) => ({ noi_dung: chuMoi(t), thoi_diem: t.thoi_diem, dong: `[${lucVN(t.thoi_diem)}${t.nhom ? ` nhóm "${t.nhom}"` : ''} từ ${t.nguoi_gui || 'không rõ'}] ${t.tieu_de ? `${t.tieu_de}: ` : ''}${String(t.noi_dung || '').replace(/\s+/g, ' ').slice(0, 300)}` }));
 }
@@ -239,12 +239,14 @@ export function timNghiTrung(tieuDe, cacViec, cungNguon = null, duAnId = null) {
   return tot ? { ...tot, diem: diemTot } : null;
 }
 
-// Việc đang mở trong 60 ngày và việc vừa xong 3 ngày (results), kèm khóa nguồn của tin đang xét, để so trùng. lanTruoc: thêm việc xong trong 35 ngày,
-// đủ cho cuộc họp hằng tháng, chỉ để nhận ra tin nói về lần sau của cuộc nào. Việc máy vừa đóng theo câu xác nhận không để so trùng: tin tới sau đó hay là
-// báo thiếu, xin gửi lại, bỏ đi là mất hẳn lời nhờ. Người dùng tự bấm xong thì tin sau là lời nhắc lại.
+// Việc v do máy đóng theo câu xác nhận, do phiên Claude làm xong hay đóng lúc dọn dữ liệu (?1: tổ chức). Tin tới sau đó hay là báo thiếu, xin gửi lại, nên
+// không coi là trùng: bỏ đi là mất hẳn lời nhờ. Người dùng tự bấm xong thì tin sau là lời nhắc lại.
+const KHONG_TU_BAM_XONG = `(${MAY_DA_DONG} OR ${dongCoNhan('v')})`;
+// Việc đang mở trong 60 ngày và việc người dùng vừa bấm xong 3 ngày (results), kèm khóa nguồn của tin đang xét, để so trùng. lanTruoc: thêm việc xong trong
+// 35 ngày, đủ cho cuộc họp hằng tháng, chỉ để nhận ra tin nói về lần sau của cuộc nào.
 async function docUngVienTrung(env, toChucId, tinNhanId) {
   const { results: lanTruoc } = await env.CSDL.prepare(
-    `SELECT ${COT_HEN}, v.trang_thai, v.du_an_id, v.sao, v.xong_luc, v.tin_nhan_id, ${MAY_DA_DONG} AS may_dong, COALESCE(NULLIF(t.nhom, ''), NULLIF(t.tieu_de, ''), t.nguoi_gui) AS nguon_khoa
+    `SELECT ${COT_HEN}, v.trang_thai, v.du_an_id, v.sao, v.xong_luc, v.tin_nhan_id, ${KHONG_TU_BAM_XONG} AS khong_tu_bam, COALESCE(NULLIF(t.nhom, ''), NULLIF(t.tieu_de, ''), t.nguoi_gui) AS nguon_khoa
      FROM ${TU_VIEC}
      WHERE v.to_chuc_id = ?1 AND ((v.trang_thai = 'mo' AND v.tao_luc >= ?2) OR (v.trang_thai = 'xong' AND v.xong_luc >= ?3))`,
   ).bind(toChucId, new Date(Date.now() - 60 * 86400000).toISOString(), new Date(Date.now() - 35 * 86400000).toISOString()).all();
@@ -252,7 +254,7 @@ async function docUngVienTrung(env, toChucId, tinNhanId) {
   const tinGoc = tinNhanId
     ? await env.CSDL.prepare(`SELECT COALESCE(NULLIF(nhom, ''), NULLIF(tieu_de, ''), nguoi_gui) AS k, thoi_diem, nguoi_gui FROM tin_nhan WHERE id = ?1 AND to_chuc_id = ?2`).bind(tinNhanId, toChucId).first()
     : { thoi_diem: new Date().toISOString() };
-  return { results: lanTruoc.filter((v) => v.trang_thai === 'mo' || (v.xong_luc >= baNgay && !v.may_dong)), lanTruoc, cungNguon: tinGoc?.k || null, guiLuc: Date.parse(tinGoc?.thoi_diem) ? tinGoc.thoi_diem : null, nguoi: tinGoc?.nguoi_gui || null };
+  return { results: lanTruoc.filter((v) => v.trang_thai === 'mo' || (v.xong_luc >= baNgay && !v.khong_tu_bam)), lanTruoc, cungNguon: tinGoc?.k || null, guiLuc: Date.parse(tinGoc?.thoi_diem) ? tinGoc.thoi_diem : null, nguoi: tinGoc?.nguoi_gui || null };
 }
 
 // Cho việc thêm tay: chỉ cảnh báo, không chặn. Trả danh sách tối đa 3 việc đang mở giống từ 0,55 (cùng dự án hoặc thiếu dự án).
@@ -502,10 +504,19 @@ export function motDong(x, toiDa) {
   return cat(g, toiDa);
 }
 
-// Tin Zalo chỉ vài chữ không số, không "@" ("ok", "dạ", "được", "haha"): không thể là việc. Cả lô toàn tin loại này thì khỏi gọi AI.
+// Thông báo Zalo về cuộc gọi chính người dùng vừa gọi đi: đã gọi rồi, đưa cho AI chỉ sinh ra việc "Gọi cho ...".
+const chuGon = (t) => String(t.noi_dung || '').normalize('NFC').trim();
+const DAU_CUOC_GOI = '[chat.recommended] sendBubbleMessage - Cuộc gọi';
+const laCuocGoiDi = (t) => t.nguon === 'zalo' && t.nguoi_gui === 'Tôi' && chuGon(t).startsWith(DAU_CUOC_GOI);
+// Cùng luật, cho câu SQL trên bảng tin_nhan. Dùng substr vì D1 chỉ nhận mẫu LIKE tới 50 byte.
+export const CUOC_GOI_DI = `COALESCE(nguon = 'zalo' AND nguoi_gui = 'Tôi' AND substr(noi_dung, 1, ${DAU_CUOC_GOI.length}) = '${DAU_CUOC_GOI}', 0)`;
+
+// Tin Zalo chỉ vài chữ không số, không "@" ("ok", "dạ", "được", "haha"), hay cuộc gọi đi: không thể là việc. Cả lô toàn tin loại này thì khỏi gọi AI.
 export function laTinVun(t) {
-  if (t?.nguon !== 'zalo' || t.tieu_de) return false;
-  const chu = String(t.noi_dung || '').trim();
+  if (t?.nguon !== 'zalo') return false;
+  if (laCuocGoiDi(t)) return true;
+  const chu = chuGon(t);
+  if (t.tieu_de) return false;
   if (/[\d@]/.test(chu)) return false;
   return (chu.match(/\p{L}/gu) || []).length <= 5;
 }
@@ -520,10 +531,10 @@ async function chayLoTin(env, toChucId, tin, bayGio, khoa = null) {
     `SELECT n.ten FROM thanh_vien v JOIN nguoi_dung n ON n.id = v.nguoi_dung_id WHERE v.to_chuc_id = ?1 AND v.vai_tro = 'chu' LIMIT 1`,
   ).bind(toChucId).first();
 
-  // Việc vừa xong 3 ngày qua (việc đang mở nằm ở viecMo bên dưới), đưa cho AI để khỏi trích lại việc đã có. Trừ việc máy vừa đóng (xem docUngVienTrung).
+  // Việc vừa xong 3 ngày qua (việc đang mở nằm ở viecMo bên dưới), đưa cho AI để khỏi trích lại việc đã có. Trừ việc người dùng không tự bấm xong.
   const { results: daCoDong } = await env.CSDL.prepare(
     `SELECT v.tieu_de, v.han_ngay, v.trang_thai FROM viec v
-     WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'xong' AND v.xong_luc >= ?2 AND NOT ${MAY_DA_DONG} ORDER BY v.id DESC LIMIT 30`,
+     WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'xong' AND v.xong_luc >= ?2 AND NOT ${KHONG_TU_BAM_XONG} ORDER BY v.id DESC LIMIT 30`,
   ).bind(toChucId, new Date(Date.now() - 3 * 86400000).toISOString()).all();
   const daCo = daCoDong.map((v) => `${v.trang_thai === 'xong' ? '[đã xong] ' : ''}${v.tieu_de}${v.han_ngay ? ` (hạn ${v.han_ngay})` : ''}`);
 
@@ -720,7 +731,7 @@ export async function tachViecChoToChuc(env, toChucId) {
       continue;
     }
 
-    const { soViec, soLienKet, soCauHoi, viec, soAi, duPhong } = await chayLoTin(env, toChucId, tin, bayGio, dau.khoa);
+    const { soViec, soLienKet, soCauHoi, viec, soAi, duPhong } = await chayLoTin(env, toChucId, tin.filter((t) => !laCuocGoiDi(t)), bayGio, dau.khoa);
     await env.CSDL.prepare(
       `UPDATE tin_nhan SET da_tach = 1 WHERE to_chuc_id = ?1 AND da_tach = 2 AND id IN (${tin.map((_, j) => `?${j + 2}`).join(',')})`,
     ).bind(toChucId, ...tin.map((t) => t.id)).run();

@@ -1,8 +1,9 @@
 // Đo AI tách việc đúng hay sai từ chính thao tác của người dùng, không tốn thêm hạn mức AI (kế hoạch Đợt 3, 15/10/2026).
 // Việc AI tách = nguồn khác "tay". Mỗi lần người dùng hủy, đổi nhóm, đổi dự án, sửa hạn là một lần AI làm chưa đúng.
-// Sự kiện lấy từ viec_su_kien (huy, doi_nhom, doi_du_an, sua_han) mà src/api/viec.js ghi lúc người dùng sửa việc.
+// Sự kiện lấy từ viec_su_kien (huy, doi_nhom, doi_du_an, sua_han) mà src/api/viec.js ghi lúc người dùng sửa việc; doi_han là hạn chọn bằng nút Telegram.
 
 import { laSuaDuLieu } from './nhat-ky-hanh-dong.js';
+import { CUOC_GOI_DI } from './viec.js';
 
 export const NGUONG_TACH_VIEC = { dung_viec: 0.9, dung_nguoi: 0.85, dung_du_an: 0.85, dung_han: 0.85, claude_dat: 0.7 };
 const TOI_THIEU_MAU = 5; // dưới số này chưa đủ dữ liệu để kết luận
@@ -18,8 +19,12 @@ export async function tinhChatLuongTachViec(env, tc, { tu, den }) {
   ).bind(tc, tu, den).all();
   const { results: sk } = await env.CSDL.prepare(
     `SELECT e.viec_id, e.loai, e.noi_dung, e.luc, e.ly_do, v.tao_luc FROM viec_su_kien e JOIN viec v ON v.id = e.viec_id
-     WHERE v.to_chuc_id = ?1 AND COALESCE(v.nguon, 'tay') <> 'tay' AND v.tao_luc >= ?2 AND v.tao_luc < ?3 AND e.loai IN ('huy', 'doi_nhom', 'doi_du_an', 'sua_han')`,
+     WHERE v.to_chuc_id = ?1 AND COALESCE(v.nguon, 'tay') <> 'tay' AND v.tao_luc >= ?2 AND v.tao_luc < ?3 AND e.loai IN ('huy', 'doi_nhom', 'doi_du_an', 'sua_han', 'doi_han') ORDER BY e.id`,
   ).bind(tc, tu, den).all();
+  // AI để trống hạn, người dùng đặt hạn đầu tiên: hạn đó không nói gì về AI, kể cả khi sửa tiếp. Bỏ khỏi cả hai phía của chỉ số Đúng hạn.
+  const hanDau = new Map();
+  for (const e of sk) if (['sua_han', 'doi_han'].includes(e.loai) && !hanDau.has(e.viec_id)) hanDau.set(e.viec_id, String(e.noi_dung || ''));
+  const aiDatHan = (id) => !hanDau.get(id)?.startsWith('trống -> ');
   const tap = (loai, loc = () => true) => new Set(sk.filter((e) => e.loai === loai && !laSuaDuLieu(e.ly_do) && loc(e)).map((e) => e.viec_id));
   // Mẫu số: việc có chi tiết đang xét. Việc chỉ do lần dọn dữ liệu đổi thì không nói gì về AI, bỏ khỏi cả hai phía.
   const mau = (loai, sai, co = () => true) => {
@@ -29,11 +34,11 @@ export async function tinhChatLuongTachViec(env, tc, { tu, den }) {
   const huy = tap('huy', (e) => !BO_LOAI_HUY.test(e.noi_dung || ''));
   const doiNhom = tap('doi_nhom');
   const doiDuAn = tap('doi_du_an');
-  const suaHan = tap('sua_han', (e) => Date.parse(e.luc) - Date.parse(e.tao_luc) <= HAN_SUA_SOM_MS);
+  const suaHan = tap('sua_han', (e) => aiDatHan(e.viec_id) && Date.parse(e.luc) - Date.parse(e.tao_luc) <= HAN_SUA_SOM_MS);
   const soHuy = mau('huy', huy);
   const soNhom = mau('doi_nhom', doiNhom);
   const coDuAn = mau('doi_du_an', doiDuAn, (v) => v.du_an_id);
-  const coHan = mau('sua_han', suaHan, (v) => v.han_goc);
+  const coHan = mau('sua_han', suaHan, (v) => v.han_goc && aiDatHan(v.id));
   const { results: luot } = await env.CSDL.prepare(
     `SELECT danh_gia FROM luot_claude WHERE to_chuc_id = ?1 AND lo_id IS NULL AND trang_thai = 'xong' AND danh_gia IS NOT NULL AND tao_luc >= ?2 AND tao_luc < ?3`,
   ).bind(tc, tu, den).all();
@@ -66,14 +71,15 @@ export function khoangNgay(soNgay, bayGio = new Date()) {
 export const SO_MAU = { co_viec: 20, khong_viec: 10 };
 const cat = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
 
-// Lấy ngẫu nhiên mẫu từ tin AI đã đọc trong [tu, den): tối đa 20 tin đã sinh việc và 10 tin không sinh việc.
+// Lấy ngẫu nhiên mẫu từ tin AI đã đọc trong [tu, den): tối đa 20 tin đã sinh việc và 10 tin không sinh việc. Cuộc gọi đi không đưa cho AI nên không lấy.
 export async function layMauRaSoat(env, tc, { tu, den }, so = SO_MAU) {
   const cot = `t.id, t.nguon, t.nguoi_gui, t.nhom, t.tieu_de, t.noi_dung, t.thoi_diem`;
   const { results: coViec } = await env.CSDL.prepare(
     `SELECT ${cot} FROM tin_nhan t WHERE t.to_chuc_id = ?1 AND t.an = 0 AND t.thoi_diem >= ?2 AND t.thoi_diem < ?3 AND EXISTS (SELECT 1 FROM viec v WHERE v.tin_nhan_id = t.id) ORDER BY RANDOM() LIMIT ?4`,
   ).bind(tc, tu, den, so.co_viec).all();
   const { results: khongViec } = await env.CSDL.prepare(
-    `SELECT ${cot} FROM tin_nhan t WHERE t.to_chuc_id = ?1 AND t.an = 0 AND t.da_tach = 1 AND t.thoi_diem >= ?2 AND t.thoi_diem < ?3 AND length(COALESCE(t.noi_dung, '')) >= 15 AND NOT EXISTS (SELECT 1 FROM viec v WHERE v.tin_nhan_id = t.id) ORDER BY RANDOM() LIMIT ?4`,
+    `SELECT ${cot} FROM tin_nhan t WHERE t.to_chuc_id = ?1 AND t.an = 0 AND t.da_tach = 1 AND t.thoi_diem >= ?2 AND t.thoi_diem < ?3 AND length(COALESCE(t.noi_dung, '')) >= 15
+       AND NOT ${CUOC_GOI_DI} AND NOT EXISTS (SELECT 1 FROM viec v WHERE v.tin_nhan_id = t.id) ORDER BY RANDOM() LIMIT ?4`,
   ).bind(tc, tu, den, so.khong_viec).all();
   const mau = [...coViec.map((t) => ({ ...t, sinh_viec: true })), ...khongViec.map((t) => ({ ...t, sinh_viec: false }))];
   for (const t of mau) {

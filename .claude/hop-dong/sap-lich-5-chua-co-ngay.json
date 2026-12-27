@@ -1,0 +1,28 @@
+{
+  "id": "sap-lich-5-chua-co-ngay",
+  "muc_dich": "",
+  "duong_dan_duoc_sua": [
+    "src/*",
+    "test/*",
+    "public/*",
+    "spec.md",
+    "CHANGELOG.md",
+    "DECISIONS.md",
+    "KE-HOACH.md",
+    "TIEN-DO.md"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 15,
+    "phut": 90,
+    "loai": "lon"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-27T05:05:59"
+}

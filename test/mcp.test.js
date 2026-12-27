@@ -63,6 +63,8 @@ test('MCP: initialize, thông báo trả 202, tools/list đủ công cụ, Beare
   const ds = await (await goi(env, `/nhan/mcp/${ma}`, rpc('tools/list'))).json();
   assert.deepEqual(ds.result.tools.map((c) => c.name), CONG_CU.map((c) => c.name));
   assert.ok(ds.result.tools.every((c) => c.inputSchema?.type === 'object' && !('chay' in c)));
+  const lyDo = ds.result.tools.find((c) => c.name === 'sonicplan_sua_viec').inputSchema.properties.ly_do.description;
+  for (const nhan of ['[Claude làm xong]', '[Sửa dữ liệu]']) assert.ok(lyDo.includes(nhan), `mô tả ly_do phải nêu nhãn ${nhan} cho phiên Claude`);
   const la = await (await goi(env, `/nhan/mcp/${ma}`, rpc('resources/list'))).json();
   assert.equal(la.error.code, -32601);
   const pbLa = await (await goi(env, `/nhan/mcp/${ma}`, rpc('initialize', { protocolVersion: '1999-01-01' }))).json();

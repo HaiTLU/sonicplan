@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chamViecToChuc, docKetQuaCham, heSoHoc, layHieuSuat, mucTai, phutThuc, tinhHieuSuat } from '../src/hieu-suat.js';
 import { d1, dungCsdl } from './csdl-thu.js';
+import { suaViec } from '../src/api/viec.js';
+import { xuLyGame } from '../src/game.js';
 
 // Giờ UTC; 03:00Z = 10:00 giờ Việt Nam.
 const v = (id, o) => ({ id, tieu_de: `Việc ${id}`, trang_thai: 'mo', tao_luc: '2026-10-10T01:00:00Z', ...o });
@@ -128,4 +130,52 @@ test('chấm việc: AI trả câu bị cắt thì vẫn lưu các việc đã c
   env.AI.run = async (_, { messages }) => { canCham = JSON.parse(messages.at(-1).content.split('Việc cần chấm:\n')[1]).map((x) => x.id); return { response: '{"viec":[]}' }; };
   await assert.rejects(chamViecToChuc(env, 'tc1'), /AI không trả kết quả chấm đọc được/);
   assert.deepEqual(canCham.sort((a, b) => a - b), [18, 19, 20, 21, 22, 23, 24, 25]);
+});
+
+test('trang Hiệu suất: việc đóng khi dọn dữ liệu không tính là việc xong; việc người dùng hay phiên Claude làm xong thì có', async () => {
+  const db = dungCsdl();
+  db.exec("INSERT INTO to_chuc (id, ten, tao_luc) VALUES ('t', 'T', '2026-01-01')");
+  const env = { CSDL: d1(db) };
+  for (const ten of ['Tự bấm', 'Claude làm', 'Dọn dữ liệu', 'Dọn rồi tự bấm']) db.prepare("INSERT INTO viec (to_chuc_id, tieu_de, trang_thai, tao_luc, cap_nhat_luc) VALUES ('t', ?, 'mo', '2026-10-01T00:00:00.000Z', 'x')").run(ten);
+  const dong = (id, o = {}) => suaViec(env, 't', id, { trang_thai: 'xong', ...o });
+  await dong(1);
+  await dong(2, { ly_do: '[Claude làm xong] https://vi-du.vn' });
+  await dong(3, { ly_do: '[Sửa dữ liệu] Đã xong từ tháng trước' });
+  await dong(4, { ly_do: '[Sửa dữ liệu] Đã xong từ tháng trước' });
+  await suaViec(env, 't', 4, { trang_thai: 'mo' });
+  await dong(4);
+  // Lịch sử của tổ chức khác, dù ghi trùng mã việc, không đổi được số của tổ chức này.
+  db.exec("INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, ly_do, luc) VALUES ('t2', 1, 'xong', '[Sửa dữ liệu] x', 'x')");
+  assert.equal((await layHieuSuat(env, 't')).xong.hom_nay, 3);
+});
+
+// Trò chơi dựng lại mọi trận từ danh sách việc mỗi lần mở, nên bỏ bớt việc đã dọn khỏi đó thì dự án vừa dọn việc cuối cùng mất cả lần hạ Boss đã có.
+test('trò chơi tính việc đóng khi dọn dữ liệu như khi bấm Xong: dọn việc cuối của dự án thì không mất điểm và lần hạ Boss đã có', async () => {
+  for (const deSau of [true, false]) {
+    const db = dungCsdl();
+    db.exec("INSERT INTO to_chuc (id, ten, tao_luc) VALUES ('t', 'T', '2026-01-01'); INSERT INTO du_an (id, to_chuc_id, ten, tao_luc) VALUES (1, 't', 'Thư viện', 'x')");
+    const env = { CSDL: d1(db) };
+    for (let i = 1; i <= 4; i++) db.prepare("INSERT INTO viec (to_chuc_id, tieu_de, trang_thai, du_an_id, tao_luc, cap_nhat_luc) VALUES ('t', ?, 'mo', 1, '2026-10-01T00:00:00.000Z', 'x')").run(`Kệ sách ${i}`);
+    const xem = async () => (await (await xuLyGame(new Request('https://x/api/game'), env, 't', '/api/game')).json()).nhan_vat;
+    if (deSau) await suaViec(env, 't', 4, { de_sau: true });
+    for (const id of [1, 2, 3]) await suaViec(env, 't', id, { trang_thai: 'xong' });
+    db.exec("UPDATE viec SET xong_luc = '2026-10-05T03:00:00.000Z' WHERE trang_thai = 'xong'");
+    const truoc = await xem();
+    await suaViec(env, 't', 4, { trang_thai: 'xong', ly_do: '[Sửa dữ liệu] Đã xong từ tháng trước' });
+    const sau = await xem();
+    assert.deepEqual([truoc.so_boss, sau.so_boss], [deSau ? 1 : 0, 1]);
+    assert.ok(sau.xp > truoc.xp && sau.cap >= truoc.cap);
+  }
+});
+
+test('trang Hiệu suất: việc con đóng khi dọn dữ liệu vẫn là một phần đã xong của việc cha, chỉ không tính vào số việc xong hôm nay', async () => {
+  const db = dungCsdl();
+  db.exec("INSERT INTO to_chuc (id, ten, tao_luc) VALUES ('t', 'T', '2026-01-01')");
+  const env = { CSDL: d1(db) };
+  for (const cha of [null, 1, 1, 1]) db.prepare("INSERT INTO viec (to_chuc_id, tieu_de, trang_thai, viec_cha_id, tao_luc, cap_nhat_luc) VALUES ('t', 'Soạn hồ sơ', 'mo', ?, '2026-10-01T00:00:00.000Z', 'x')").run(cha);
+  await suaViec(env, 't', 2, { trang_thai: 'xong' });
+  await suaViec(env, 't', 3, { trang_thai: 'xong', ly_do: '[Sửa dữ liệu] Đã xong từ tháng trước' });
+  const kq = await layHieuSuat(env, 't');
+  const { tong, xong } = kq.mo.find((v) => v.id === 1).con;
+  assert.deepEqual([tong, xong, kq.xong.hom_nay], [3, 2, 1]);
 });

@@ -33,12 +33,14 @@ export function phanTichThoiQuen(hanhDong, { mauToiThieu = MAU_TOI_THIEU, tyLe =
     const c = moiViec.get(h.viec_id);
     if (!c || (h.id ?? 0) > (c.id ?? 0)) moiViec.set(h.viec_id, h);
   }
+  // Chỉ là dời khi có lần đổi một hạn đang có sang hạn khác: đặt hạn lần đầu, bấm đúp một nút thì không phải.
+  const daDoi = new Set(hanhDong.filter((h) => LOAI_DOI.includes(h.loai) && h.truoc !== null && !(h.truoc && h.truoc === h.sau)).map((h) => h.viec_id));
   const nhom = new Map();
   for (const h of [...moiViec.values(), ...khongViec]) {
     const nguon = h.boi_canh?.nguon_viec || 'khong_ro';
     const g = nhom.get(nguon) || { doi: 0, bo: 0, xong: 0, im_lang: 0, tong: 0 };
     g.tong++;
-    if (LOAI_DOI.includes(h.loai)) g.doi++;
+    if (LOAI_DOI.includes(h.loai)) g.doi += daDoi.has(h.viec_id);
     else if (LOAI_BO.includes(h.loai)) g.bo++;
     else if (LOAI_XONG.includes(h.loai)) g.xong++;
     else g.im_lang++;

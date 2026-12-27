@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { dungCsdl,d1 } from './csdl-thu.js';
 import { xuLyDashboard } from '../src/api/dashboard.js';
+import { suaViec } from '../src/api/viec.js';
 import { ngayVN } from '../src/tien-ich.js';
 function setup() {
  const db=dungCsdl(); const env={CSDL:d1(db)};
@@ -96,4 +97,14 @@ test('dashboard memory trả thói quen đã tính, không lỗi khi chưa có',
  db.prepare("INSERT INTO cai_dat(to_chuc_id,khoa,gia_tri) VALUES ('a','thoi_quen',?)").run(JSON.stringify(v));
  const r=await (await call('/api/dashboard/memory')).json();
  assert.equal(r.thoi_quen.thoi_quen[0].nhan,'Việc Zalo hay bị dời hạn');
+});
+test('dashboard: việc đóng khi dọn dữ liệu không tính là xong; số đếm khớp danh sách mở ra',async()=>{
+ const {db,env,call}=setup();
+ for(const ten of ['Tự bấm','Dọn']) db.prepare("INSERT INTO viec(to_chuc_id,tieu_de,tao_luc,cap_nhat_luc) VALUES ('a',?,'2026-01-01T00:00:00Z','x')").run(ten);
+ await suaViec(env,'a',1,{trang_thai:'xong'});
+ await suaViec(env,'a',2,{trang_thai:'xong',ly_do:'[Sửa dữ liệu] Đã xong từ tháng trước'});
+ const doc=async(duong)=>(await call(duong)).json();
+ assert.equal((await doc('/api/dashboard/core')).so_lieu.xong_hom_nay,1);
+ assert.equal((await doc('/api/dashboard/history')).ds.at(-1).xong,1);
+ assert.deepEqual((await doc('/api/dashboard/details?kind=xong')).ds.map((v)=>v.tieu_de),['Tự bấm']);
 });

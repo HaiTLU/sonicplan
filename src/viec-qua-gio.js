@@ -2,7 +2,7 @@
 // Luật nhận cuộc hẹn chặt có chủ đích: giấu nhầm một việc phải làm hại hơn bỏ sót một cuộc hẹn. Đo ngày 26/12/2026: số ở DECISIONS.md.
 // Tên là cuộc hẹn khi mở đầu bằng chữ hẹn (họp, gặp, dự...), các đoạn sau đó ngắn, và không có động từ việc, tên sản phẩm hay chữ chỉ hạn chót.
 
-import { KHONG_PHAI_SUA_DU_LIEU, khongPhaiSuaDuLieu } from './nhat-ky-hanh-dong.js';
+import { khongCoNhan, KHONG_PHAI_SUA_DU_LIEU, khongPhaiSuaDuLieu } from './nhat-ky-hanh-dong.js';
 import { BUOI, congNgay, khungGio, ngayCoThat, ngayVN, sangUTC } from './tien-ich.js';
 
 const CHU = '[\\p{L}\\p{N}_]'; // \w của JavaScript không nhận chữ có dấu
@@ -322,7 +322,7 @@ export function catChoAi(viec, homNay, toiDa) {
 export const thuTuDoc = (ngay, v = '') => `CASE WHEN ${v}han_ngay = ${ngay} THEN 0 WHEN ${v}han_ngay < ${ngay} THEN 1 WHEN ${v}han_ngay IS NULL THEN 3 ELSE 2 END,
   CASE WHEN ${v}han_ngay < ${ngay} THEN ${v}sao END DESC, CASE WHEN ${v}han_ngay < ${ngay} THEN ${v}han_ngay END DESC, ${v}han_ngay, ${v}gio_hen IS NULL, ${v}gio_hen, ${v}id DESC`;
 
-// ---- Máy tự dọn: đóng cuộc hẹn đã diễn ra, cất việc trễ lâu ----
+// ---- Máy tự dọn: đóng cuộc hẹn đã diễn ra, cất việc lâu không ai động tới ----
 // Chạy lúc dọn cuối ngày và ngay trước bản tin 8h, 17h, nên lỡ một lượt thì lượt sau làm bù.
 
 // Hai câu đóng một cuộc hẹn ở đúng giờ hẹn thật. Loại dong_hen là máy đóng, tách khỏi 'xong' của người dùng: các chỉ số học không tính, và sự kiện trên
@@ -345,8 +345,14 @@ export async function dongHenDaQua(env, tc, bayGio) {
   const kq = await env.CSDL.batch(qua.flatMap((v) => cauDong(env, tc, v, bayGio)));
   return kq.filter((r, i) => i % 2 && r.meta.changes).length; // câu lẻ là câu đóng
 }
+// Điều kiện SQL xét dòng lịch sử s của lần đóng gần nhất; việc chưa đóng lần nào thì sai.
+const lanDong = (bang, dieuKien) => `COALESCE((SELECT ${dieuKien} FROM viec_su_kien s WHERE s.viec_id = ${bang}.id AND s.to_chuc_id = ${bang}.to_chuc_id AND s.loai IN ('xong', 'dong_hen') ORDER BY s.id DESC LIMIT 1), 0)`;
 // Điều kiện SQL trên bảng viec: lần đóng gần nhất là máy đóng cuộc hẹn đã qua, không phải người dùng bấm xong.
-export const MAY_DONG_HEN = `(SELECT s.loai FROM viec_su_kien s WHERE s.viec_id = viec.id AND s.to_chuc_id = viec.to_chuc_id AND s.loai IN ('xong', 'dong_hen') ORDER BY s.id DESC LIMIT 1) IS 'dong_hen'`;
+export const MAY_DONG_HEN = lanDong('viec', "s.loai = 'dong_hen'");
+// Lần đóng gần nhất là lần dọn dữ liệu: việc đã xong từ trước, nên không tính vào số xong của tuần này. bang: tên bảng viec trong câu truy vấn.
+export const dongDoDon = (bang) => lanDong(bang, `NOT (${khongPhaiSuaDuLieu('s')})`);
+// Lần đóng gần nhất có nhãn (dọn dữ liệu, phiên Claude làm xong): người dùng không tự bấm, nên ai nhờ lại thì phải thành việc mới.
+export const dongCoNhan = (bang) => lanDong(bang, `NOT (${khongCoNhan('s')})`);
 
 // Lúc này đã qua chưa: chỉ xét ngày giờ, như một sự kiện trên Lịch. Tên việc, lúc tạo việc hay thiếu giờ không nói lên là chưa qua.
 export const lucDaQua = ({ han_ngay, gio_hen, buoi }, bayGio) => henDaQua({ han_ngay, gio_hen, buoi, nguon: 'lich' }, bayGio);
@@ -387,33 +393,41 @@ export const KHONG_DE_SAU = 'de_sau_luc IS NULL';
 // "Xong cả 2 việc con" và người dùng đóng việc cha khi còn một việc chưa làm.
 export const KHONG_DE_SAU_TRU_CON = `(${KHONG_DE_SAU} OR viec_cha_id IN (SELECT c.id FROM viec c WHERE c.to_chuc_id = ?1 AND c.trang_thai = 'mo' AND c.de_sau_luc IS NULL))`;
 const NGAY_CAT = 7;
+const NGAY_CAT_KHONG_HAN = 30; // việc chưa có hạn (người dùng chọn 27/12/2026)
 
 // Câu SQL lấy mã các việc có người động tới từ giờ moc: người dùng bấm hay sửa, hoặc có tin nhắc tới. Lần dọn dữ liệu không phải người dùng động tới, trừ
 // đưa về và mở lại: việc vừa trả về danh sách mà cất ngay đêm đó thì trả về vô ích. ?1 là tổ chức.
 const coNguoiDong = (moc) => `SELECT h.viec_id FROM nhat_ky_hanh_dong h WHERE h.to_chuc_id = ?1 AND h.luc >= ${moc} AND h.viec_id IS NOT NULL AND h.nguon IN ('telegram', 'web') AND ${khongPhaiSuaDuLieu('h')}
   UNION ALL SELECT e.viec_id FROM viec_su_kien e WHERE e.to_chuc_id = ?1 AND e.luc >= ${moc} AND e.loai NOT IN ('tao', 'nghi_trung', 'de_sau')
     AND (e.loai IN ('dua_ve', 'mo_lai') OR ${KHONG_PHAI_SUA_DU_LIEU})`;
-// Điều kiện SQL: trong 7 ngày qua không ai động tới việc hay việc con của nó, việc cũng không mới tạo hay đang làm dở. Việc có sao và việc đã giao còn
-// hẹn hỏi không tính là bỏ quên. ?1 là tổ chức, moc là tham số giờ của 7 ngày trước.
+// Điều kiện SQL: từ giờ moc tới nay không ai động tới việc hay việc con của nó, việc cũng không mới tạo hay đang làm dở. Việc có sao và việc đã giao còn
+// hẹn hỏi không tính là bỏ quên. ?1 là tổ chức, moc là tham số giờ.
 const khongAiDong = (moc) => `COALESCE(sao, 0) = 0 AND NOT ${CON_HEN_HOI} AND tao_luc < ${moc} AND COALESCE(bat_dau_luc, '') < ${moc} AND id NOT IN (${coNguoiDong(moc)})
   AND id NOT IN (SELECT c.viec_cha_id FROM viec c WHERE c.to_chuc_id = ?1 AND c.viec_cha_id IS NOT NULL AND c.id IN (${coNguoiDong(moc)}))`;
-const mocCat = (bayGio) => new Date(Date.parse(bayGio) - NGAY_CAT * 86400000).toISOString();
+const mocCat = (bayGio, soNgay = NGAY_CAT) => new Date(Date.parse(bayGio) - soNgay * 86400000).toISOString();
 
-// Cất vào Để sau việc trễ quá 7 ngày mà trong 7 ngày đó không ai động tới. Việc vẫn mở, không tính là xong.
-// Có người động tới thì việc tự rời Để sau (hai trigger viec_roi_de_sau, migration 0061).
+// Hai câu cất một việc đang mở vào Để sau, dùng chung cho máy và nút Telegram. Có người động tới thì việc tự rời Để sau (hai trigger viec_roi_de_sau,
+// migration 0061).
+export const cauCat = (env, tc, id, bayGio) => {
+  const conNguyen = `id = ?1 AND to_chuc_id = ?2 AND trang_thai = 'mo' AND ${KHONG_DE_SAU}`;
+  return [`INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, luc) SELECT to_chuc_id, id, 'de_sau', tieu_de, ?3 FROM viec WHERE ${conNguyen}`, `UPDATE viec SET de_sau_luc = ?3 WHERE ${conNguyen}`]
+    .map((cau) => env.CSDL.prepare(cau).bind(id, tc, bayGio));
+};
+
+// Cất vào Để sau việc trễ quá 7 ngày mà trong 7 ngày đó không ai động tới, và việc chưa có hạn mà 30 ngày không ai động tới. Việc vẫn mở, không tính là xong.
+// Việc chưa có hạn thì xét cả nhà: việc con chờ việc cha được cất hay đóng trước; việc cha chờ khi còn việc con có hạn hoặc mới thêm.
 export async function catDeSau(env, tc, bayGio) {
+  const conMo = "c.to_chuc_id = ?1 AND c.trang_thai = 'mo' AND c.de_sau_luc IS NULL";
   const { results } = await env.CSDL.prepare(
-    `SELECT id FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND ${KHONG_DE_SAU} AND han_ngay < ?2 AND ${khongAiDong('?3')}`,
-  ).bind(tc, congNgay(ngayVN(bayGio), -NGAY_CAT), mocCat(bayGio)).all();
-  if (!results.length) return 0;
-  await env.CSDL.batch(results.flatMap(({ id }) => [
-    env.CSDL.prepare("INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, luc) SELECT to_chuc_id, id, 'de_sau', tieu_de, ?3 FROM viec WHERE id = ?1 AND to_chuc_id = ?2 AND de_sau_luc IS NULL").bind(id, tc, bayGio),
-    env.CSDL.prepare('UPDATE viec SET de_sau_luc = ?3 WHERE id = ?1 AND to_chuc_id = ?2 AND de_sau_luc IS NULL').bind(id, tc, bayGio),
-  ]));
+    `SELECT id FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND ${KHONG_DE_SAU} AND ((han_ngay < ?2 AND ${khongAiDong('?3')})
+       OR (han_ngay IS NULL AND ${khongAiDong('?4')} AND NOT EXISTS (SELECT 1 FROM viec c WHERE c.id = viec.viec_cha_id AND ${conMo})
+         AND NOT EXISTS (SELECT 1 FROM viec c WHERE c.viec_cha_id = viec.id AND ${conMo} AND (c.han_ngay IS NOT NULL OR c.tao_luc >= ?4))))`,
+  ).bind(tc, congNgay(ngayVN(bayGio), -NGAY_CAT), mocCat(bayGio), mocCat(bayGio, NGAY_CAT_KHONG_HAN)).all();
+  if (results.length) await env.CSDL.batch(results.flatMap(({ id }) => cauCat(env, tc, id, bayGio)));
   return results.length;
 }
 
-// Số việc chưa có hạn bị bỏ quên: không trễ nên không vào Để sau, báo cáo tuần chỉ nêu số lượng.
+// Số việc chưa có hạn mà 7 ngày qua không ai động tới, cho báo cáo tuần. Đủ 30 ngày thì catDeSau cất.
 export const demChuaCoHan = (env, tc, bayGio) => env.CSDL.prepare(
   `SELECT COUNT(*) AS n FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND ${KHONG_DE_SAU} AND han_ngay IS NULL AND ${khongAiDong('?2')}`,
 ).bind(tc, mocCat(bayGio)).first().then((r) => r.n);
