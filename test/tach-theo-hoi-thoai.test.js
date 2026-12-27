@@ -61,6 +61,19 @@ test('tin trước đó chỉ lấy của chính cuộc trò chuyện', async ()
   assert.doesNotMatch(goi[0], /chuyện khác hẳn/);
 });
 
+test('tin trước đó bỏ cuộc gọi người dùng gọi đi; cuộc gọi cũng không chiếm chỗ của tám tin gần nhất', async () => {
+  const { db, goi, env } = moiTruong();
+  const cu = (nguoi, noi) => them(db, { nguoi, ten: 'Lan', ma: 'ca-nhan:1', noi, daTach: 1 });
+  for (let i = 1; i <= 9; i++) cu('Lan', `em gửi anh bản in số ${i}`);
+  for (let i = 0; i < 9; i++) cu('Tôi', '[chat.recommended] sendBubbleMessage - Cuộc gọi thoại');
+  cu('Lan', '[chat.recommended] sendBubbleMessage - Cuộc gọi nhỡ');
+  them(db, { nguoi: 'Lan', ten: 'Lan', ma: 'ca-nhan:1', noi: 'anh đã xem chưa ạ' });
+  await tachViecChoToChuc(env, 'tc1');
+  assert.doesNotMatch(goi[0], /Cuộc gọi thoại/);
+  assert.match(goi[0], /Tin trước đó[\s\S]*Cuộc gọi nhỡ/, 'người khác gọi tới thì vẫn kèm');
+  assert.deepEqual(goi[0].match(/bản in số \d/g), [3, 4, 5, 6, 7, 8, 9].map((i) => `bản in số ${i}`));
+});
+
 // Cơ sở dữ liệu ghi giờ UTC. Đưa nguyên cho AI thì tin gửi 6 giờ sáng thứ Sáu thành 23 giờ thứ Năm, "mai" lệch một ngày.
 test('giờ tin đưa cho AI là giờ Việt Nam kèm thứ trong tuần, cả tin trước đó', async () => {
   const { db, goi, env } = moiTruong();

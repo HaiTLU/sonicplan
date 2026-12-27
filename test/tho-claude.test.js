@@ -200,10 +200,12 @@ test('rà soát lấy mẫu đúng nhưng không được gọi Claude Code đ�
   for (let i = 7; i <= 11; i++) tin.run(i, `g${i}`, `Chào cả nhà, hôm nay trời đẹp quá ${i}`, gan(i), 0);
   tin.run(12, 'g12', 'Tin bị ẩn nên không lấy vào mẫu', gan(2), 1);
   tin.run(13, 'g13', 'Tin quá cũ', gan(24 * 20), 0);
+  tin.run(14, 'g14', '[chat.recommended] sendBubbleMessage - Cuộc gọi thoại', gan(3), 0);
+  db.exec("UPDATE tin_nhan SET nguoi_gui = 'Tôi' WHERE id = 14"); // cuộc gọi đi, AI đã thôi đọc: không có gì để chấm
   const khoang = { tu: gan(24 * 7), den: new Date().toISOString() };
   const mau = await layMauRaSoat(env, 'tc1', khoang);
   assert.deepEqual([mau.filter((t) => t.sinh_viec).length, mau.filter((t) => !t.sinh_viec).length], [6, 5]);
-  assert.ok(!mau.some((t) => [12, 13].includes(t.id)));
+  assert.ok(!mau.some((t) => [12, 13, 14].includes(t.id)));
   const md = dungMauRaSoatMd(mau, khoang);
   assert.match(md, /AI TÁCH: "Gửi báo cáo \d" \| nhóm Claude chuẩn bị \| hạn 2026-10-20 \| dự án Demo Dự Án/);
   assert.match(md, /AI TÁCH: không sinh việc nào\./);

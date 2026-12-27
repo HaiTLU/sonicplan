@@ -70,14 +70,15 @@ export function khoangNgay(soNgay, bayGio = new Date()) {
 export const SO_MAU = { co_viec: 20, khong_viec: 10 };
 const cat = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
 
-// Lấy ngẫu nhiên mẫu từ tin AI đã đọc trong [tu, den): tối đa 20 tin đã sinh việc và 10 tin không sinh việc.
+// Lấy ngẫu nhiên mẫu từ tin AI đã đọc trong [tu, den): tối đa 20 tin đã sinh việc và 10 tin không sinh việc. Cuộc gọi đi không đưa cho AI nên không lấy.
 export async function layMauRaSoat(env, tc, { tu, den }, so = SO_MAU) {
   const cot = `t.id, t.nguon, t.nguoi_gui, t.nhom, t.tieu_de, t.noi_dung, t.thoi_diem`;
   const { results: coViec } = await env.CSDL.prepare(
     `SELECT ${cot} FROM tin_nhan t WHERE t.to_chuc_id = ?1 AND t.an = 0 AND t.thoi_diem >= ?2 AND t.thoi_diem < ?3 AND EXISTS (SELECT 1 FROM viec v WHERE v.tin_nhan_id = t.id) ORDER BY RANDOM() LIMIT ?4`,
   ).bind(tc, tu, den, so.co_viec).all();
   const { results: khongViec } = await env.CSDL.prepare(
-    `SELECT ${cot} FROM tin_nhan t WHERE t.to_chuc_id = ?1 AND t.an = 0 AND t.da_tach = 1 AND t.thoi_diem >= ?2 AND t.thoi_diem < ?3 AND length(COALESCE(t.noi_dung, '')) >= 15 AND NOT EXISTS (SELECT 1 FROM viec v WHERE v.tin_nhan_id = t.id) ORDER BY RANDOM() LIMIT ?4`,
+    `SELECT ${cot} FROM tin_nhan t WHERE t.to_chuc_id = ?1 AND t.an = 0 AND t.da_tach = 1 AND t.thoi_diem >= ?2 AND t.thoi_diem < ?3 AND length(COALESCE(t.noi_dung, '')) >= 15
+       AND NOT (t.nguon = 'zalo' AND t.nguoi_gui = 'Tôi' AND t.noi_dung LIKE '[chat.recommended]%') AND NOT EXISTS (SELECT 1 FROM viec v WHERE v.tin_nhan_id = t.id) ORDER BY RANDOM() LIMIT ?4`,
   ).bind(tc, tu, den, so.khong_viec).all();
   const mau = [...coViec.map((t) => ({ ...t, sinh_viec: true })), ...khongViec.map((t) => ({ ...t, sinh_viec: false }))];
   for (const t of mau) {
