@@ -1,0 +1,29 @@
+{
+  "id": "sap-lich-6-viec-nguoi-khac",
+  "muc_dich": "Loi nho giua nguoi khac vao muc rieng, co nut Cua toi; AI du phong bi cat thi hoi lai",
+  "duong_dan_duoc_sua": [
+    "src/*",
+    "test/*",
+    "public/*",
+    "spec.md",
+    "CHANGELOG.md",
+    "DECISIONS.md",
+    "KE-HOACH.md",
+    "TIEN-DO.md",
+    "scripts/kiem-tro-nang.mjs"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 15,
+    "phut": 90,
+    "loai": "lon"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-27T06:57:47"
+}
