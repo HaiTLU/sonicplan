@@ -205,11 +205,12 @@ test('rà soát lấy mẫu đúng nhưng không được gọi Claude Code đ�
   tin.run(16, 'g16', '[chat.recommended] sendBubbleMessage - Thư mời họp - https://vi-du.vn/hop', gan(4), 0);
   tin.run(17, 'g17', '[chat.recommended] sendBubbleMessage - Cuộc gọi nhỡ', gan(4), 0);
   tin.run(18, 'g18', '[chat.recommended] sendBubbleMessage - Cuộc gọi nhỡ', gan(4), 0);
-  // Chỉ 14 là cuộc gọi đi: AI không đọc nên không có gì để chấm. AI vẫn đọc chữ (15) và liên kết (16) mình gửi, cuộc gọi tới (17), tin không rõ người gửi (18).
-  db.exec("UPDATE tin_nhan SET nguoi_gui = CASE id WHEN 18 THEN NULL ELSE 'Tôi' END WHERE id IN (14, 15, 16, 18)");
+  tin.run(19, 'g19', '[chat.recommended] sendBubbleMessage - Cuộc gọi thoại', gan(4), 0);
+  // Chỉ 14 là cuộc gọi đi: AI không đọc nên không có gì để chấm. AI vẫn đọc chữ (15) và liên kết (16) mình gửi, cuộc gọi tới (17), tin không rõ người gửi (18), thư (19).
+  db.exec("UPDATE tin_nhan SET nguoi_gui = CASE id WHEN 18 THEN NULL ELSE 'Tôi' END, nguon = CASE id WHEN 19 THEN 'gmail' ELSE nguon END WHERE id IN (14, 15, 16, 18, 19)");
   const khoang = { tu: gan(24 * 7), den: new Date().toISOString() };
   const mau = await layMauRaSoat(env, 'tc1', khoang);
-  assert.deepEqual([mau.filter((t) => t.sinh_viec).length, mau.filter((t) => !t.sinh_viec).length], [6, 9]);
+  assert.deepEqual([mau.filter((t) => t.sinh_viec).length, mau.filter((t) => !t.sinh_viec).length], [6, 10]);
   assert.ok(!mau.some((t) => [12, 13, 14].includes(t.id)));
   const md = dungMauRaSoatMd(mau, khoang);
   assert.match(md, /AI TÁCH: "Gửi báo cáo \d" \| nhóm Claude chuẩn bị \| hạn 2026-10-20 \| dự án Demo Dự Án/);

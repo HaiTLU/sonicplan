@@ -149,8 +149,8 @@ test('trang Hiệu suất: việc đóng khi dọn dữ liệu không tính là 
   assert.equal((await layHieuSuat(env, 't')).xong.hom_nay, 3);
 });
 
-// Trò chơi dựng lại mọi trận từ danh sách việc mỗi lần mở, nên bỏ bớt việc đã dọn khỏi đó là mất điểm và lần hạ Boss của những ngày trước.
-test('trò chơi vẫn tính việc đóng khi dọn dữ liệu: dọn việc nào thì điểm và lần hạ Boss đã có cũng không mất', async () => {
+// Trò chơi dựng lại mọi trận từ danh sách việc mỗi lần mở, nên bỏ bớt việc đã dọn khỏi đó thì dự án vừa dọn việc cuối cùng mất cả lần hạ Boss đã có.
+test('trò chơi tính việc đóng khi dọn dữ liệu như khi bấm Xong: dọn việc cuối của dự án thì không mất điểm và lần hạ Boss đã có', async () => {
   for (const deSau of [true, false]) {
     const db = dungCsdl();
     db.exec("INSERT INTO to_chuc (id, ten, tao_luc) VALUES ('t', 'T', '2026-01-01'); INSERT INTO du_an (id, to_chuc_id, ten, tao_luc) VALUES (1, 't', 'Thư viện', 'x')");

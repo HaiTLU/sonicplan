@@ -58,7 +58,8 @@ Mỗi đêm lúc 23:00 máy đổi hạn của mọi việc chưa xong sang ngà
   - [x] Tin báo mỗi giờ có hàng nút chọn ngày; bấm một nút không làm mất nút của dòng khác.
   - [x] Việc chưa có hạn 30 ngày không ai động tới thì vào Để sau; danh sách sáng thứ Hai tối đa 30 việc.
   - [x] Nhãn "[Claude làm xong]"; việc đóng bằng nhãn không nhận tin mới; việc đóng khi dọn dữ liệu không tính vào số đã xong.
-  - [ ] Phản biện, biên nhận, gộp, kiểm trên bản chạy thật.
+  - [x] Phản biện: ba người đọc, rồi ba lượt đọc phần sửa. Hai lượt giữa trả về ba lỗi, đã sửa kèm bài thử; lượt cuối duyệt.
+  - [ ] Gộp, kiểm trên bản chạy thật: tin mỗi giờ có nút chọn ngày, lượt dọn 23h, danh sách sáng thứ Hai.
 - [ ] **Phần 6, nhánh `claude/sap-lich-6-viec-nguoi-khac`, không migration.** Mục "Của người khác" cho lời nhờ giữa những người khác.
 
 ## Cách làm mỗi phần
