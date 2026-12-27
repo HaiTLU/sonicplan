@@ -28,15 +28,15 @@ export const KHOA_HOI_THOAI = `CASE WHEN nguon = 'zalo' THEN COALESCE(NULLIF(ma_
   ELSE nguon || '~' || COALESCE(NULLIF(nguoi_gui, ''), CAST(id AS TEXT)) END`;
 
 // Vài tin đã xử lý của cùng cuộc trò chuyện (gồm cả tin mình gửi), trong 3 ngày, để AI hiểu câu trả lời ngắn như "ok", "đồng ý".
-// dong: dòng đưa cho AI. noi_dung: chữ người gửi viết, để biết cuộc trò chuyện có nêu ngày hay không. Cuộc gọi đi thì bỏ, rồi mới lấy 8 tin gần nhất.
+// dong: dòng đưa cho AI. noi_dung: chữ người gửi viết, để biết cuộc trò chuyện có nêu ngày hay không.
 export async function tinTruocChoLo(env, toChucId, tin, khoa) {
   const ids = tin.map((t) => t.id).filter(Boolean);
   if (!ids.length || !khoa) return [];
   const { results } = await env.CSDL.prepare(
     `SELECT nguon, nguoi_gui, nhom, tieu_de, noi_dung, thoi_diem FROM tin_nhan
-     WHERE to_chuc_id = ?1 AND da_tach = 1 AND an = 0 AND id < ?2 AND tao_luc >= ?3 AND (${KHOA_HOI_THOAI}) = ?4 ORDER BY id DESC LIMIT 40`,
+     WHERE to_chuc_id = ?1 AND da_tach = 1 AND an = 0 AND id < ?2 AND tao_luc >= ?3 AND (${KHOA_HOI_THOAI}) = ?4 AND NOT ${CUOC_GOI_DI} ORDER BY id DESC LIMIT 8`,
   ).bind(toChucId, Math.min(...ids), new Date(Date.now() - 3 * 86400000).toISOString(), khoa).all();
-  return results.filter((t) => !laCuocGoiDi(t)).slice(0, 8).reverse().map((t) => ({ noi_dung: chuMoi(t), thoi_diem: t.thoi_diem, dong: `[${lucVN(t.thoi_diem)}${t.nhom ? ` nhóm "${t.nhom}"` : ''} từ ${t.nguoi_gui || 'không rõ'}] ${t.tieu_de ? `${t.tieu_de}: ` : ''}${String(t.noi_dung || '').replace(/\s+/g, ' ').slice(0, 300)}` }));
+  return results.reverse().map((t) => ({ noi_dung: chuMoi(t), thoi_diem: t.thoi_diem, dong: `[${lucVN(t.thoi_diem)}${t.nhom ? ` nhóm "${t.nhom}"` : ''} từ ${t.nguoi_gui || 'không rõ'}] ${t.tieu_de ? `${t.tieu_de}: ` : ''}${String(t.noi_dung || '').replace(/\s+/g, ' ').slice(0, 300)}` }));
 }
 
 // Dự án người dùng đã xếp cho cuộc trò chuyện này, xét việc trong 90 ngày. Tính các lần tự xếp sau lần gỡ gần nhất của cuộc, phải cùng một dự án.
@@ -506,7 +506,10 @@ export function motDong(x, toiDa) {
 
 // Thông báo Zalo về cuộc gọi chính người dùng vừa gọi đi: đã gọi rồi, đưa cho AI chỉ sinh ra việc "Gọi cho ...".
 const chuGon = (t) => String(t.noi_dung || '').normalize('NFC').trim();
-const laCuocGoiDi = (t) => t.nguon === 'zalo' && t.nguoi_gui === 'Tôi' && /^\[chat\.recommended\]\s*sendBubbleMessage\s*-\s*Cuộc gọi/iu.test(chuGon(t));
+const DAU_CUOC_GOI = '[chat.recommended] sendBubbleMessage - Cuộc gọi';
+const laCuocGoiDi = (t) => t.nguon === 'zalo' && t.nguoi_gui === 'Tôi' && chuGon(t).startsWith(DAU_CUOC_GOI);
+// Cùng luật, cho câu SQL trên bảng tin_nhan.
+export const CUOC_GOI_DI = `COALESCE(nguon = 'zalo' AND nguoi_gui = 'Tôi' AND noi_dung LIKE '${DAU_CUOC_GOI}%', 0)`;
 
 // Tin Zalo chỉ vài chữ không số, không "@" ("ok", "dạ", "được", "haha"), hay cuộc gọi đi: không thể là việc. Cả lô toàn tin loại này thì khỏi gọi AI.
 export function laTinVun(t) {

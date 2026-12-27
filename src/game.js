@@ -7,7 +7,7 @@ import { docCaiDat, ghiCaiDat } from './hop-tin.js';
 import { giaiThich, phutCua, phutThuc } from './hieu-suat.js';
 import { baoToChuc } from './telegram.js';
 import { congNgay, json, loi, ngayVN } from './tien-ich.js';
-import { dongDoDon, KHONG_DE_SAU_TRU_CON } from './viec-qua-gio.js';
+import { KHONG_DE_SAU_TRU_CON } from './viec-qua-gio.js';
 
 export const LOAI_QUAI = { nhe: 'slime', vua: 'goblin', nang: 'golem', rat_nang: 'rong' };
 export const TEN_QUAI = { slime: 'Slime', goblin: 'Yêu tinh', golem: 'Người đá', rong: 'Rồng lửa' };
@@ -84,18 +84,16 @@ export function quaiTuViec(v, conTheoCha, homNay, bayGio) {
 // Lần hạ Boss trong quá khứ: lúc một việc của dự án xong mà không còn việc nào khác của dự án đang mở
 // (mỗi việc mở từ tao_luc tới xong_luc). Việc mới tới sau thì Boss hồi sinh, bắt đầu đợt mới.
 // Đợt dưới 3 boss nhỏ chưa tính là hạ Boss (tránh việc lẻ tẻ tới đâu xong đó cũng thành hạ Boss), cộng dồn sang đợt sau.
-// Việc đóng khi dọn dữ liệu (do_don) không phải đòn hạ và không tính vào đợt, nhưng tới lúc dọn vẫn là việc đang mở: không ghi ngược một lần hạ Boss.
 const BOSS_IT_NHAT = 3;
 export function lanHaBoss(viecDuAn) {
   const ds = viecDuAn.filter((v) => !v.viec_cha_id);
   const lan = [];
   let tuLuc = '';
-  const tuHa = ds.filter((x) => x.trang_thai === 'xong' && x.xong_luc && !x.do_don).sort((a, b) => a.xong_luc.localeCompare(b.xong_luc));
-  for (const v of tuHa) {
+  for (const v of ds.filter((x) => x.trang_thai === 'xong' && x.xong_luc).sort((a, b) => a.xong_luc.localeCompare(b.xong_luc))) {
     const t = v.xong_luc;
     const conMo = ds.some((x) => x !== v && (x.tao_luc || '') <= t && (x.trang_thai === 'mo' || (x.xong_luc && x.xong_luc > t)));
     if (conMo) continue;
-    const dot = tuHa.filter((x) => x.xong_luc > tuLuc && x.xong_luc <= t).length;
+    const dot = ds.filter((x) => x.trang_thai === 'xong' && x.xong_luc && x.xong_luc > tuLuc && x.xong_luc <= t).length;
     if (dot < BOSS_IT_NHAT) continue;
     lan.push({ luc: t, viec_id: v.id, so_viec: dot });
     tuLuc = t;
@@ -104,7 +102,7 @@ export function lanHaBoss(viecDuAn) {
 }
 
 export function tinhGame(viec, homNay, bayGio = new Date().toISOString(), duAn = []) {
-  const xong = viec.filter((v) => v.trang_thai === 'xong' && v.xong_luc && !v.do_don).sort((a, b) => a.xong_luc.localeCompare(b.xong_luc));
+  const xong = viec.filter((v) => v.trang_thai === 'xong' && v.xong_luc).sort((a, b) => a.xong_luc.localeCompare(b.xong_luc));
   const mo = viec.filter((v) => v.trang_thai === 'mo');
   const conTheoCha = new Map();
   for (const v of viec) if (v.viec_cha_id && v.trang_thai !== 'huy') {
@@ -154,7 +152,7 @@ export function tinhGame(viec, homNay, bayGio = new Date().toISOString(), duAn =
     const tuLuc = lan.length ? lan[lan.length - 1].luc : '';
     const moDa = ds.filter((v) => v.trang_thai === 'mo' && !v.viec_cha_id);
     if (!moDa.length) continue;
-    const xongDot = ds.filter((v) => v.trang_thai === 'xong' && !v.viec_cha_id && !v.do_don && v.xong_luc > tuLuc);
+    const xongDot = ds.filter((v) => v.trang_thai === 'xong' && !v.viec_cha_id && v.xong_luc > tuLuc);
     const nho = moDa.map((v) => quaiTuViec(v, conTheoCha, homNay, bayGio))
       .sort((a, b) => Number(b.gian) - Number(a.gian) || (a.han_ngay || '9').localeCompare(b.han_ngay || '9') || b.mau_toi_da - a.mau_toi_da);
     const mauConLai = nho.reduce((s, q) => s + q.mau, 0);
@@ -182,7 +180,7 @@ export function tinhGame(viec, homNay, bayGio = new Date().toISOString(), duAn =
 
   // Màn đã qua: ngày có ít nhất một việc hạn đầu tiên đúng ngày đó và mọi việc như vậy xong không trễ.
   const hanTheoNgay = new Map();
-  for (const v of viec) if (v.han_goc && v.han_goc < homNay && v.trang_thai !== 'huy' && !v.do_don) {
+  for (const v of viec) if (v.han_goc && v.han_goc < homNay && v.trang_thai !== 'huy') {
     const ok = v.trang_thai === 'xong' && ngayCua(v.xong_luc) <= v.han_goc;
     hanTheoNgay.set(v.han_goc, (hanTheoNgay.get(v.han_goc) ?? true) && ok);
   }
@@ -222,7 +220,7 @@ async function layGame(env, tc) {
   const [viec, duAn] = await env.CSDL.batch([
     env.CSDL.prepare(
       `SELECT id, tieu_de, trang_thai, tao_luc, xong_luc, han_ngay, han_goc, gio_hen, do_nang, phut_uoc, bat_dau_luc, viec_cha_id, du_an_id, nguon,
-         CASE WHEN trang_thai = 'mo' THEN ghi_chu END AS ghi_chu, do_nang_nguon, do_nang_ly_do, chua_ro, trang_thai = 'xong' AND ${dongDoDon('viec')} AS do_don
+         CASE WHEN trang_thai = 'mo' THEN ghi_chu END AS ghi_chu, do_nang_nguon, do_nang_ly_do, chua_ro
        FROM viec WHERE to_chuc_id = ?1 AND ((trang_thai = 'mo' AND ${KHONG_DE_SAU_TRU_CON}) OR trang_thai = 'xong')`,
     ).bind(tc),
     env.CSDL.prepare('SELECT id, ten, mau FROM du_an WHERE to_chuc_id = ?1').bind(tc),

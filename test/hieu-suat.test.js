@@ -147,8 +147,25 @@ test('trang Hiệu suất: việc đóng khi dọn dữ liệu không tính là 
   // Lịch sử của tổ chức khác, dù ghi trùng mã việc, không đổi được số của tổ chức này.
   db.exec("INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, ly_do, luc) VALUES ('t2', 1, 'xong', '[Sửa dữ liệu] x', 'x')");
   assert.equal((await layHieuSuat(env, 't')).xong.hom_nay, 3);
-  const troChoi = await (await xuLyGame(new Request('https://x/api/game'), env, 't', '/api/game')).json();
-  assert.equal(troChoi.man.da_ha, 3, 'trò chơi ở đầu trang Hiệu suất ra cùng số');
+});
+
+// Trò chơi dựng lại mọi trận từ danh sách việc mỗi lần mở, nên bỏ bớt việc đã dọn khỏi đó là mất điểm và lần hạ Boss của những ngày trước.
+test('trò chơi vẫn tính việc đóng khi dọn dữ liệu: dọn việc nào thì điểm và lần hạ Boss đã có cũng không mất', async () => {
+  for (const deSau of [true, false]) {
+    const db = dungCsdl();
+    db.exec("INSERT INTO to_chuc (id, ten, tao_luc) VALUES ('t', 'T', '2026-01-01'); INSERT INTO du_an (id, to_chuc_id, ten, tao_luc) VALUES (1, 't', 'Thư viện', 'x')");
+    const env = { CSDL: d1(db) };
+    for (let i = 1; i <= 4; i++) db.prepare("INSERT INTO viec (to_chuc_id, tieu_de, trang_thai, du_an_id, tao_luc, cap_nhat_luc) VALUES ('t', ?, 'mo', 1, '2026-10-01T00:00:00.000Z', 'x')").run(`Kệ sách ${i}`);
+    const xem = async () => (await (await xuLyGame(new Request('https://x/api/game'), env, 't', '/api/game')).json()).nhan_vat;
+    if (deSau) await suaViec(env, 't', 4, { de_sau: true });
+    for (const id of [1, 2, 3]) await suaViec(env, 't', id, { trang_thai: 'xong' });
+    db.exec("UPDATE viec SET xong_luc = '2026-10-05T03:00:00.000Z' WHERE trang_thai = 'xong'");
+    const truoc = await xem();
+    await suaViec(env, 't', 4, { trang_thai: 'xong', ly_do: '[Sửa dữ liệu] Đã xong từ tháng trước' });
+    const sau = await xem();
+    assert.deepEqual([truoc.so_boss, sau.so_boss], [deSau ? 1 : 0, 1]);
+    assert.ok(sau.xp > truoc.xp && sau.cap >= truoc.cap);
+  }
 });
 
 test('trang Hiệu suất: việc con đóng khi dọn dữ liệu vẫn là một phần đã xong của việc cha, chỉ không tính vào số việc xong hôm nay', async () => {

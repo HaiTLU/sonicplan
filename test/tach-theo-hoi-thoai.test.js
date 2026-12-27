@@ -65,7 +65,7 @@ test('tin trước đó bỏ cuộc gọi người dùng gọi đi; cuộc gọi
   const { db, goi, env } = moiTruong();
   const cu = (nguoi, noi) => them(db, { nguoi, ten: 'Lan', ma: 'ca-nhan:1', noi, daTach: 1 });
   for (let i = 1; i <= 9; i++) cu('Lan', `em gửi anh bản in số ${i}`);
-  for (let i = 0; i < 9; i++) cu('Tôi', '[chat.recommended] sendBubbleMessage - Cuộc gọi thoại');
+  for (let i = 0; i < 45; i++) cu('Tôi', '[chat.recommended] sendBubbleMessage - Cuộc gọi thoại');
   cu('Lan', '[chat.recommended] sendBubbleMessage - Cuộc gọi nhỡ');
   them(db, { nguoi: 'Lan', ten: 'Lan', ma: 'ca-nhan:1', noi: 'anh đã xem chưa ạ' });
   await tachViecChoToChuc(env, 'tc1');

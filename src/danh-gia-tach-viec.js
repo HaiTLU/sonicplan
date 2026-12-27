@@ -3,6 +3,7 @@
 // Sự kiện lấy từ viec_su_kien (huy, doi_nhom, doi_du_an, sua_han) mà src/api/viec.js ghi lúc người dùng sửa việc; doi_han là hạn chọn bằng nút Telegram.
 
 import { laSuaDuLieu } from './nhat-ky-hanh-dong.js';
+import { CUOC_GOI_DI } from './viec.js';
 
 export const NGUONG_TACH_VIEC = { dung_viec: 0.9, dung_nguoi: 0.85, dung_du_an: 0.85, dung_han: 0.85, claude_dat: 0.7 };
 const TOI_THIEU_MAU = 5; // dưới số này chưa đủ dữ liệu để kết luận
@@ -78,7 +79,7 @@ export async function layMauRaSoat(env, tc, { tu, den }, so = SO_MAU) {
   ).bind(tc, tu, den, so.co_viec).all();
   const { results: khongViec } = await env.CSDL.prepare(
     `SELECT ${cot} FROM tin_nhan t WHERE t.to_chuc_id = ?1 AND t.an = 0 AND t.da_tach = 1 AND t.thoi_diem >= ?2 AND t.thoi_diem < ?3 AND length(COALESCE(t.noi_dung, '')) >= 15
-       AND NOT (t.nguon = 'zalo' AND t.nguoi_gui = 'Tôi' AND t.noi_dung LIKE '[chat.recommended]%') AND NOT EXISTS (SELECT 1 FROM viec v WHERE v.tin_nhan_id = t.id) ORDER BY RANDOM() LIMIT ?4`,
+       AND NOT ${CUOC_GOI_DI} AND NOT EXISTS (SELECT 1 FROM viec v WHERE v.tin_nhan_id = t.id) ORDER BY RANDOM() LIMIT ?4`,
   ).bind(tc, tu, den, so.khong_viec).all();
   const mau = [...coViec.map((t) => ({ ...t, sinh_viec: true })), ...khongViec.map((t) => ({ ...t, sinh_viec: false }))];
   for (const t of mau) {

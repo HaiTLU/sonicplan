@@ -66,29 +66,3 @@ test('dự án là Boss, việc trong dự án là boss nhỏ, hạ hết thì h
   assert.deepEqual(g.quai_le.map((q) => q.id), [6]);
   assert.ok(g.thanh_tich.find((t) => t.ma === 'ha-boss').dat);
 });
-
-test('việc đóng khi dọn dữ liệu không hạ Boss, không cộng điểm, không làm qua màn; các việc tự xong để dành cho lần hạ sau', () => {
-  const da = [{ id: 1, ten: 'Đào tạo', mau: null }];
-  const xong = (id, ngay, o = {}) => v(id, { du_an_id: 1, trang_thai: 'xong', tao_luc: '2026-10-01T01:00:00Z', xong_luc: `2026-10-${ngay}T03:00:00Z`, ...o });
-  const don = (id) => xong(id, 12, { do_don: 1 });
-  const choi = (ds, homNay = '2026-10-12') => tinhGame(ds, homNay, `${homNay}T05:00:00Z`, da);
-  const so = (g) => [g.nhan_vat.xp, g.nhan_vat.so_boss, g.man.da_ha, g.man.qua_man];
-  assert.deepEqual(so(choi([don(1), don(2), don(3)])), [0, 0, 0, false]);
-  // Dọn nốt việc cuối của dự án: hôm nay không hạ gì, và cũng không ghi ngược thành đã hạ Boss từ hôm qua, lúc việc kia còn mở.
-  const tuXong = [xong(1, 11), xong(2, 11), xong(3, 11)];
-  assert.deepEqual(so(choi([...tuXong, don(4)])), [60, 0, 0, false]);
-  // Dự án có việc mới, hôm sau tự làm xong: hạ Boss với bốn việc tự làm, không kể việc đã dọn (100 + 15 x 4).
-  const g = choi([...tuXong, don(4), xong(5, 13, { tao_luc: '2026-10-13T01:00:00Z' })], '2026-10-13');
-  assert.deepEqual([...so(g), g.nhat_ky[0].xp], [80 + 160, 1, 2, true, 160]);
-  // Boss đang đánh: số đã hạ và điểm thưởng báo trước đếm giống lúc hạ thật.
-  const [b] = choi([...tuXong, don(4), v(6, { du_an_id: 1 })]).boss;
-  assert.deepEqual([b.so_xong, b.xp_neu_ha], [3, 160]);
-});
-
-test('màn đã qua: việc đóng khi dọn dữ liệu không làm ngày cũ thành trễ, và một mình nó cũng không làm ngày đó thành đã qua', () => {
-  const xong = (id, han, ngay, o = {}) => v(id, { trang_thai: 'xong', han_goc: han, han_ngay: han, xong_luc: `${ngay}T03:00:00Z`, ...o });
-  const g = tinhGame([
-    xong(1, '2026-10-08', '2026-10-08'), xong(2, '2026-10-08', '2026-10-12', { do_don: 1 }), xong(3, '2026-10-09', '2026-10-12', { do_don: 1 }), xong(4, '2026-10-10', '2026-10-11'),
-  ], '2026-10-12', '2026-10-12T05:00:00Z');
-  assert.equal(g.nhan_vat.so_man_qua, 1);
-});
