@@ -245,3 +245,11 @@ test('tin Zalo vài chữ không số không gọi AI, tin có giờ hay có "@"
   assert.equal(laTinVun({ nguon: 'telegram', noi_dung: 'ok' }), false);
   assert.equal(laTinVun({ nguon: 'zalo', tieu_de: 'Biên bản', noi_dung: 'ok' }), false);
 });
+
+// Zalo ghi mỗi cuộc gọi thành một tin. Cuộc gọi do người dùng gọi đi thì đã gọi xong: đưa cho AI chỉ sinh ra việc "Gọi cho ...".
+test('thông báo cuộc gọi do chính người dùng gọi đi không gọi AI; người khác gọi tới, hay chữ người dùng tự viết thì vẫn đọc', async () => {
+  const { laTinVun } = await import('../src/viec.js');
+  const goi = (o) => laTinVun({ nguon: 'zalo', nguoi_gui: 'Tôi', tieu_de: 'Lan', noi_dung: '[chat.recommended] sendBubbleMessage - Cuộc gọi', ...o });
+  assert.deepEqual([goi(), goi({ noi_dung: '[chat.recommended] sendBubbleMessage - Cuộc gọi thoại' }), goi({ tieu_de: null })], [true, true, true]);
+  for (const o of [{ nguoi_gui: 'Lan' }, { nguoi_gui: 'Lan', noi_dung: '[chat.recommended] sendBubbleMessage - Cuộc gọi nhỡ' }, { noi_dung: 'Cuộc gọi lúc 3h chiều mai với chị Lan' }, { noi_dung: '[chat.recommended] https://vi-du.vn - Cuộc gọi vốn đợt 2' }, { nguon: 'gmail' }]) assert.equal(goi(o), false, JSON.stringify(o));
+});

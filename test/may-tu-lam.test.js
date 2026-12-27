@@ -303,6 +303,20 @@ test('đóng việc: máy vừa đóng mà lô sau người nhờ xin gửi lạ
   }
 });
 
+test('việc đóng kèm nhãn "[Claude làm xong]" hay "[Sửa dữ liệu]" không nhận tin mới: người nhờ xin lại thì thành việc mới; tự bấm xong sau đó thì lại nhận', async () => {
+  const [TEN, LAI] = ['Gửi danh sách lớp A cho cô Hoa', 'Gửi lại danh sách lớp A cho cô Hoa'];
+  for (const nhan of ['[Claude làm xong] https://vi-du.vn/ket-qua', '[CLAUDE LÀM XONG] viết hoa', '[Sửa dữ liệu] Đã gửi từ tuần trước']) for (const tuBam of [false, true]) {
+    const m = moiTruong();
+    const v = m.viec({ ten: TEN });
+    await suaViec(m.env, 't', v, { trang_thai: 'xong', ly_do: nhan });
+    if (tuBam) for (const tt of ['mo', 'xong']) await suaViec(m.env, 't', v, { trang_thai: tt });
+    await m.nhan({ noi: 'Em gửi lại danh sách giúp cô' }, VIEC_MOI({ tieu_de: LAI }));
+    const ten = `${nhan}, ${tuBam ? 'mở lại rồi tự bấm xong' : 'để nguyên'}`;
+    assert.deepEqual([m.theoTen(LAI).length, m.suKien(v, 'tin_trung_xong').length], tuBam ? [0, 1] : [1, 0], ten);
+    assert.equal(/\[đã xong\] Gửi danh sách lớp A/.test(m.env.loiNhac), tuBam, ten);
+  }
+});
+
 test('đóng việc: ghi chú chỉ nói "máy đã đóng việc" khi đã đóng thật, hoàn tác thì bỏ câu đó', async () => {
   const m = moiTruong();
   const v = m.viec({ ten: 'Gửi danh sách lớp A cho cô Hoa' });
@@ -717,13 +731,19 @@ async function coBot(m) {
       const cho = [];
       for (const data of [ds].flat()) {
         await nhanWebhook(new Request('https://x/nhan/telegram', { method: 'POST', headers: { 'x-telegram-bot-api-secret-token': await biMatWebhook(BOT) },
-          body: JSON.stringify({ callback_query: { id: '1', data, from: { id: from }, message: { message_id: 7, text: tin.text, reply_markup: tin.reply_markup, chat: { id: 99, type: 'private' } } } }) }), m.env, { waitUntil: (p) => cho.push(p) });
+          body: JSON.stringify({ callback_query: { id: '1', data, from: { id: from }, message: { message_id: 7, date: Math.floor(Date.now() / 1000) - 60, text: tin.text, reply_markup: tin.reply_markup, chat: { id: 99, type: 'private' } } } }) }), m.env, { waitUntil: (p) => cho.push(p) });
       }
       await Promise.all(cho);
     }),
   };
 }
 const cacNut = (tin) => (tin.reply_markup?.inline_keyboard || []).map((h) => h.map((n) => n.text));
+// Việc mới chưa có ngày: một hàng nút chọn ngày và một câu chú thích cuối tin.
+const HOI_NGAY = '\n\nViệc chưa có ngày: bấm nút cùng số để chọn. Không bấm thì việc nằm lại.';
+const nutNgay = (so) => [`${so}. Mai`, 'Tuần sau', 'Để sau', 'Bỏ'];
+const maNut = (tin) => (tin.reply_markup?.inline_keyboard || []).map((h) => h.map((n) => n.callback_data));
+const ngan = (ngay) => `${ngay.slice(8)}/${ngay.slice(5, 7)}`;
+const lanSua = (goi) => goi.filter((g) => g.p === 'editMessageText').at(-1);
 const sauTrua = (gio) => new Date(Date.parse(TRUA) + gio * 3600000).toISOString();
 
 test('tin mỗi giờ: việc mới kèm dự án và cờ trùng, rồi việc máy tự gộp, tự đóng; mỗi việc máy làm một nút, số trên nút là số của dòng', async () => {
@@ -746,9 +766,10 @@ Máy đã tự làm:
 3. Gộp tin của Bình vào việc "Gửi lại bản đã ký"
 4. Đóng "Gửi danh sách lớp A cho cô Hoa": Cô Hoa nhắn "Cô nhận được danh sách rồi nhé"
 
-Bấm Hoàn tác để gỡ việc khỏi dự án, tách thành việc riêng hoặc mở lại việc.`);
-  assert.deepEqual(cacNut(tin), [['Hoàn tác 1', 'Hoàn tác 3', 'Hoàn tác 4']]);
-  assert.deepEqual(tin.reply_markup.inline_keyboard[0].map((n) => n.callback_data), m.may().map((d) => `dx:${d.id}:ht`));
+Bấm Hoàn tác để gỡ việc khỏi dự án, tách thành việc riêng hoặc mở lại việc.
+Việc chưa có ngày: bấm nút cùng số để chọn. Không bấm thì việc nằm lại.`);
+  assert.deepEqual(cacNut(tin), [nutNgay(2), ['Hoàn tác 1', 'Hoàn tác 3', 'Hoàn tác 4']]);
+  assert.deepEqual(maNut(tin)[1], m.may().map((d) => `dx:${d.id}:ht`));
   assert.deepEqual(await bot.bao(new Date(Date.parse(TRUA) + 3600000).toISOString()), [], 'giờ sau không báo lại');
 });
 
@@ -778,7 +799,7 @@ test('tin mỗi giờ: việc vừa tách ra do người dùng bấm Hoàn tác 
   await m.nhan({ noi: 'Nhờ em lập bảng câu hỏi' }, VIEC_MOI({ tieu_de: 'Lập bảng câu hỏi' }));
   m.db.prepare("UPDATE viec SET trang_thai = 'xong', xong_luc = ? WHERE tieu_de = 'Gửi lại bản đã ký'").run(luc(40));
   await m.nhan({ noi: 'Em gửi lại bản đã ký giúp cô' }, VIEC_MOI());
-  assert.deepEqual((await bot.bao()).map((t) => t.text), ['2 việc mới từ tin nhắn:\n- Lập bảng câu hỏi: bạn tự làm\n- Gửi lại bản đã ký: bạn tự làm'], 'tin khác nhờ việc cùng tên cũng là việc mới');
+  assert.deepEqual((await bot.bao()).map((t) => t.text), [`2 việc mới từ tin nhắn:\n1. Lập bảng câu hỏi: bạn tự làm\n2. Gửi lại bản đã ký: bạn tự làm${HOI_NGAY}`], 'tin khác nhờ việc cùng tên cũng là việc mới');
 
   const n = moiTruong();
   const bot2 = await coBot(n);
@@ -808,7 +829,7 @@ test('tin mỗi giờ: việc và việc máy làm ghi sau giờ báo để dàn
   const truoc = luc(0.01);
   await m.nhan({ noi: 'Bên bandoc nhờ em gửi lại bản đã ký' }, VIEC_MOI());
   assert.deepEqual(await bot.bao(truoc), []);
-  assert.deepEqual((await bot.bao()).map((t) => cacNut(t)), [[['Hoàn tác 1']]]);
+  assert.deepEqual((await bot.bao()).map((t) => cacNut(t)), [[nutNgay(1), ['Hoàn tác 1']]]);
 
   const n = moiTruong();
   const bot2 = await coBot(n);
@@ -868,7 +889,7 @@ test('tin mỗi giờ: một tổ chức chặn bot thì các tổ chức khác 
     }
     let thu = 0;
     const hong = (g) => g.chat_id === chan && ++thu && 403;
-    assert.deepEqual((await bot.bao(TRUA, hong)).map((g) => [g.chat_id, g.text]), [[con, `1 việc mới từ tin nhắn:\n- ${ten}`]]);
+    assert.deepEqual((await bot.bao(TRUA, hong)).map((g) => [g.chat_id, g.text]), [[con, `1 việc mới từ tin nhắn:\n1. ${ten}${HOI_NGAY}`]]);
     assert.equal(thu, 1, 'bot bị chặn thì không thử nốt các tin sau');
     await assert.rejects(bot.bao(sauTrua(1), hong), /bị từ chối/, 'không còn tổ chức nào nhận được thì tác vụ báo lỗi, tổ chức kia không bị báo lại');
     assert.deepEqual((await bot.bao(sauTrua(2))).map((g) => g.chat_id), [chan, chan, chan], 'bỏ chặn thì nhận đủ');
@@ -887,14 +908,14 @@ test('tin mỗi giờ: tắt mục này lâu ngày rồi bật lại thì chỉ 
   assert.deepEqual((await bot.bao()).map((t) => t.text.match(/Soạn mục \d+|lớp \d+/g)), [['Soạn mục 47', 'Soạn mục 1', 'lớp 47']]);
 });
 
-test('tin mỗi giờ: người dùng đã đổi dự án thì không nêu dự án máy xếp, không có nút', async () => {
+test('tin mỗi giờ: người dùng đã đổi dự án thì không nêu dự án máy xếp, không có nút Hoàn tác', async () => {
   const m = moiTruong();
   const bot = await coBot(m);
   await m.nhan({ noi: 'Bên bandoc nhờ em gửi lại bản đã ký' }, VIEC_MOI());
   await suaViec(m.env, 't', m.theoTen('Gửi lại bản đã ký')[0].id, { du_an_id: 2 });
   const [tin] = await bot.bao();
-  assert.equal(tin.text, '1 việc mới từ tin nhắn:\n- Gửi lại bản đã ký: bạn tự làm');
-  assert.equal(tin.reply_markup, undefined);
+  assert.equal(tin.text, `1 việc mới từ tin nhắn:\n1. Gửi lại bản đã ký: bạn tự làm${HOI_NGAY}`);
+  assert.deepEqual(cacNut(tin), [nutNgay(1)]);
 });
 
 test('tin mỗi giờ: quá 10 dòng thì chia nhiều tin, số chạy liền, không bỏ sót việc nào, không quá dài', () => {
@@ -903,9 +924,10 @@ test('tin mỗi giờ: quá 10 dòng thì chia nhiều tin, số chạy liền, 
   const tin = tinViecMoi('23 việc mới từ tin nhắn:', viec, may);
   assert.deepEqual(tin.map((t) => t.chu.match(/^\d+\. /gm).length), [10, 10, 4]);
   assert.match(tin[0].chu, /^23 việc mới từ tin nhắn:\n1\. Việc 1\n2\. Việc 2\. Dự án Kho sách \(theo cuộc trò chuyện\)\n/);
-  assert.match(tin[1].chu, /^23 việc mới từ tin nhắn \(tiếp\):\n11\. Việc 11\n[^]*20\. Việc 20$/);
-  assert.match(tin[2].chu, /\n23\. Việc 23\n\nMáy đã tự làm:\n24\. Gộp tin của Lan[^\n]*\n\nBấm Hoàn tác để tách thành việc riêng\.$/);
-  assert.deepEqual(tin.map((t) => t.nut.flat().map((n) => [n.text, n.callback_data])), [[['Hoàn tác 2', 'dx:501:ht']], [], [['Hoàn tác 24', 'dx:502:ht']]]);
+  assert.match(tin[1].chu, /^23 việc mới từ tin nhắn \(tiếp\):\n11\. Việc 11\n[^]*20\. Việc 20\n\nViệc chưa có ngày: [^\n]*$/);
+  assert.match(tin[2].chu, /\n23\. Việc 23\n\nMáy đã tự làm:\n24\. Gộp tin của Lan[^\n]*\n\nBấm Hoàn tác để tách thành việc riêng\.\nViệc chưa có ngày: [^\n]*$/);
+  assert.deepEqual(tin.map((t) => t.nut.flat().filter((n) => n.callback_data.endsWith(':ht')).map((n) => [n.text, n.callback_data])), [[['Hoàn tác 2', 'dx:501:ht']], [], [['Hoàn tác 24', 'dx:502:ht']]]);
+  assert.deepEqual(tin.map((t) => t.nut.filter((h) => h.length === 4).map((h) => [h[0].text, h[0].callback_data])), [[1, 10], [11, 20], [21, 23]].map(([a, b]) => Array.from({ length: b - a + 1 }, (_, i) => [`${a + i}. Mai`, `v:${a + i}:nmai`])));
   const nhieuNut = tinViecMoi('x', [], Array.from({ length: 7 }, (_, i) => ({ ...may[1], id: i })));
   assert.deepEqual(nhieuNut[0].nut.map((h) => h.length), [3, 3, 1]);
   const dai = tinViecMoi('x', Array.from({ length: 10 }, (_, i) => ({ id: i, tieu_de: 'a'.repeat(200), ghi_chu: `[Gợi ý] Nhóm 2\n1. ${'b'.repeat(400)}` })), []);
@@ -918,7 +940,7 @@ test('nút Hoàn tác trên Telegram: làm đúng việc đó, chỉ gỡ nút �
   const bot = await coBot(m);
   const dong = m.viec({ ten: 'Gửi danh sách lớp A cho cô Hoa' });
   m.viec({ ten: 'Gửi lại bản đã ký', cuoc: 'ca-nhan:an', nguoi: 'An' });
-  await m.nhan({ cuoc: 'ca-nhan:d', nguoi: 'Dũng', noi: 'Bên bandoc nhờ anh lập bảng câu hỏi' }, VIEC_MOI({ tieu_de: 'Lập bảng câu hỏi' }));
+  await m.nhan({ cuoc: 'ca-nhan:d', nguoi: 'Dũng', noi: 'Bên bandoc nhờ anh lập bảng câu hỏi' }, VIEC_MOI({ tieu_de: 'Lập bảng câu hỏi', han_ngay: MAI }));
   await m.nhan({ cuoc: 'ca-nhan:binh', nguoi: 'Bình', noi: 'Em gửi lại bản đã ký giúp anh' }, VIEC_MOI());
   await m.nhan({ noi: 'Cô nhận được danh sách rồi nhé' }, m.ao(dong));
   const [tin] = await bot.bao();
@@ -945,7 +967,7 @@ test('nút Hoàn tác trên Telegram: làm đúng việc đó, chỉ gỡ nút �
 test('nút Hoàn tác: việc đã đổi sau đó thì nói rõ và gỡ nút; lỗi tạm thời thì giữ nút để bấm lại', async () => {
   const m = moiTruong();
   const bot = await coBot(m);
-  await m.nhan({ noi: 'Bên bandoc nhờ em gửi lại bản đã ký' }, VIEC_MOI());
+  await m.nhan({ noi: 'Bên bandoc nhờ em gửi lại bản đã ký' }, VIEC_MOI({ han_ngay: MAI }));
   const [tin] = await bot.bao();
   const [n] = tin.reply_markup.inline_keyboard.flat().map((x) => x.callback_data);
   m.db.exec("CREATE TRIGGER hong BEFORE UPDATE OF du_an_id ON viec BEGIN SELECT RAISE(ABORT, 'hỏng'); END");
@@ -964,7 +986,7 @@ test('nút Hoàn tác: việc đã đổi sau đó thì nói rõ và gỡ nút; 
 test('nút Hoàn tác trên tin quá cũ: việc vẫn được hoàn tác, tin để nguyên; nút không còn trên tin thì ghi kết quả không kèm số', async () => {
   const m = moiTruong();
   const bot = await coBot(m);
-  await m.nhan({ noi: 'Bên bandoc nhờ em gửi lại bản đã ký' }, VIEC_MOI());
+  await m.nhan({ noi: 'Bên bandoc nhờ em gửi lại bản đã ký' }, VIEC_MOI({ han_ngay: MAI }));
   const [tin] = await bot.bao();
   const [n] = tin.reply_markup.inline_keyboard.flat().map((x) => x.callback_data);
   assert.deepEqual((await bot.bam({}, n)).map((g) => [g.p, g.text]), [['answerCallbackQuery', 'Đã gỡ "Gửi lại bản đã ký" khỏi dự án Khảo sát bạn đọc.']]);
@@ -990,4 +1012,82 @@ test('API hoàn tác: chỉ chủ tổ chức; đề xuất thường và việc
   assert.deepEqual([kq.status, await kq.json()], [200, { ok: true, chu: 'Đã gỡ "Gửi lại bản đã ký" khỏi dự án Khảo sát bạn đọc.' }]);
   assert.equal(m.theoTen('Gửi lại bản đã ký')[0].du_an_id, null);
   assert.equal((await goi(id)).status, 409);
+});
+
+// ---- Hỏi ngày cho việc mới (PM chọn 27/12/2026) ----
+
+test('tin mỗi giờ: việc mới chưa có ngày có một hàng nút Mai, Tuần sau, Để sau, Bỏ mang số của dòng; việc có hạn, việc con thì không', async () => {
+  const m = moiTruong();
+  const bot = await coBot(m);
+  const cha = m.viec({ ten: 'Tổ chức hội thảo', truoc: 3 });
+  m.viec({ ten: 'Nộp báo cáo', han: MAI, truoc: 0.01 });
+  const a = m.viec({ ten: 'Soạn thông báo mượn sách', truoc: 0.01 });
+  m.db.prepare('UPDATE viec SET viec_cha_id = ? WHERE id = ?').run(cha, m.viec({ ten: 'Đặt hội trường', truoc: 0.01 }));
+  const b = m.viec({ ten: 'Lập bảng câu hỏi', truoc: 0.01 });
+  const [tin, ...thua] = await bot.bao();
+  assert.equal(thua.length, 0);
+  assert.equal(tin.text, `4 việc mới từ tin nhắn:\n1. Nộp báo cáo (hạn ${ngan(MAI)})\n2. Soạn thông báo mượn sách\n3. Đặt hội trường\n4. Lập bảng câu hỏi${HOI_NGAY}`);
+  assert.deepEqual(cacNut(tin), [nutNgay(2), nutNgay(4)]);
+  assert.deepEqual(maNut(tin), [a, b].map((id) => ['nmai', 'ntuan', 'sau', 'bo'].map((x) => `v:${id}:${x}`)));
+});
+
+test('tin mỗi giờ: mọi việc mới đều có hạn và máy không làm gì thì vẫn là danh sách gạch đầu dòng, không có nút', async () => {
+  const m = moiTruong();
+  const bot = await coBot(m);
+  m.viec({ ten: 'Nộp báo cáo', han: MAI, truoc: 0.01 });
+  const [tin] = await bot.bao();
+  assert.deepEqual([tin.text, tin.reply_markup], [`1 việc mới từ tin nhắn:\n- Nộp báo cáo (hạn ${ngan(MAI)})`, undefined]);
+});
+
+test('nút chọn ngày và nút Hoàn tác trong cùng một tin: bấm loại này không làm mất nút và kết quả của loại kia', async () => {
+  const m = moiTruong();
+  const bot = await coBot(m);
+  m.viec({ ten: 'Gửi lại bản đã ký', cuoc: 'ca-nhan:an', nguoi: 'An' });
+  await m.nhan({ cuoc: 'ca-nhan:d', nguoi: 'Dũng', noi: 'Bên bandoc nhờ anh lập bảng câu hỏi' }, VIEC_MOI({ tieu_de: 'Lập bảng câu hỏi' }));
+  await m.nhan({ cuoc: 'ca-nhan:e', nguoi: 'Em', noi: 'Anh in thẻ thư viện giúp em' }, VIEC_MOI({ tieu_de: 'In thẻ thư viện' }));
+  await m.nhan({ cuoc: 'ca-nhan:binh', nguoi: 'Bình', noi: 'Em gửi lại bản đã ký giúp anh' }, VIEC_MOI());
+  const [tin] = await bot.bao();
+  const [v1, v2] = ['Lập bảng câu hỏi', 'In thẻ thư viện'].map((ten) => m.theoTen(ten)[0].id);
+  assert.deepEqual(cacNut(tin), [nutNgay(1), nutNgay(2), ['Hoàn tác 1', 'Hoàn tác 3']]);
+  const [hang1, hang2, [ht1, ht3]] = maNut(tin);
+  assert.match(tin.text, /Bấm Hoàn tác để gỡ việc khỏi dự án hoặc tách thành việc riêng\.\nViệc chưa có ngày: bấm nút cùng số để chọn\. Không bấm thì việc nằm lại\.$/);
+
+  // Lần lượt: chọn ngày cho việc 1, hoàn tác dự án của việc 1, rồi cất việc 2.
+  const mai = congNgay(ngayVN(), 1);
+  const lan1 = lanSua(await bot.bam(tin, `v:${v1}:nmai`));
+  assert.equal(lan1.text, `${tin.text}\n1. Đã đặt hạn ${ngan(mai)}.`);
+  assert.deepEqual(maNut(lan1), [hang2, [ht1, ht3]]);
+  const lan2 = lanSua(await bot.bam(lan1, ht1));
+  assert.equal(lan2.text, `${lan1.text}\n1. Đã gỡ "Lập bảng câu hỏi" khỏi dự án Khảo sát bạn đọc.`);
+  assert.deepEqual(maNut(lan2), [hang2, [ht3]]);
+  const lan3 = lanSua(await bot.bam(lan2, `v:${v2}:sau`));
+  assert.equal(lan3.text, `${lan2.text}\n2. Đã cất vào Để sau.`);
+  assert.deepEqual(maNut(lan3), [[ht3]]);
+  assert.deepEqual([m.doc(v1).han_ngay, m.doc(v1).du_an_id, m.doc(v2).trang_thai, Boolean(m.doc(v2).de_sau_luc)], [mai, null, 'mo', true]);
+  assert.equal(hang1.length, 4);
+});
+
+test('bấm nhanh nút chọn ngày và nút Hoàn tác khi tin chưa kịp sửa: lần sửa cuối có đủ mọi kết quả, chỉ còn nút chưa bấm', async () => {
+  const m = moiTruong();
+  const bot = await coBot(m);
+  await m.nhan({ cuoc: 'ca-nhan:d', nguoi: 'Dũng', noi: 'Bên bandoc nhờ anh lập bảng câu hỏi' }, VIEC_MOI({ tieu_de: 'Lập bảng câu hỏi' }));
+  await m.nhan({ cuoc: 'ca-nhan:e', nguoi: 'Em', noi: 'Anh in thẻ thư viện giúp em' }, VIEC_MOI({ tieu_de: 'In thẻ thư viện' }));
+  await m.nhan({ cuoc: 'ca-nhan:g', nguoi: 'Giang', noi: 'Anh dán nhãn kệ sách giúp em' }, VIEC_MOI({ tieu_de: 'Dán nhãn kệ sách' }));
+  const [tin] = await bot.bao();
+  const [v1, v2, v3] = ['Lập bảng câu hỏi', 'In thẻ thư viện', 'Dán nhãn kệ sách'].map((ten) => m.theoTen(ten)[0].id);
+  const ht1 = maNut(tin).at(-1)[0];
+  for (const thuTu of [[`v:${v1}:nmai`, ht1, `v:${v2}:sau`], [ht1, `v:${v2}:sau`, `v:${v1}:nmai`]]) {
+    const sua = lanSua(await bot.bam(tin, thuTu));
+    assert.deepEqual(sua.text.slice(tin.text.length + 1).split('\n').sort(), [`1. Đã gỡ "Lập bảng câu hỏi" khỏi dự án Khảo sát bạn đọc.`, `1. Đã đặt hạn ${ngan(congNgay(ngayVN(), 1))}.`, '2. Đã cất vào Để sau.'].sort());
+    assert.deepEqual(maNut(sua), [['nmai', 'ntuan', 'sau', 'bo'].map((x) => `v:${v3}:${x}`)]);
+    m.db.exec(`UPDATE viec SET han_ngay = NULL, de_sau_luc = NULL, du_an_id = 1; UPDATE de_xuat_tro_ly SET trang_thai = 'duyet', ket_qua = NULL; DELETE FROM nhat_ky_hanh_dong`);
+  }
+});
+
+test('nút chọn ngày trên tin quá cũ: việc vẫn có hạn, chỉ trả lời nhanh, không sửa tin', async () => {
+  const m = moiTruong();
+  const bot = await coBot(m);
+  const id = m.viec({ ten: 'In thẻ thư viện', truoc: 0.01 });
+  assert.deepEqual((await bot.bam({}, `v:${id}:nmai`)).map((g) => [g.p, g.text]), [['answerCallbackQuery', `Đã đặt hạn ${ngan(congNgay(ngayVN(), 1))}.`]]);
+  assert.equal(m.doc(id).han_ngay, congNgay(ngayVN(), 1));
 });

@@ -258,3 +258,27 @@ test('đo hiệu quả lời dặn: giảm, không giảm, chưa đủ ngày ho�
   assert.equal(r[0].ket_luan, 'khong_giam');
   assert.equal(r[0].goi_y_go, true);
 });
+
+test('đặt hạn lần đầu cho việc chưa có hạn không phải dời hạn, nhưng vẫn là một việc người dùng giữ lại', () => {
+  const dat = (n, truoc) => Array.from({ length: n }, () => ({ ...hd('nut_dat_han'), truoc }));
+  assert.deepEqual(phanTichThoiQuen(dat(6, null)), []);
+  assert.deepEqual(phanTichThoiQuen(dat(6, '2026-12-20')).map((x) => x.ma), ['hay_doi']);
+  assert.deepEqual(phanTichThoiQuen([...dat(6, null), ...lap('nut_bo', 5)]), [], '5 trên 11 việc bị bỏ, chưa tới một nửa');
+});
+
+test('chỉ số "Đúng hạn" bỏ khỏi cả hai phía việc mà người dùng đặt hạn lần đầu, trên web hay bằng nút Telegram', async () => {
+  const { env, db } = await dung();
+  const luc = new Date(Date.now() - 3600000).toISOString();
+  for (let i = 1; i <= 10; i++) themViecThu(db, i, 'zalo', luc);
+  db.exec('UPDATE viec SET han_ngay = NULL, han_goc = NULL WHERE id > 5');
+  const chiSo = async () => { const c = (await tinhChatLuongTachViec(env, 'tc1', { tu: '2020-01-01', den: '9999' })).chi_so.find((x) => x.ma === 'dung_han'); return [c.tu_so, c.mau_so]; };
+  assert.deepEqual(await chiSo(), [0, 5]);
+  await suaViec(env, 'tc1', 6, { han_ngay: '2030-01-05' });
+  await apDungNutViec(env, 'tc1', { viec_id: 7, hanh_dong: 'nmai' });
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM viec WHERE han_goc IS NOT NULL').get().n, 7);
+  assert.deepEqual(await chiSo(), [0, 5]);
+  await suaViec(env, 'tc1', 6, { han_ngay: '2030-01-09' });
+  assert.deepEqual(await chiSo(), [0, 5], 'sửa tiếp hạn do chính mình đặt cũng không nói gì về AI');
+  await suaViec(env, 'tc1', 1, { han_ngay: '2030-01-05' });
+  assert.deepEqual(await chiSo(), [1, 5], 'sửa hạn AI đã đọc thì vẫn tính là AI sai');
+});

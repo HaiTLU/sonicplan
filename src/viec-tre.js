@@ -2,6 +2,7 @@
 // mỗi việc một ngày đề nghị và ba nút Đồng ý, Xong, Bỏ. Không bấm thì hạn giữ nguyên, sáng sau hỏi các việc khác trước.
 
 import { cat, congNgay } from './tien-ich.js';
+import { KHONG_PHAI_SUA_DU_LIEU } from './nhat-ky-hanh-dong.js';
 import { KHONG_DE_SAU } from './viec-qua-gio.js';
 
 export const TOI_DA_HOI_TRE = 5;
@@ -22,6 +23,12 @@ export function deNghiNgay(homNay, i = 0) {
     if (new Date(`${ngay}T00:00:00Z`).getUTCDay() !== 0 && !NGHI_LE.includes(ngay.slice(5))) con--;
   }
   return ngay;
+}
+
+// Nút Tuần sau: thứ Hai của tuần sau, gặp ngày nghỉ lễ thì lùi như trên. Bấm vào Chủ nhật thì thứ Hai ngay hôm sau đã là nút Mai, nên lấy thứ Hai kế tiếp.
+export function dauTuanSau(homNay) {
+  const thu = new Date(`${homNay}T00:00:00Z`).getUTCDay();
+  return deNghiNgay(congNgay(homNay, 7 - thu));
 }
 
 // Ngày đang có ít việc mở nhất trong các ngày đề nghị kế tiếp, bằng nhau thì ngày sớm hơn. Bấm liền nhiều nút của một tin cũ thì việc rải ra như lúc
@@ -65,20 +72,26 @@ export const ghiDaHoi = (env, viec, bayGio) => ghiDau(env, viec, DA_HOI, bayGio)
 
 // ---- Danh sách Để sau, gửi sáng thứ Hai ----
 const MOI_TIN = 10;
+const TOI_DA_LIET_KE = 30; // một sáng; phần còn lại nêu ở thứ Hai sau
 const DA_LIET_KE = 'de_sau'; // dấu trong nhac_da_gui: lúc liệt kê gần nhất
 
-// Việc vào Để sau từ sau lần liệt kê gần nhất, việc mới trễ trước.
+// Việc vào Để sau từ sau lần liệt kê gần nhất: việc của dự án đang chạy trước, rồi việc vào trước. Việc cất khi dọn dữ liệu thì người dùng đã duyệt danh sách.
 export async function docDeSauMoi(env, tc) {
   const { results } = await env.CSDL.prepare(
     `SELECT v.id, v.tieu_de, v.han_ngay, v.gio_hen FROM viec v LEFT JOIN nhac_da_gui n ON n.viec_id = v.id AND n.loai = ?2
-     WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'mo' AND v.de_sau_luc IS NOT NULL AND (n.luc IS NULL OR n.luc < v.de_sau_luc) ORDER BY v.han_ngay DESC, v.id`,
+       LEFT JOIN du_an d ON d.id = v.du_an_id AND d.to_chuc_id = v.to_chuc_id AND d.ngung_luc IS NULL
+     WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'mo' AND v.de_sau_luc IS NOT NULL AND (n.luc IS NULL OR n.luc < v.de_sau_luc)
+       AND COALESCE((SELECT ${KHONG_PHAI_SUA_DU_LIEU} FROM viec_su_kien e WHERE e.viec_id = v.id AND e.to_chuc_id = v.to_chuc_id AND e.loai = 'de_sau' ORDER BY e.id DESC LIMIT 1), 1)
+     ORDER BY d.id IS NULL, v.de_sau_luc, v.han_ngay DESC, v.id`,
   ).bind(tc, DA_LIET_KE).all();
   return results;
 }
 
 // Chia danh sách thành từng tin 10 việc, số thứ tự chạy suốt. Giữ dùng chung nút đặt hạn, đặt hạn là việc trở lại danh sách hằng ngày.
 // Việc cất bằng tay mà hạn còn ở phía trước thì giữ đúng hạn đó.
-export function tinDeSau(ds, homNay) {
+export function tinDeSau(tatCa, homNay) {
+  const ds = tatCa.slice(0, TOI_DA_LIET_KE);
+  const conLai = tatCa.length - ds.length;
   const soTin = Math.ceil(ds.length / MOI_TIN);
   const hanGiu = (v, i) => (v.han_ngay >= homNay ? v.han_ngay : deNghiNgay(homNay, i));
   return Array.from({ length: soTin }, (_, t) => {
@@ -86,7 +99,7 @@ export function tinDeSau(ds, homNay) {
     const so = (i) => t * MOI_TIN + i + 1;
     return {
       viec,
-      chu: `Mới vào Để sau: ${ds.length} việc${soTin > 1 ? ` (tin ${t + 1}/${soTin})` : ''}. Các việc này không còn trong danh sách hằng ngày. Giữ là đưa về với hạn ghi trên nút; không bấm thì việc nằm yên trong Để sau.\n\n${viec.map((v, i) => `${so(i)}. ${tenNgan(v)}`).join('\n')}`,
+      chu: `Mới vào Để sau: ${tatCa.length} việc${conLai ? `, hôm nay nêu ${ds.length}, còn ${conLai} việc để thứ Hai sau` : ''}${soTin > 1 ? ` (tin ${t + 1}/${soTin})` : ''}. Các việc này không còn trong danh sách hằng ngày. Giữ là đưa về với hạn ghi trên nút; không bấm thì việc nằm yên trong Để sau.\n\n${viec.map((v, i) => `${so(i)}. ${tenNgan(v)}`).join('\n')}`,
       nut: viec.map((v, i) => [
         { text: `${so(i)}. Giữ, hạn ${ngayNgan(hanGiu(v, i))}`, callback_data: `v:${v.id}:han:${hanGiu(v, i)}` },
         { text: `${so(i)}. Bỏ`, callback_data: `v:${v.id}:bo` },

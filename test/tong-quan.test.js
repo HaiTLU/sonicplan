@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dungCsdl, d1 } from './csdl-thu.js';
 import { xuLyApi, chuanBoCuc, KHOI_TONG_QUAN } from '../src/api.js';
+import { suaViec } from '../src/api/viec.js';
 
 const phien = { email: 'a@vi-du.vn', nguoi_dung: { id: 'nd' }, to_chuc: { id: 'tc', vai_tro: 'chu' }, cac_to_chuc: [{ id: 'tc' }] };
 
@@ -39,6 +40,17 @@ test('Tổng quan trả số theo ngày, theo dự án và lưu bố cục theo 
   const sau = await goi(env, '/api/tong-quan');
   assert.equal(sau.bo_cuc.thu_tu[0], 'tin-moi');
   assert.deepEqual(sau.bo_cuc.an, ['he-thong']);
+});
+
+test('Tổng quan: việc đóng khi dọn dữ liệu không tính vào số việc đã xong, như trang Hiệu suất', async () => {
+  const db = dungCsdl();
+  const env = { CSDL: d1(db) };
+  db.prepare("INSERT INTO du_an (id, to_chuc_id, ten, tao_luc) VALUES (1, 'tc', 'Dự án A', '2026-01-01T00:00:00Z')").run();
+  for (const ten of ['tự bấm', 'dọn']) db.prepare("INSERT INTO viec (to_chuc_id, tieu_de, trang_thai, du_an_id, tao_luc, cap_nhat_luc) VALUES ('tc', ?, 'mo', 1, '2026-01-01T00:00:00Z', 'x')").run(ten);
+  await suaViec(env, 'tc', 1, { trang_thai: 'xong' });
+  await suaViec(env, 'tc', 2, { trang_thai: 'xong', ly_do: '[Sửa dữ liệu] Đã xong từ tháng trước' });
+  const kq = await goi(env, '/api/tong-quan');
+  assert.deepEqual([kq.so_lieu.xong_hom_nay, kq.theo_ngay.xong[7], kq.du_an[0].xong_7], [1, 1, 1]);
 });
 
 test('số đếm nhẹ: chỉ trả tin chưa xem và việc mở, khớp với Tổng quan', async () => {

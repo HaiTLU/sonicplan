@@ -6,7 +6,7 @@ import { docCaiDat, ghiCaiDat } from '../hop-tin.js';
 import { TAC_VU } from '../lich-chay.js';
 import { json, loi, ngayVN } from '../tien-ich.js';
 import { tinhTinhTrang } from '../tinh-trang.js';
-import { KHONG_DE_SAU } from '../viec-qua-gio.js';
+import { dongDoDon, KHONG_DE_SAU } from '../viec-qua-gio.js';
 
 // ---- Tổng quan ----
 
@@ -63,7 +63,7 @@ async function tongQuan(env, tc, phien) {
         (SELECT COUNT(*) FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND ${KHONG_DE_SAU}) AS viec_mo,
         (SELECT COUNT(*) FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND ${KHONG_DE_SAU} AND han_ngay < ?2) AS viec_qua_han,
         (SELECT COUNT(*) FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'mo' AND ${KHONG_DE_SAU} AND han_ngay = ?2) AS viec_hom_nay,
-        (SELECT COUNT(*) FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'xong' AND xong_luc >= ?5 AND xong_luc < ?6) AS xong_hom_nay,
+        (SELECT COUNT(*) FROM viec WHERE to_chuc_id = ?1 AND trang_thai = 'xong' AND xong_luc >= ?5 AND xong_luc < ?6 AND NOT ${dongDoDon('viec')}) AS xong_hom_nay,
         (SELECT COUNT(*) FROM tep WHERE to_chuc_id = ?1 AND tao_luc >= ?3) AS tep_tuan,
         (SELECT COUNT(*) FROM tep WHERE to_chuc_id = ?1 AND tao_luc >= ?4 AND tao_luc < ?3) AS tep_tuan_truoc`,
     ).bind(tc, homNay, tuanTruoc, haiTuan, dau, cuoi),
@@ -83,14 +83,14 @@ async function tongQuan(env, tc, phien) {
     ).bind(tc),
     theoNgay('tin_nhan', 'thoi_diem', 'AND an = 0'),
     theoNgay('viec', 'tao_luc'),
-    theoNgay('viec', 'xong_luc', "AND trang_thai = 'xong'"),
+    theoNgay('viec', 'xong_luc', `AND trang_thai = 'xong' AND NOT ${dongDoDon('viec')}`),
     // Bảng theo dự án: đang mở, quá hạn, tới hạn 7 ngày, xong 7 ngày.
     env.CSDL.prepare(
       `SELECT d.id, d.ten, d.mau,
          SUM(v.trang_thai = 'mo' AND v.${KHONG_DE_SAU}) AS mo,
          SUM(v.trang_thai = 'mo' AND v.${KHONG_DE_SAU} AND v.han_ngay < ?2) AS qua_han,
          SUM(v.trang_thai = 'mo' AND v.${KHONG_DE_SAU} AND v.han_ngay >= ?2 AND v.han_ngay <= ?3) AS sap_han,
-         SUM(v.trang_thai = 'xong' AND v.xong_luc >= ?4) AS xong_7
+         SUM(v.trang_thai = 'xong' AND v.xong_luc >= ?4 AND NOT ${dongDoDon('v')}) AS xong_7
        FROM du_an d LEFT JOIN viec v ON v.du_an_id = d.id AND v.to_chuc_id = d.to_chuc_id
        WHERE d.to_chuc_id = ?1 GROUP BY d.id ORDER BY mo DESC, qua_han DESC, d.ten`,
     ).bind(tc, homNay, congNgayIso(homNay, 7), tuanTruoc),

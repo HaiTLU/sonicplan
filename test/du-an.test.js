@@ -34,7 +34,7 @@ function csdlGia() {
   const db = new DatabaseSync(':memory:');
   db.exec(`CREATE TABLE du_an (id INTEGER PRIMARY KEY AUTOINCREMENT, to_chuc_id TEXT, ten TEXT, tu_khoa TEXT DEFAULT '[]', thu_tu INTEGER DEFAULT 0, tao_luc TEXT, mau TEXT, sao INTEGER DEFAULT 0, drive_link TEXT, drive_duong_dan TEXT, drive_kho_id TEXT, ngung_luc TEXT, icon TEXT, anh_khoa TEXT, UNIQUE (to_chuc_id, ten));
     CREATE TABLE viec (id INTEGER PRIMARY KEY, to_chuc_id TEXT, tieu_de TEXT, trang_thai TEXT, du_an_id INTEGER, tin_nhan_id INTEGER, nguon TEXT, mau TEXT, can_dong_bo INTEGER DEFAULT 0, lich_event_id TEXT, han_ngay TEXT, xong_luc TEXT, de_sau_luc TEXT);
-    CREATE TABLE viec_su_kien (id INTEGER PRIMARY KEY AUTOINCREMENT, to_chuc_id TEXT, viec_id INTEGER, du_an_id INTEGER, loai TEXT, noi_dung TEXT, tin_nhan_id INTEGER, luc TEXT);
+    CREATE TABLE viec_su_kien (id INTEGER PRIMARY KEY AUTOINCREMENT, to_chuc_id TEXT, viec_id INTEGER, du_an_id INTEGER, loai TEXT, noi_dung TEXT, tin_nhan_id INTEGER, luc TEXT, ly_do TEXT);
     CREATE TABLE tep (id INTEGER PRIMARY KEY, to_chuc_id TEXT, ten TEXT, nguon TEXT, nguoi_gui TEXT, tao_luc TEXT, tin_nhan_id INTEGER, thu_muc TEXT, du_an_id INTEGER, du_an_nguon TEXT);
     CREATE TABLE tin_nhan (id INTEGER PRIMARY KEY, nhom TEXT);`);
   const chay = (sql, tham) => {
@@ -243,4 +243,10 @@ test('số liệu dự án: việc quá hạn và xong trong 7 ngày qua', async
   await ins('d', 'xong', null, xa);
   const d = (await dsDuAnKemSo(env, 'tc1'))[0];
   assert.deepEqual([d.dang_mo, d.da_xong, d.qua_han, d.xong_7_ngay], [2, 2, 1, 1]);
+  // Việc đóng khi dọn dữ liệu là việc đã xong từ trước: vẫn là việc đã xong của dự án, nhưng không phải xong trong 7 ngày qua.
+  await ins('e', 'mo', null, null);
+  const { suaViec } = await import('../src/api/viec.js');
+  await suaViec(env, 'tc1', 5, { trang_thai: 'xong', ly_do: '[Sửa dữ liệu] Đã xong từ tháng trước' });
+  const sau = (await dsDuAnKemSo(env, 'tc1'))[0];
+  assert.deepEqual([sau.dang_mo, sau.da_xong, sau.xong_7_ngay], [2, 3, 1]);
 });

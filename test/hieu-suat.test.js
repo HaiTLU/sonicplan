@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chamViecToChuc, docKetQuaCham, heSoHoc, layHieuSuat, mucTai, phutThuc, tinhHieuSuat } from '../src/hieu-suat.js';
 import { d1, dungCsdl } from './csdl-thu.js';
+import { suaViec } from '../src/api/viec.js';
 
 // Giờ UTC; 03:00Z = 10:00 giờ Việt Nam.
 const v = (id, o) => ({ id, tieu_de: `Việc ${id}`, trang_thai: 'mo', tao_luc: '2026-10-10T01:00:00Z', ...o });
@@ -128,4 +129,19 @@ test('chấm việc: AI trả câu bị cắt thì vẫn lưu các việc đã c
   env.AI.run = async (_, { messages }) => { canCham = JSON.parse(messages.at(-1).content.split('Việc cần chấm:\n')[1]).map((x) => x.id); return { response: '{"viec":[]}' }; };
   await assert.rejects(chamViecToChuc(env, 'tc1'), /AI không trả kết quả chấm đọc được/);
   assert.deepEqual(canCham.sort((a, b) => a - b), [18, 19, 20, 21, 22, 23, 24, 25]);
+});
+
+test('trang Hiệu suất: việc đóng khi dọn dữ liệu không tính là việc xong; việc người dùng hay phiên Claude làm xong thì có', async () => {
+  const db = dungCsdl();
+  db.exec("INSERT INTO to_chuc (id, ten, tao_luc) VALUES ('t', 'T', '2026-01-01')");
+  const env = { CSDL: d1(db) };
+  for (const ten of ['Tự bấm', 'Claude làm', 'Dọn dữ liệu', 'Dọn rồi tự bấm']) db.prepare("INSERT INTO viec (to_chuc_id, tieu_de, trang_thai, tao_luc, cap_nhat_luc) VALUES ('t', ?, 'mo', '2026-10-01T00:00:00.000Z', 'x')").run(ten);
+  const dong = (id, o = {}) => suaViec(env, 't', id, { trang_thai: 'xong', ...o });
+  await dong(1);
+  await dong(2, { ly_do: '[Claude làm xong] https://vi-du.vn' });
+  await dong(3, { ly_do: '[Sửa dữ liệu] Đã xong từ tháng trước' });
+  await dong(4, { ly_do: '[Sửa dữ liệu] Đã xong từ tháng trước' });
+  await suaViec(env, 't', 4, { trang_thai: 'mo' });
+  await dong(4);
+  assert.equal((await layHieuSuat(env, 't')).xong.hom_nay, 3);
 });

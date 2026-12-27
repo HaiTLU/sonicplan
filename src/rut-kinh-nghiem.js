@@ -38,7 +38,7 @@ export function phanTichThoiQuen(hanhDong, { mauToiThieu = MAU_TOI_THIEU, tyLe =
     const nguon = h.boi_canh?.nguon_viec || 'khong_ro';
     const g = nhom.get(nguon) || { doi: 0, bo: 0, xong: 0, im_lang: 0, tong: 0 };
     g.tong++;
-    if (LOAI_DOI.includes(h.loai)) g.doi++;
+    if (LOAI_DOI.includes(h.loai)) g.doi += h.truoc !== null; // đặt hạn lần đầu cho việc chưa có hạn không phải là dời
     else if (LOAI_BO.includes(h.loai)) g.bo++;
     else if (LOAI_XONG.includes(h.loai)) g.xong++;
     else g.im_lang++;
