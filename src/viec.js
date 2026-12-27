@@ -14,8 +14,10 @@ import { boSungHan, canNgay, chuMoi, coNoiLuc, laNgayTrongTin, ngayChoGio, nhacG
 import { cat, chuanHoa, doGiong, khungGio, lucVN, ngayVN } from './tien-ich.js';
 import { chonDuAn, docDuAn, ghiSuKien } from './du-an.js';
 import { moTaViec, taoThongBao } from './thong-bao.js';
-import { TOI_DA_MOI_LUOT as TOI_DA_HOI, taoCauHoi, taoCauHoiThem } from './hoi-y-kien.js';
-import { cauXacNhan, chiLichSu, chuaChac, DANG_GOP, dongViecMay, ghiMayGop, ghiMayXepDuAn, GOI_Y_DONG, hopTenViec, MAY_DA_DONG, nguoiNhanKhac } from './may-tu-lam.js';
+import { HET_HAN_NGAY, TOI_DA_DANG_CHO, TOI_DA_MOI_LUOT as TOI_DA_HOI, taoCauHoi, taoCauHoiThem } from './hoi-y-kien.js';
+import { cauXacNhan, chiLichSu, chuaChac, DANG_GOP, dongViecMay, ghiMayGop, ghiMayNguoiKhac, ghiMayXepDuAn, GOI_Y_DONG, hopTenViec, MAY_DA_DONG, NGAY_NGUOI_KHAC, nguoiNhanKhac } from './may-tu-lam.js';
+import { tenHien } from './nguoi.js';
+import { cungNguoiLam, xetNguoiKhac } from './viec-nguoi-khac.js';
 import { boGhiHanChot, COT_HEN, coTheLaHen, docViecMo, dongCoNhan, GHI_HAN_CHOT, ghiHanChot, henDaQua, laCuocHen, laHanChot, laHen, TU_VIEC } from './viec-qua-gio.js';
 
 // Tiêu đề giống từ 80% với một việc đang mở trong 60 ngày (hoặc vừa xong 3 ngày) thì coi là trùng.
@@ -34,9 +36,9 @@ export async function tinTruocChoLo(env, toChucId, tin, khoa) {
   if (!ids.length || !khoa) return [];
   const { results } = await env.CSDL.prepare(
     `SELECT nguon, nguoi_gui, nhom, tieu_de, noi_dung, thoi_diem FROM tin_nhan
-     WHERE to_chuc_id = ?1 AND da_tach = 1 AND an = 0 AND id < ?2 AND tao_luc >= ?3 AND (${KHOA_HOI_THOAI}) = ?4 AND NOT ${CUOC_GOI_DI} ORDER BY id DESC LIMIT 8`,
+     WHERE to_chuc_id = ?1 AND da_tach IN (1, 3) AND an = 0 AND id < ?2 AND tao_luc >= ?3 AND (${KHOA_HOI_THOAI}) = ?4 AND NOT ${CUOC_GOI_DI} ORDER BY id DESC LIMIT 8`,
   ).bind(toChucId, Math.min(...ids), new Date(Date.now() - 3 * 86400000).toISOString(), khoa).all();
-  return results.reverse().map((t) => ({ noi_dung: chuMoi(t), thoi_diem: t.thoi_diem, dong: `[${lucVN(t.thoi_diem)}${t.nhom ? ` nhóm "${t.nhom}"` : ''} từ ${t.nguoi_gui || 'không rõ'}] ${t.tieu_de ? `${t.tieu_de}: ` : ''}${String(t.noi_dung || '').replace(/\s+/g, ' ').slice(0, 300)}` }));
+  return results.reverse().map((t) => ({ nguoi_gui: t.nguoi_gui, noi_dung: chuMoi(t), thoi_diem: t.thoi_diem, dong: `[${lucVN(t.thoi_diem)}${t.nhom ? ` nhóm "${t.nhom}"` : ''} từ ${t.nguoi_gui || 'không rõ'}] ${t.tieu_de ? `${t.tieu_de}: ` : ''}${String(t.noi_dung || '').replace(/\s+/g, ' ').slice(0, 300)}` }));
 }
 
 // Dự án người dùng đã xếp cho cuộc trò chuyện này, xét việc trong 90 ngày. Tính các lần tự xếp sau lần gỡ gần nhất của cuộc, phải cùng một dự án.
@@ -542,9 +544,10 @@ async function chayLoTin(env, toChucId, tin, bayGio, khoa = null) {
 
   // Không đưa cuộc hẹn đã qua giờ: AI gắn tin sau buổi họp ("em gửi biên bản, anh ký giúp") vào đó thì không ai thấy nữa.
   // Gồm mọi việc sinh từ chính cuộc trò chuyện này (việc cũ hay được hỏi lại, xác nhận ở đó) và 60 việc mới nhất.
-  const cuaCuoc = khoa ? new Set((await env.CSDL.prepare(
-    `SELECT v.id FROM viec v JOIN (SELECT id, ${KHOA_HOI_THOAI} AS khoa FROM tin_nhan WHERE to_chuc_id = ?1) t ON t.id = v.tin_nhan_id WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'mo' AND t.khoa = ?2`,
-  ).bind(toChucId, khoa).all()).results.map((v) => v.id)) : new Set();
+  const viecCuaCuoc = khoa ? (await env.CSDL.prepare(
+    `SELECT v.id, v.tieu_de, v.han_ngay, v.gio_hen, v.de_sau_luc FROM viec v JOIN (SELECT id, ${KHOA_HOI_THOAI} AS khoa FROM tin_nhan WHERE to_chuc_id = ?1) t ON t.id = v.tin_nhan_id WHERE v.to_chuc_id = ?1 AND v.trang_thai = 'mo' AND t.khoa = ?2`,
+  ).bind(toChucId, khoa).all()).results : [];
+  const cuaCuoc = new Set(viecCuaCuoc.map((v) => v.id));
   const viecMo = (await docViecMo(env, toChucId, bayGio, '', true)).sort((a, b) => cuaCuoc.has(b.id) - cuaCuoc.has(a.id) || b.id - a.id).slice(0, 60 + cuaCuoc.size).slice(0, 100);
 
   const duAn = (await docDuAn(env, toChucId).catch(() => [])).filter((d) => !d.ngung_luc);
@@ -605,8 +608,21 @@ async function chayLoTin(env, toChucId, tin, bayGio, khoa = null) {
     if (chuTin.some((chu) => noiLuc(chu) && !laHan(chu))) return 'hen';
     return laHan(chuLo) ? 'han' : '';
   };
+  // Lời nhờ giữa những người khác: máy kiểm lại từng mục (xetNguoiKhac). AI ghi một việc ở cả hai mảng thì lấy bên kia. Người làm là người dùng thì thành việc thường.
+  const mangKia = [...ketQua.viec, ...ketQua.phan_van];
+  const tinCoViec = new Set(mangKia.map((x) => timTinNguon(x, tin)));
+  const cungLoiNho = (a, b) => doGiong(a.tieu_de, b.tieu_de) >= NGUONG_TRUNG_CUNG_NGUON && !khacRieng(a.tieu_de, b.tieu_de);
+  const cuaKhac = ketQua.nguoi_khac.filter((p) => !laViecVanVat(p) && !mangKia.some((x) => (!x.tin_so || !p.tin_so || x.tin_so === p.tin_so) && cungLoiNho(x, p))).map((p) => {
+    const xet = xetNguoiKhac(p, { tin, truoc, tenToi: ten?.ten, tinCoViec });
+    const g = xet.tin || timTinNguon(p, tin) || (xet.cua === 'hoi' ? tin.at(-1) : null); // không rõ tin nào thì vẫn phải hỏi
+    const noi = g?.nhom ? `${/^nh[oó]m\s/i.test(g.nhom) ? '' : 'Nhóm '}${g.nhom}. ` : '';
+    return { cua: xet.cua, g, nguoi_lam: p.nguoi_lam.replace(/^@\s*/, ''), can_cu: p.can_cu,
+      viec: { tieu_de: p.tieu_de, han_ngay: p.han_ngay, gio_hen: p.gio_hen, tin_so: tin.indexOf(g) + 1 || null, ghi_chu: `${noi}${tenHien(g?.nguoi_gui) || 'Không rõ người gửi'}: "${p.can_cu}"` } };
+  });
+  const cuaToi = cuaKhac.filter((x) => x.cua === 'toi').map((x) => x.viec);
+  ketQua.viec.unshift(...cuaToi); // đứng đầu để không bị cắt khi AI trả quá nhiều việc
   const nguonCua = ketQua.viec.map((x) => timTinNguon(x, tin));
-  let viecDay = ketQua.viec.map((x, i) => {
+  const chuanBi = (x, i) => {
     const g = nguonCua[i];
     const luc = g?.thoi_diem || bayGio, noi = g ? chuCuaTin(g) : '';
     // Tin chỉ đáp "ok em" mà AI đưa đúng hôm nay: tin ngày đó khi tin trước cùng ngày nói về việc này có nói tới thời gian ("báo cáo chiều anh gửi em được không ạ").
@@ -618,7 +634,8 @@ async function chayLoTin(env, toChucId, tin, bayGio, khoa = null) {
       // Ngày của AI, kể cả khi mã chỉ sửa năm; ngày mã tự điền hay tự đổi thì không.
       ngay_ai: Boolean(x.han_ngay && v.han_ngay) && x.han_ngay.slice(5) === v.han_ngay.slice(5),
       gio_doi_di: (!doiGio.some((d) => d.sau === v.gio_hen) && doiGio.find((d) => d.truoc === v.gio_hen)?.sau) || null };
-  });
+  };
+  let viecDay = ketQua.viec.map(chuanBi);
   // Một câu đổi giờ ("9h đổi thành 14h") mà AI trả cả giờ cũ lẫn giờ mới thì bỏ dòng giờ cũ: vẫn là một cuộc.
   viecDay = viecDay.filter((v) => !v.gio_doi_di || !viecDay.some((x) => x.nguon_tin === v.nguon_tin && x.gio_hen === v.gio_doi_di && timTrung(v.tieu_de, [x])));
   // Dự án của một việc có tin gốc g (có thể không rõ). Tên việc do AI viết nên không dò tên dự án ở đó; tiêu đề của tin Zalo là tên cuộc trò chuyện nên xét cùng
@@ -635,7 +652,7 @@ async function chayLoTin(env, toChucId, tin, bayGio, khoa = null) {
       nho,
     });
   };
-  for (const v of viecDay.filter((x) => (laViecRo(x) || String(x?.tieu_de || '').trim().split(/\s+/).length >= 2 && x.han_ngay) && !laViecVanVat(x)).slice(0, 10)) {
+  const ghiViec = async (v) => {
     const nguon = v.nguon_tin;
     const keHoach = ghiChuKeHoach(v);
     const ghiChu = [v.ghi_chu, keHoach].filter(Boolean).join('\n\n') || null;
@@ -669,22 +686,60 @@ async function chayLoTin(env, toChucId, tin, bayGio, khoa = null) {
         : { loai: 'viec_moi', tieu_de: `Việc mới: ${v.tieu_de}`, noi_dung: moTaViec(v, nguon), duong_dan: `#viec/${r.id}`, viec_id: r.id });
     }
     viecRa.push({ id: r.id, tieu_de: v.tieu_de, han_ngay: luu.han_ngay || null, gio_hen: luu.gio_hen || null, trung: r.trung, ...(r.trung ? { viec_cu: r.viec_cu, doi_han: Boolean(r.doi_han) } : {}), ...(r.nghi_trung ? { nghi_trung: r.nghi_trung } : {}), ...(r.trung_xong ? { trung_xong: true } : {}) });
-  }
+  };
+  for (const v of viecDay.filter((x) => (laViecRo(x) || String(x?.tieu_de || '').trim().split(/\s+/).length >= 2 && x.han_ngay) && !laViecVanVat(x)).slice(0, 10 + cuaToi.length)) await ghiViec(v);
   // Việc AI phân vân: không tự tạo, hỏi anh trên Telegram. Chỉ với tin trong hộp tin (tin Telegram là anh tự nhắn nên không phân vân).
   const daTao = new Set(viecRa.map((x) => chuanHoa(x.tieu_de)));
+  // Việc chưa tạo: giữ đủ để tạo được khi người dùng bấm nút.
+  const banNhap = (p, g) => {
+    const dx = boSungHan(p, chuMoi(g), g.thoi_diem || bayGio, nguCanh, tieuDeThu(g));
+    const { id: duAnId, cach: duAnCach } = xepDuAn(null, g);
+    return { tieu_de: dx.tieu_de, han_ngay: dx.han_ngay || null, gio_hen: dx.gio_hen || null, buoi: dx.buoi || null, han_chot: nghiaLuc(dx, g) === 'han', ghi_chu: p.ghi_chu || null, nhom: null, uu_tien: 'thap', du_an_id: duAnId, du_an_cach: duAnCach, nguon: g.nguon || null };
+  };
+  const hoiThem = (g, deXuat, toiDa) => taoCauHoiThem(env, toChucId, { tinNhanId: g.id, deXuat, boiCanh: g.nhom || g.tieu_de || g.nguoi_gui || '', tinTrich: g.noi_dung, toiDa });
   for (const p of ketQua.phan_van || []) {
     if (soCauHoi >= TOI_DA_HOI || daTao.has(chuanHoa(p.tieu_de))) continue;
     try {
       const g = timTinNguon(p, tin);
       if (!g?.id || g.nguon === 'telegram') continue;
-      const dx = boSungHan(p, chuMoi(g), g.thoi_diem || bayGio, nguCanh, tieuDeThu(g));
-      const boiCanh = g.nhom || g.tieu_de || g.nguoi_gui || '';
-      const { id: duAnId, cach: duAnCach } = xepDuAn(null, g);
-      const deXuat = { tieu_de: dx.tieu_de, han_ngay: dx.han_ngay || null, gio_hen: dx.gio_hen || null, buoi: dx.buoi || null, han_chot: nghiaLuc(dx, g) === 'han', ghi_chu: p.ghi_chu || null, nhom: null, uu_tien: 'thap', du_an_id: duAnId, du_an_cach: duAnCach, nguon: g.nguon || null };
-      if (await taoCauHoiThem(env, toChucId, { tinNhanId: g.id, deXuat, boiCanh, tinTrich: g.noi_dung })) soCauHoi++;
+      if (await hoiThem(g, banNhap(p, g))) soCauHoi++;
     } catch (e) {
       console.error('Tạo ô thêm việc lỗi', e);
     }
+  }
+  // Việc của người khác: chắc thì ghi vào mục riêng. Chưa chắc thì hỏi, dùng tối đa một nửa số ô hỏi để việc AI phân vân của người dùng còn chỗ; hết chỗ thì ghi vào mục
+  // riêng kèm dấu chưa chắc, không thành việc của người dùng. AI dự phòng hay nhầm người làm nên không ghi dòng chắc chắn nào: bỏ như trước khi có mục này.
+  // Người ta nhắc lại mà việc đang trong danh sách hằng ngày, hay câu hỏi gửi trong 3 ngày còn chờ, thì không hỏi nữa, trừ khi lần này có ngày giờ khác. Đã chọn Không thì 30
+  // ngày không hỏi lại lời nhờ đó. Tên gần giống mà không trùng hẳn ("kho sách", "kho tranh") có khi là việc khác, có khi do AI đặt tên khác đi: bỏ thì mất việc, hỏi thì
+  // hỏi mãi, nên ghi vào mục kèm dấu chưa chắc. Tên chỉ gần giống không đủ để đổi ngày của việc người dùng đã nhận hay của dòng chưa chắc: có ngày giờ khác thì thêm dòng.
+  const trungTen = (a, b) => chuanHoa(a.tieu_de) === chuanHoa(b.tieu_de);
+  const cungNgay = (moi, cu) => ['han_ngay', 'gio_hen'].every((x) => !moi[x] || moi[x] === cu[x]);
+  const lui = (ngay) => new Date(Date.now() - ngay * 86400000).toISOString();
+  const daHoi = khoa && cuaKhac.length ? (await env.CSDL.prepare(
+    `SELECT c.de_xuat, c.tra_loi FROM cau_hoi_ai c WHERE c.to_chuc_id = ?1 AND c.loai = 'them' AND c.tao_luc >= ?2 AND ((c.trang_thai = 'cho' AND c.tao_luc >= ?4) OR c.tra_loi = 'Không')
+     AND EXISTS (SELECT 1 FROM tin_nhan WHERE id = c.tin_nhan_id AND (${KHOA_HOI_THOAI}) = ?3)`,
+  ).bind(toChucId, lui(NGAY_NGUOI_KHAC), khoa, lui(HET_HAN_NGAY)).all()).results.map((r) => ({ ...JSON.parse(r.de_xuat), tra_loi: r.tra_loi })) : [];
+  for (const { cua, g, viec, nguoi_lam, can_cu } of cuaKhac) {
+    if (!['khac', 'hoi'].includes(cua)) continue;
+    const nhap = banNhap(viec, g);
+    if (!laViecRo({ tieu_de: viec.tieu_de, han_ngay: nhap.han_ngay })) continue;
+    const giong = cua !== 'hoi' ? [] : [...viecCuaCuoc.filter((v) => !v.de_sau_luc), ...daHoi.filter((d) => cungNguoiLam(d.nguoi_lam, nguoi_lam))].filter((c) => cungLoiNho(c, viec));
+    if (giong.some((c) => trungTen(c, viec) && (c.tra_loi === 'Không' || cungNgay(nhap, c)))) continue;
+    if (cua === 'hoi' && giong.every((c) => trungTen(c, viec)) && soCauHoi < TOI_DA_HOI && (await hoiThem(g, { ...nhap, nguoi_lam }, TOI_DA_DANG_CHO / 2))) {
+      soCauHoi++;
+      daHoi.push({ ...nhap, nguoi_lam });
+      continue;
+    }
+    if (tuyChon.duPhong && cua === 'khac') continue;
+    const { du_an_id, du_an_cach, nguon, ...moi } = nhap;
+    const nguoiNho = tenHien(g.nguoi_gui);
+    const duLieu = { moi, nguoi_lam, nguoi_nho: cungNguoiLam(nguoiNho, nguoi_lam) ? null : nguoiNho, can_cu, tin_nhan_id: g.id, du_an_id, du_an_cach, nguon, cuoc: khoa, ...(cua === 'hoi' ? { chua_chac: true } : {}) };
+    const laCu = (cu, daNhan) => cungNguoiLam(cu.nguoi_lam, nguoi_lam) && (trungTen(cu.moi, moi) || (!daNhan && cungLoiNho(cu.moi, moi) && (cua === 'khac' ? !cu.chua_chac : cu.chua_chac && cungNgay(moi, cu.moi))));
+    if (await ghiMayNguoiKhac(env, toChucId, duLieu, laCu)) continue;
+    // Lần trước người dùng đã nhận việc này về mình.
+    nguonCua.push(g);
+    ketQua.viec.push(viec);
+    await ghiViec(chuanBi(viec, nguonCua.length - 1));
   }
   // Thư trả lời việc đang chờ: ghi tiến độ và tệp đính kèm vào việc đó, không tạo việc trùng.
   let soLienKet = 0;
@@ -700,7 +755,7 @@ async function chayLoTin(env, toChucId, tin, bayGio, khoa = null) {
   } catch (e) {
     console.error('Lưu ghi nhớ lỗi', e);
   }
-  return { soViec, soLienKet, soCauHoi, viec: viecRa, soAi: ketQua.viec.length, duPhong: Boolean(tuyChon.duPhong) };
+  return { soViec, soLienKet, soCauHoi, viec: viecRa, soAi: ketQua.viec.length, duPhong: Boolean(tuyChon.duPhong), hong: ketQua.hong };
 }
 
 // Mỗi lượt xử lý tối đa SO_HOI_THOAI_MOI_LUOT cuộc trò chuyện, mỗi cuộc tối đa 20 tin chưa tách, cũ nhất trước.
@@ -733,9 +788,10 @@ export async function tachViecChoToChuc(env, toChucId) {
       continue;
     }
 
-    const { soViec, soLienKet, soCauHoi, viec, soAi, duPhong } = await chayLoTin(env, toChucId, tin.filter((t) => !laCuocGoiDi(t)), bayGio, dau.khoa);
+    const { soViec, soLienKet, soCauHoi, viec, soAi, duPhong, hong } = await chayLoTin(env, toChucId, tin.filter((t) => !laCuocGoiDi(t)), bayGio, dau.khoa);
+    // Câu trả lời của AI hỏng hẳn: đếm vào số tin không tách được ở Tổng quan. Không đọc lại mỗi 5 phút vì lần nào cũng tốn hai lượt AI, và làm các cuộc sau phải chờ.
     await env.CSDL.prepare(
-      `UPDATE tin_nhan SET da_tach = 1 WHERE to_chuc_id = ?1 AND da_tach = 2 AND id IN (${tin.map((_, j) => `?${j + 2}`).join(',')})`,
+      `UPDATE tin_nhan SET da_tach = ${hong ? 3 : 1} WHERE to_chuc_id = ?1 AND da_tach = 2 AND id IN (${tin.map((_, j) => `?${j + 2}`).join(',')})`,
     ).bind(toChucId, ...tin.map((t) => t.id)).run();
     tong.so_tin += tin.length;
     tong.so_viec += soViec;
@@ -745,8 +801,8 @@ export async function tachViecChoToChuc(env, toChucId) {
     tong.so_trung += viec.filter((v) => v.trung).length;
     tong.du_phong ||= duPhong;
     tong.so_hoi_thoai++;
+    if (soCauHoi) await guiCauHoiTelegram(env, toChucId); // gửi ngay: cuộc sau gặp lỗi thì câu hỏi vẫn tới
   }
-  if (tong.so_cau_hoi) await guiCauHoiTelegram(env, toChucId);
   return tong;
 }
 

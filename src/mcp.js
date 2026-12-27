@@ -4,6 +4,7 @@
 // hoặc header Authorization: Bearer <mã> (Claude Code); quyền đọc cộng tạo, sửa việc; không xóa, không gửi tin.
 // Mã chỉ lưu dạng băm ở cai_dat, hiện đúng một lần khi tạo.
 
+import { dsNguoiKhac } from './de-xuat-tro-ly.js';
 import { dsDuAnKemSo, suaDuAn, taoDuAn } from './du-an.js';
 import { timGhiNho } from './ghi-nho.js';
 import { ghiTruyCap } from './du-lieu.js';
@@ -81,6 +82,10 @@ async function tongQuan(env, tc) {
 }
 
 async function dsViec(env, tc, a) {
+  if (a.cua_nguoi_khac === true) {
+    const viec = await dsNguoiKhac(env, tc);
+    return { luu_y: LUU_Y, hom_nay: ngayVN(), so_viec: viec.length, viec };
+  }
   const trangThai = ['mo', 'xong', 'huy'].includes(a.trang_thai) ? a.trang_thai : 'mo';
   const dk = ['v.to_chuc_id = ?1', 'v.trang_thai = ?2'];
   const ts = [tc, trangThai];
@@ -254,6 +259,7 @@ export const CONG_CU = [
         tu_khoa: { ...T, description: 'Tìm trong tên và ghi chú việc.' },
         han_den: { ...T, description: 'Chỉ lấy việc có hạn đến ngày này (YYYY-MM-DD).' },
         gioi_han: { ...SO, description: 'Số việc tối đa, mặc định 50, tối đa 200.' },
+        cua_nguoi_khac: { type: 'boolean', description: 'true: thay vì việc của người dùng, trả lời nhờ giữa những người khác trong 30 ngày (mục "Của người khác", chỉ để xem), tối đa 100 dòng. Dòng có chua_chac: true có thể là việc của người dùng, đứng đầu. Bỏ qua các bộ lọc khác.' },
       },
     },
     annotations: { readOnlyHint: true },

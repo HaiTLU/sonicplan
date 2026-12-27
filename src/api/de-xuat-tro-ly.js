@@ -1,6 +1,6 @@
 // API giao diện: Trợ lý đề xuất (trang #tro-ly). Xem src/de-xuat-tro-ly.js.
 // Mỗi nhóm nhận (yeuCau, env, phien, url) và trả Response, hoặc null nếu địa chỉ không thuộc nhóm này.
-import { boDeXuat, dsDeXuat, duyetDeXuat, hoanTacMayLam, motDeXuat } from '../de-xuat-tro-ly.js';
+import { boDeXuat, dsDeXuat, dsNguoiKhac, duyetDeXuat, hoanTacMayLam, motDeXuat } from '../de-xuat-tro-ly.js';
 import { dangLam } from '../tro-ly-dang-lam.js';
 import { json, loi } from '../tien-ich.js';
 import { laChu } from './chung.js';
@@ -18,6 +18,7 @@ export async function xuLyDeXuatTroLy(yeuCau, env, phien, url) {
     const dangLamKq = await dangLam(env, tc).catch((e) => { console.error('Trợ lý đang làm lỗi', e); return null; });
     return json({ ...(await dsDeXuat(env, tc)), dang_lam: dangLamKq });
   }
+  if (p === '/api/de-xuat-tro-ly/nguoi-khac' && m === 'GET') return json({ viec: await dsNguoiKhac(env, tc) });
   let khop;
   if ((khop = p.match(/^\/api\/de-xuat-tro-ly\/(\d+)$/)) && m === 'GET') {
     const dx = await motDeXuat(env, tc, Number(khop[1]));
