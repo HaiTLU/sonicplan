@@ -1,0 +1,30 @@
+{
+  "id": "the-lich-tong-quan",
+  "muc_dich": "Thêm khối Lịch việc vào Tổng quan: xem việc theo tuần hoặc tháng, chọn ngày thấy việc của ngày, thêm việc vào ngày đó. Chỉ đọc, không migration",
+  "duong_dan_duoc_sua": [
+    "src/api/dashboard.js",
+    "src/api/tong-quan.js",
+    "public/trang/the-lich.js",
+    "public/lich-ngay.js",
+    "public/trang/dashboard.js",
+    "public/dashboard.css",
+    "public/index.html",
+    "test/the-lich.test.js",
+    "CHANGELOG.md",
+    "TIEN-DO.md"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 5,
+    "phut": 30,
+    "loai": "nho"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-27T01:22:49"
+}

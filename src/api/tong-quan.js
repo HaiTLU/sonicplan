@@ -13,15 +13,19 @@ import { KHONG_DE_SAU } from '../viec-qua-gio.js';
 // Các khối của trang Tổng quan, người dùng ẩn hiện và đổi thứ tự được (lưu theo từng người).
 export const KHOI_TONG_QUAN = ['can-lam', 'de-xuat-claude', 'chi-so', 'du-an', 'viec-toi', 'nhip', 'hieu-suat', 'tong-hop', 'tin-moi', 'he-thong'];
 
-export const KHOI_DASHBOARD = ['viec', 'su-co', 'van-hanh', 'tri-nho', 'xu-huong'];
+export const KHOI_DASHBOARD = ['viec', 'lich', 'tri-nho', 'su-co', 'van-hanh', 'xu-huong'];
+const MAC_DINH_TRUOC_LICH = ['viec', 'su-co', 'van-hanh', 'tri-nho', 'xu-huong'];
 export function chuanBoCucDashboard(x) {
   const hop = (v) => [...new Set((Array.isArray(v) ? v : []).filter(k => KHOI_DASHBOARD.includes(k)))];
   const doi = { 'can-lam': 'viec', 'viec-toi': 'viec', 'he-thong': 'su-co', nhip: 'xu-huong' };
   const laMacDinhCu = !x?.dashboard && JSON.stringify(x?.thu_tu) === JSON.stringify(KHOI_TONG_QUAN) && !(x?.an || []).length;
-  const thu = hop((x?.dashboard?.thu_tu || (laMacDinhCu ? KHOI_DASHBOARD : x?.thu_tu) || []).map(k => doi[k] || k));
+  let thu = hop((x?.dashboard?.thu_tu || (laMacDinhCu ? KHOI_DASHBOARD : x?.thu_tu) || []).map(k => doi[k] || k));
+  // Bố cục lưu trước khi có khối Lịch việc: chưa tự xếp gì thì theo mặc định mới, đã xếp thì chen Lịch việc ngay sau Việc cần làm.
+  if (JSON.stringify(thu) === JSON.stringify(MAC_DINH_TRUOC_LICH)) thu = [...KHOI_DASHBOARD];
+  else if (thu.includes('viec') && !thu.includes('lich')) thu.splice(thu.indexOf('viec') + 1, 0, 'lich');
   return { phien_ban: 2, thu_tu: [...thu, ...KHOI_DASHBOARD.filter(k => !thu.includes(k))],
     an: hop(x?.dashboard?.an || (x?.an || []).map(k => doi[k] || k)),
-    kich_thuoc: Object.fromEntries(KHOI_DASHBOARD.map(k => [k, ['nho','vua','rong'].includes(x?.dashboard?.kich_thuoc?.[k]) ? x.dashboard.kich_thuoc[k] : ({viec:'vua','su-co':'nho','van-hanh':'rong','tri-nho':'vua','xu-huong':'nho'})[k]])) };
+    kich_thuoc: Object.fromEntries(KHOI_DASHBOARD.map(k => [k, ['nho','vua','rong'].includes(x?.dashboard?.kich_thuoc?.[k]) ? x.dashboard.kich_thuoc[k] : ({viec:'vua',lich:'nho','su-co':'nho','van-hanh':'rong','tri-nho':'vua','xu-huong':'nho'})[k]])) };
 }
 export function chuanBoCuc(x) {
   const hop = (ds) => [...new Set((Array.isArray(ds) ? ds : []).filter((k) => KHOI_TONG_QUAN.includes(k)))];

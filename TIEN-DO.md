@@ -1,9 +1,10 @@
 # Tiến độ - Sonicplan
 
-Cập nhật: 26/12/2026.
+Cập nhật: 27/12/2026.
 
 ## Tình trạng hiện tại (đọc trước)
 
+- 27/12/2026, nhánh `claude/the-lich-tong-quan`: khối Lịch việc ở Tổng quan, theo mẫu thẻ lịch PM gửi (Threads @evazhuang989), dựng lại bằng màu và phông của Sonicplan. Mã ở `public/trang/the-lich.js`, `public/lich-ngay.js`, API `/api/dashboard/lich`. Không migration.
 - 26/12/2026, sửa cách sắp lịch và xếp dự án, bốn phần theo `KE-HOACH.md`. Đã lên bản chạy thật: phần 1 (PR 229, 15:49), phần 2 (PR 230, 20:49) và phần 3 (PR 231, 20:58; migration 0061: cột `viec.de_sau_luc`, một chỉ mục, hai trigger, và vòng học hằng ngày chưa xét tự tắt trong 21 ngày đầu). Phần 4, nhánh `claude/sap-lich-4-du-an`, chờ gộp: có migration 0062 (cột `du_an.ngung_luc`). Sau khi gộp phần 4 thì tạo, đổi tên, ngừng dự án rồi chuyển việc cũ qua MCP. Luật đọc ngày giờ của phần 2 sót ở bốn lượt soát đầu vì dựa vào danh sách chữ; nay chỉ dùng để nghi ngờ ngày AI đưa, không tự điền ngày. Còn sót nặng thì bỏ hẳn phần giữ hạn, tin ngày AI như trước. Còn phải kiểm trên bản chạy thật: lượt 23:00 ngày 26/12 không đổi hạn việc nào, bản tin 8h ngày 27/12.
 - 21/12/2026, nhánh `claude/tach-viec-codex`: tách việc đi Codex (gói ChatGPT) qua trạm trước, rồi khóa API, rồi Workers AI. Kế hoạch đã duyệt:
   - [x] Trạm 1.5.0: `codex exec` chỉ đọc, tắt lệnh máy; báo phiên bản Codex.

@@ -1,5 +1,5 @@
 // Dữ liệu trung tâm điều hành; mọi truy vấn giới hạn theo tổ chức hiện tại.
-import { json, loi, ngayVN } from '../tien-ich.js';
+import { json, loi, ngayCoThat, ngayVN } from '../tien-ich.js';
 import { laChu } from './chung.js';
 import { chayAi, tramCodex } from '../ai.js';
 import { chuanBoCucDashboard } from './tong-quan.js';
@@ -96,6 +96,17 @@ export async function xuLyDashboard(req, env, phien, url) {
     // Counts have no table alias, while tasks use v.
     const mode=url.searchParams.get('mode')||'all';if(!['all','overdue','today','priority'].includes(mode))return loi(400,'Nhóm việc không hợp lệ.');
     return json(await core(env,tc,f,mode));
+  }
+  if(p==='/api/dashboard/lich' && m==='GET') {
+    const f=locDuAn(url,'v'); if(!f) return loi(400,'Dự án không hợp lệ.');
+    const tu=url.searchParams.get('tu'), den=url.searchParams.get('den');
+    // Một tháng phủ nhiều nhất 6 tuần: 42 ngày, tức hai đầu cách nhau 41 ngày.
+    if(!ngayCoThat(tu) || !ngayCoThat(den) || den<tu || (Date.parse(den)-Date.parse(tu))/86400000>41) return loi(400,'Khoảng ngày không hợp lệ.');
+    // Trả trọn cột của việc: ngăn sửa mở từ thẻ lịch gửi lại đủ trường, thiếu cột nào thì lưu xong mất cột đó.
+    const viec=await all(env,`SELECT v.*, d.ten AS du_an_ten FROM viec v LEFT JOIN du_an d ON d.id=v.du_an_id AND d.to_chuc_id=v.to_chuc_id
+      WHERE v.to_chuc_id=? AND v.han_ngay>=? AND v.han_ngay<=? AND (v.trang_thai='xong' OR (v.trang_thai='mo' AND v.${KHONG_DE_SAU})) ${f.sql}
+      ORDER BY v.trang_thai='xong', v.han_ngay, v.gio_hen IS NULL, v.gio_hen, v.id LIMIT 1000`,[tc,tu,den,...f.args]);
+    return json({hom_nay:ngayVN(),viec});
   }
   if(p==='/api/dashboard/details' && m==='GET') {
     const day=url.searchParams.get('ngay') || ngayVN();

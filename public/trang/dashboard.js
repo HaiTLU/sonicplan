@@ -1,9 +1,10 @@
 // Trung tâm điều hành: dữ liệu thật, không gọi AI khi tự làm mới.
 import { api, bao, fmt, h, homNay, luc, thay, trang } from './chung.js';
+import { taoTheLich } from './the-lich.js';
 import { moNganViec } from './viec.js';
 
-const BLOCKS = { viec:'Việc cần làm', 'su-co':'Tình trạng hệ thống', 'van-hanh':'Hệ thống đang vận hành', 'tri-nho':'Trí nhớ và bài học', 'xu-huong':'Nhịp làm việc' };
-const DEFAULT = { phien_ban:2, thu_tu:Object.keys(BLOCKS), an:[], kich_thuoc:{viec:'vua','su-co':'nho','van-hanh':'rong','tri-nho':'vua','xu-huong':'nho'} };
+const BLOCKS = { viec:'Việc cần làm', lich:'Lịch việc', 'tri-nho':'Trí nhớ và bài học', 'su-co':'Tình trạng hệ thống', 'van-hanh':'Hệ thống đang vận hành', 'xu-huong':'Nhịp làm việc' };
+const DEFAULT = { phien_ban:2, thu_tu:Object.keys(BLOCKS), an:[], kich_thuoc:{viec:'vua',lich:'nho','su-co':'nho','van-hanh':'rong','tri-nho':'vua','xu-huong':'nho'} };
 let current, chartLib;
 const btn = (text, action, cls='') => h('button', {type:'button',class:`db-btn ${cls}`,onclick:action},text);
 const link = (text, href) => h('a',{href,class:'db-link'},text);
@@ -69,8 +70,10 @@ class Dashboard {
     const shell=h('div',{class:'dashboard'},header,stats,
       this.edit?h('div',{class:'db-customize'},h('span',{},'Kéo tay nắm để đổi chỗ. Bố cục lưu cho tài khoản này.'),...Object.entries(BLOCKS).map(([k,t])=>h('label',{},h('input',{type:'checkbox',checked:!this.layout.an.includes(k),onchange:e=>{this.layout.an=e.target.checked?this.layout.an.filter(x=>x!==k):[...this.layout.an,k];this.save();this.render();}}),t)),btn('Khôi phục mặc định',()=>{this.layout=structuredClone(DEFAULT);this.save();this.render();})):null,this.grid,
       h('footer',{class:'db-footer'},h('span',{},'AI qua API · Không dùng Claude Max'),link('Mở Tổng quan cũ','?tongquan=cu#tong-quan')));
+    const dangO=this.lich?.el.contains(document.activeElement)?document.activeElement:null,cuon=this.lich?.el.querySelector('.lich-ds').scrollTop;
     thay(this.root,shell);
     for(const k of this.layout.thu_tu)if(!this.layout.an.includes(k))this.grid.append(this.block(k));
+    if(dangO?.isConnected)dangO.focus({preventScroll:true});if(cuon&&this.lich.el.isConnected)this.lich.el.querySelector('.lich-ds').scrollTop=cuon;
     if(!this.grid.children.length)this.grid.append(msg('Các khối đang ẩn. Chọn Chỉnh bố cục để hiện lại.'));
   }
   block(k){
@@ -92,7 +95,7 @@ class Dashboard {
     return h('div',{class:'db-controls'},handle,btn('Lên',()=>move(-1)),btn('Xuống',()=>move(1)),select(`Cỡ khối ${BLOCKS[k]}`,[['nho','Nhỏ'],['vua','Vừa'],['rong','Rộng']],this.layout.kich_thuoc[k],v=>{this.layout.kich_thuoc[k]=v;this.save();this.render();}));
   }
   updateBlock(k){const body=this.grid?.querySelector(`[data-block="${k}"] .db-body`);if(body){if(k==='xu-huong'){this.charts.forEach(c=>c.destroy());this.charts=[];}thay(body);this.fill(k,body);}}
-  fill(k,el){if(k==='viec')this.tasks(el);if(k==='su-co')this.incidents(el);if(k==='van-hanh')this.flow(el);if(k==='tri-nho')this.memories(el);if(k==='xu-huong')this.trends(el);}
+  fill(k,el){if(k==='viec')this.tasks(el);if(k==='lich')this.calendar(el);if(k==='su-co')this.incidents(el);if(k==='van-hanh')this.flow(el);if(k==='tri-nho')this.memories(el);if(k==='xu-huong')this.trends(el);}
   async patchTask(v,data){this.busy=true;try{await api(`/api/viec/${v.id}`,{method:'PATCH',body:JSON.stringify(data)});bao('Đã cập nhật việc.');await this.refresh(true);}catch(e){bao(e.message,{loi:true});}finally{this.busy=false;}}
   tasks(el){
     const mode=this.taskMode||'all';el.append(h('div',{class:'db-row'},select('Nhóm việc',[['all','Tất cả việc đang mở'],['overdue','Quá hạn'],['today','Hôm nay'],['priority','Ưu tiên cao'],['done','Đã xong hôm nay']],mode,v=>{this.taskMode=v;this.refresh(true);}),link('Mở danh sách việc','#viec')));
@@ -107,6 +110,7 @@ class Dashboard {
     })));
     if(ds.length>30)el.append(link('Mở danh sách việc đầy đủ','#viec'));
   }
+  calendar(el){this.lich??=taoTheLich(()=>this.filter);el.append(this.lich.el);this.lich.lamMoi();}
   incidents(el){
     if(!this.health){el.append(msg(this.healthError||'Đang đọc tình trạng hệ thống…'));return;}
     const tp=this.health?.thanh_phan||[], live=tp.filter(p=>p.den==='do'||p.den==='vang'),off=tp.filter(p=>p.den==='xam');
