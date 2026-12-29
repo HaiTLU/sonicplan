@@ -34,7 +34,7 @@
 
 .hs-ss { display: block; margin-top: 6px; color: var(--phu); font-size: 12.5px; }
 .hs-ss.len { color: var(--on); }
-.hs-ss.xuong { color: var(--loi); }
+.hs-ss.giam { color: var(--loi); }
 
 .hs-than > .hs-cot30 { width: 100%; height: auto; display: block; }
 .hs-cot30 rect { fill: color-mix(in srgb, var(--teal, var(--on)) 45%, transparent); transition: fill .2s; }
