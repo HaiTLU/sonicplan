@@ -42,7 +42,9 @@ function veLenh() {
   oLenh.setAttribute('aria-activedescendant', `lenh-${chonLenh}`);
   dsLenh._ds = ds;
 }
-export function moBangLenh() {
+// Mở bằng Ctrl K thì hiện ngay: thao tác lặp nhiều lần trong ngày, chờ hiệu ứng là chậm tay.
+export function moBangLenh({ bangPhim = false } = {}) {
+  bangLenh.classList.toggle('mo-bang-phim', bangPhim);
   oLenh.value = '';
   chonLenh = 0;
   veLenh();
@@ -65,7 +67,7 @@ document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
     e.preventDefault();
     if (bangLenh.open) bangLenh.close();
-    else moBangLenh();
+    else moBangLenh({ bangPhim: true });
     return;
   }
   if (e.target.closest('input, textarea, select, dialog') || e.ctrlKey || e.metaKey || e.altKey) return;

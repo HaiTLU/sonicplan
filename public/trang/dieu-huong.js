@@ -181,6 +181,8 @@ let anhCuDangPhu = null;
 function boAnhCuNgay() {
   if (!anhCuDangPhu) return;
   anhCuDangPhu.kl.remove();
+  // Gỡ .vao trước .giu-cu: còn .vao thì hiệu ứng vào trang chạy lại, nội dung vừa hiện bị ẩn đi rồi hiện lại (nháy).
+  anhCuDangPhu.goc.querySelectorAll('.vao').forEach((e) => e.classList.remove('vao'));
   anhCuDangPhu.goc.classList.remove('giu-cu');
   anhCuDangPhu = null;
 }

@@ -1,0 +1,23 @@
+{
+  "id": "chuyen-dong-261229",
+  "muc_dich": "Sửa 6 chỗ chuyển động: lỗi nháy khi quay lại trang, phản hồi khi nhấn, cửa sổ xem tệp và bảng thông báo hiện có chuyển động, rút hiệu ứng vào trang, bảng lệnh mở bằng phím hiện ngay, bỏ transition all",
+  "duong_dan_duoc_sua": [
+    "public/*",
+    "test/*",
+    "CHANGELOG.md"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 5,
+    "phut": 30,
+    "loai": "nho"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-29T15:55:32"
+}

@@ -34,7 +34,7 @@ const ngayNgan = (n) => (n ? `${n.slice(8, 10)}/${n.slice(5, 7)}` : '');
 function soSanh(h, nay, tb) {
   if (tb == null || !tb) return h('span', { class: 'hs-ss', text: 'chưa đủ dữ liệu' });
   const lech = Math.round(((nay - tb) / tb) * 100);
-  const cls = lech > 5 ? 'len' : lech < -5 ? 'xuong' : 'ngang';
+  const cls = lech > 5 ? 'len' : lech < -5 ? 'giam' : 'ngang';
   return h('span', { class: `hs-ss ${cls}`, text: `${lech > 0 ? '+' : ''}${lech}% so với TB ${so.format(tb)}` });
 }
 

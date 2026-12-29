@@ -82,3 +82,40 @@ test('trang Kết nối: thay khóa AI không phải gỡ trước, lỗi hiện
   assert.match(khoiAi, /laChu \? nhapAi : null/, 'ô dán luôn có trong thẻ, kể cả khi đã nối');
   assert.match(nd, /const nhapAi = [^\n]*loiLuuAi, aiNut\)/, 'câu lỗi nằm cạnh nút lưu');
 });
+
+// Đọc tệp và bỏ chú thích, để dòng bị biến thành chú thích không được tính là còn.
+const docMa = (tep) => readFileSync(join(GOC, tep), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+
+test('chuyển động: quay lại trang đã xem thì nội dung không ẩn đi rồi hiện lại', () => {
+  const ham = docMa('trang/dieu-huong.js').match(/function boAnhCuNgay\(\) \{[\s\S]*?\n\}/)[0];
+  const goVao = ham.search(/anhCuDangPhu\.goc\.querySelectorAll\('\.vao'\)\.forEach\(\(e\) => e\.classList\.remove\('vao'\)\)/);
+  assert.ok(goVao > 0 && goVao < ham.indexOf("goc.classList.remove('giu-cu')"), 'còn .vao lúc gỡ .giu-cu thì hiệu ứng vào trang chạy lại');
+  const css = docMa('kieu.css');
+  assert.match(css, /\.giu-cu \.vao > \* \{ animation: none; \}/);
+  assert.match(css, /\.anh-cu, \.anh-cu \*, \.anh-cu \*::before, \.anh-cu \*::after \{ animation: none !important; \}/, 'ảnh chụp trang cũ phải đứng yên');
+});
+
+test('lớp xuong chỉ dành cho khung xương đang tải: chỗ khác dùng tên này thì trang bị coi là chưa tải xong', () => {
+  const tep = readdirSync(GOC, { recursive: true }).map(String).filter((f) => f.endsWith('.js') && !f.startsWith('vendor'));
+  const dung = tep.filter((f) => /class: ['"`][^'"`]*\bxuong\b|\? 'xuong' :|: 'xuong'[;,]/.test(docMa(f)));
+  assert.deepEqual(dung, ['trang/chung.js']);
+  // Nhãn so với trung bình: tên lớp ở mã và ở CSS phải khớp thì mới có màu.
+  const ten = docMa('hieu-suat.js').match(/lech > 5 \? '(\w+)' : lech < -5 \? '(\w+)'/).slice(1);
+  for (const t of ten) assert.match(docMa('hieu-suat.css'), new RegExp(`\\.hs-ss\\.${t} \\{ color:`));
+});
+
+test('chuyển động: không dùng transition all; bảng lệnh mở bằng phím hiện ngay, mở bằng nút vẫn có hiệu ứng', () => {
+  const css = readdirSync(GOC).filter((f) => f.endsWith('.css'));
+  assert.deepEqual(css.filter((f) => /transition:\s*all\b/.test(docMa(f))), []);
+  assert.match(docMa('kieu.css'), /\.bang-lenh\[open\]:not\(\.mo-bang-phim\) \{ animation/);
+  const ma = docMa('trang/bang-lenh.js');
+  assert.match(ma, /function moBangLenh\(\{ bangPhim = false \} = \{\}\)/);
+  assert.match(ma, /classList\.toggle\('mo-bang-phim', bangPhim\)/);
+  assert.match(ma, /else moBangLenh\(\{ bangPhim: true \}\)/);
+});
+
+test('nhấn nút thì đổi nền và thu nhỏ; nút thu nhỏ vẫn giữ vùng bấm nhờ lớp phủ rộng ra ngoài mép', () => {
+  assert.match(docMa('kieu.css'), /:is\(\.nut-icon, \.chip, \.chon-nhanh button, \.tab-con a\):active:not\(:disabled\) \{ background: [^;]+; transform: scale\(\.97\);/);
+  assert.match(docMa('kieu.css'), /\.td-muc:active:not\(:disabled\) \{ background:/);
+  assert.match(docMa('kieu.css'), /:active:not\(:disabled\)::after \{ content: ""; position: absolute; inset: calc\(-1\.6% - 1px\); \}/);
+});
