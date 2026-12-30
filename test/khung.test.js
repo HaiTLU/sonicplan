@@ -15,8 +15,8 @@ test('lịch hẹn giờ trong wrangler.jsonc khớp danh sách tác vụ', () =
 });
 
 test('chỉ tác vụ đã bật mới chạy', () => {
-  assert.deepEqual(tacVuTheoLich('0 * * * *').map((t) => t.ma), ['tu-kiem', 'giao-github', 'bao-viec-moi', 'canh-zalo', 'ban-tin', 'goi-y', 'quet-de-xuat', 'bao-cao-tuan', 'canh-viec']);
-  assert.deepEqual(tacVuTheoLich('*/5 * * * *').map((t) => t.ma), ['dong-bo-google', 'luu-kho', 'quet-hop', 'tach-viec', 'nhac-viec', 'cham-viec']);
+  assert.deepEqual(tacVuTheoLich('0 * * * *').map((t) => t.ma), ['tu-kiem', 'giao-github', 'bao-viec-moi', 'ban-tin', 'goi-y', 'quet-de-xuat', 'bao-cao-tuan', 'canh-viec']);
+  assert.deepEqual(tacVuTheoLich('*/5 * * * *').map((t) => t.ma), ['dong-bo-google', 'luu-kho', 'quet-hop', 'tach-viec', 'nhac-viec', 'canh-zalo', 'cham-viec']);
   assert.deepEqual(tacVuTheoLich('0 16 * * *').map((t) => t.ma), ['don-cuoi-ngay', 'sao-luu', 'gop-ghi-nho', 'hoc-hang-ngay']);
 });
 

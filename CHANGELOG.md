@@ -128,6 +128,7 @@ Memory của PM chuyển từ ThangLong_KB sang kho second-brain (18/10/2026). C
 - Workflow bấm tay `Tach lai tin`: đưa vài tin về hàng chờ tách việc trên Mac mini để AI đọc lại bằng bản mới.
 
 ### Sửa
+- Mất tín hiệu Zalo thì báo Telegram trong 10 phút, kể cả khi Zalo đăng xuất và chờ quét mã QR. Trước đây tác vụ xem mỗi giờ và chờ đủ 6 giờ: mất lúc 17:43 ngày 29/12/2026 mà 08:00 hôm sau mới báo. Giờ yên lặng (22 giờ đến 8 giờ) vẫn không gửi, tới 8 giờ sáng gửi. Sonicplan vừa chạy lại dưới 2 phút thì chờ lượt sau mới xét, để không báo nhầm. Tin báo nêu cách đăng nhập lại, không kèm mã QR. Ngưỡng ở trang Luồng đổi từ giờ sang phút, mặc định 5 phút.
 - Chương trình đọc Zalo không còn sập hay mất tin khi đang gửi lô mà có tin mới tới. Ngày 29/12/2026 lỗi này làm Zalo ngừng về hơn 17 giờ. Bản trên VPS đã sửa tay ngày 30/12/2026; nay bản vá `may-chu/zalo-listener/va-hoi-thoai.mjs` ra đúng mã đó, và tự sửa bản cũ còn lỗi.
 - Ảnh Zalo dạng đường dẫn tự lưu được vào kho tệp. Máy chủ Zalo trả kiểu `image/jpg`, trước đây Sonicplan chỉ nhận `image/jpeg` nên báo "Đường dẫn không trả về ảnh".
 - Quay lại một trang đã xem (Hiệu suất, Trợ lý, Người, Tìm, Dữ liệu của bạn, Nguồn đã chặn) không còn nháy: trước đây nội dung hiện ra, biến mất ở khoảng 0,2 giây rồi hiện lại xong lúc 0,5-0,7 giây. Trang Hiệu suất còn nháy khung chờ mỗi lần số việc xong trong ngày thấp hơn trung bình, nay cũng hết.

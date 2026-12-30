@@ -4,7 +4,7 @@
 export const KHAU_BAT_TAT = ['hoc-hang-ngay', 'tach-viec', 'goi-y', 'nhac-viec', 'bao-viec-moi', 'ban-tin', 'bao-cao-tuan', 'canh-zalo', 'canh-viec', 'don-cuoi-ngay', 'sao-luu', 'dong-bo-google', 'giao-github', 'luu-kho', 'quet-hop', 'quet-de-xuat'];
 
 export const NGUONG = {
-  zalo_im_gio: { mac_dinh: 6, min: 1, max: 48 },
+  zalo_im_phut: { mac_dinh: 5, min: 3, max: 1440 },
   mat_viec: { mac_dinh: 10, min: 2, max: 100 },
   mat_viec_mo: { mac_dinh: 5, min: 1, max: 100 },
   goi_y_toi_da: { mac_dinh: 5, min: 1, max: 20 },
