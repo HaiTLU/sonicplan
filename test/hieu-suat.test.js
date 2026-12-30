@@ -4,6 +4,7 @@ import { chamViecToChuc, docKetQuaCham, heSoHoc, layHieuSuat, mucTai, phutThuc, 
 import { d1, dungCsdl } from './csdl-thu.js';
 import { suaViec } from '../src/api/viec.js';
 import { xuLyGame } from '../src/game.js';
+import { apDungNutViec } from '../src/telegram.js';
 
 // Giờ UTC; 03:00Z = 10:00 giờ Việt Nam.
 const v = (id, o) => ({ id, tieu_de: `Việc ${id}`, trang_thai: 'mo', tao_luc: '2026-10-10T01:00:00Z', ...o });
@@ -149,6 +150,43 @@ test('trang Hiệu suất: việc đóng khi dọn dữ liệu không tính là 
   assert.equal((await layHieuSuat(env, 't')).xong.hom_nay, 3);
 });
 
+// Từ 12 đến 25/12/2026 lượt dọn 23h tự ghi xong việc đã dời nhiều lần. Các dòng đó còn trong lịch sử, nên vẫn phải nhận ra.
+test('trang Hiệu suất: việc lượt dọn 23h từng tự ghi xong không tính là việc xong; sự kiện Lịch đã qua, cuộc hẹn máy tự đóng và việc người dùng bấm xong thì có', async () => {
+  const db = dungCsdl();
+  db.exec("INSERT INTO to_chuc (id, ten, tao_luc) VALUES ('t', 'T', '2026-01-01')");
+  const env = { CSDL: d1(db) };
+  const luc = new Date().toISOString();
+  const them = (ten, ...suKien) => {
+    const id = Number(db.prepare("INSERT INTO viec (to_chuc_id, tieu_de, trang_thai, xong_luc, tao_luc, cap_nhat_luc) VALUES ('t', ?, 'xong', ?, '2026-10-01T00:00:00.000Z', 'x')").run(ten, luc).lastInsertRowid);
+    for (const [loai, noiDung] of suKien) db.prepare("INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, luc) VALUES ('t', ?, ?, ?, ?)").run(id, loai, noiDung, luc);
+  };
+  const dem = async () => (await layHieuSuat(env, 't')).xong.hom_nay;
+  them('Gửi bảng kê', ['xong', 'Tự xong sau 3 lần dời: Gửi bảng kê']);
+  them('Nộp hồ sơ', ['xong', 'Tự xong sau 12 lần dời: Nộp hồ sơ']);
+  assert.equal(await dem(), 0, 'máy tự ghi xong');
+  them('Họp giao ban', ['xong', 'Sự kiện Lịch đã qua: Họp giao ban']);
+  them('Gặp đối tác', ['dong_hen', 'Cuộc hẹn đã qua: Gặp đối tác']);
+  assert.equal(await dem(), 2, 'cuộc họp đã diễn ra');
+  them('Trả sách', ['xong', 'Tự xong sau 3 lần dời: Trả sách'], ['mo_lai', 'Trả sách'], ['xong', 'Trả sách']);
+  them('Xem lại câu "Tự xong sau 3 lần dời: Trả sách"', ['xong', 'Xem lại câu "Tự xong sau 3 lần dời: Trả sách"']);
+  assert.equal(await dem(), 4, 'mở lại rồi tự bấm xong, hay tên việc có nhắc câu đó');
+});
+
+test('trang Hiệu suất: việc lượt dọn 23h từng tự ghi xong, sau đó có người xác nhận xong (nút trên tin cũ, trang cũ) thì tính vào ngày xác nhận', async () => {
+  const db = dungCsdl();
+  db.exec("INSERT INTO to_chuc (id, ten, tao_luc) VALUES ('t', 'T', '2026-01-01')");
+  const env = { CSDL: d1(db) };
+  for (const ten of ['Gửi bảng kê', 'Nộp hồ sơ', 'Trả sách']) {
+    const id = Number(db.prepare("INSERT INTO viec (to_chuc_id, tieu_de, trang_thai, xong_luc, tao_luc, cap_nhat_luc) VALUES ('t', ?, 'xong', '2026-12-20T16:00:00.000Z', '2026-10-01T00:00:00.000Z', 'x')").run(ten).lastInsertRowid);
+    db.prepare("INSERT INTO viec_su_kien (to_chuc_id, viec_id, loai, noi_dung, luc) VALUES ('t', ?, 'xong', ?, '2026-12-20T16:00:00.000Z')").run(id, `Tự xong sau 3 lần dời: ${ten}`);
+  }
+  assert.equal(await apDungNutViec(env, 't', { viec_id: 1, hanh_dong: 'xong' }), 'Đã đánh dấu xong.');
+  assert.equal((await suaViec(env, 't', 2, { trang_thai: 'xong', ly_do: '[Claude làm xong] Đã nộp' })).status, 200);
+  await suaViec(env, 't', 3, { ghi_chu: 'Chỉ sửa ghi chú' });
+  const { xong, chuoi_30: ngay } = await layHieuSuat(env, 't');
+  assert.deepEqual([xong.hom_nay, ngay.reduce((n, o) => n + o.so, 0)], [2, 2]);
+});
+
 // Trò chơi dựng lại mọi trận từ danh sách việc mỗi lần mở, nên bỏ bớt việc đã dọn khỏi đó thì dự án vừa dọn việc cuối cùng mất cả lần hạ Boss đã có.
 test('trò chơi tính việc đóng khi dọn dữ liệu như khi bấm Xong: dọn việc cuối của dự án thì không mất điểm và lần hạ Boss đã có', async () => {
   for (const deSau of [true, false]) {
@@ -160,6 +198,8 @@ test('trò chơi tính việc đóng khi dọn dữ liệu như khi bấm Xong: 
     if (deSau) await suaViec(env, 't', 4, { de_sau: true });
     for (const id of [1, 2, 3]) await suaViec(env, 't', id, { trang_thai: 'xong' });
     db.exec("UPDATE viec SET xong_luc = '2026-10-05T03:00:00.000Z' WHERE trang_thai = 'xong'");
+    // Việc số 3 là do lượt dọn 23h từng tự ghi xong: trò chơi vẫn tính.
+    db.exec("UPDATE viec_su_kien SET noi_dung = 'Tự xong sau 3 lần dời: ' || noi_dung, luc = '2026-10-05T03:00:00.000Z' WHERE viec_id = 3 AND loai = 'xong'");
     const truoc = await xem();
     await suaViec(env, 't', 4, { trang_thai: 'xong', ly_do: '[Sửa dữ liệu] Đã xong từ tháng trước' });
     const sau = await xem();

@@ -1,0 +1,30 @@
+{
+  "id": "lich-nhiet-viec-xong",
+  "muc_dich": "Hai việc PM chọn 30/12/2026. (1) Việc lượt dọn 23h từng tự ghi xong sau nhiều lần dời (lịch sử ghi \"Tự xong sau N lần dời: ...\", từ 12 đến 25/12/2026) không tính vào số việc đã xong theo ngày, theo tuần ở mọi trang; sự kiện Lịch đã qua, cuộc hẹn máy tự đóng và việc phiên Claude làm xong vẫn tính. Trò chơi và tổng x/y của dự án giữ cách tính cũ (quyết định 35). (2) Trang Hiệu suất có lịch nhiệt số việc xong mỗi ngày, tối đa 26 tuần, số trên ô bằng số dòng trong danh sách mở ra khi bấm ô; dùng được bằng bàn phím và chạm; phân biệt ngày 0 việc với ngày chưa có dữ liệu. Không migration.",
+  "duong_dan_duoc_sua": [
+    "src/viec-qua-gio.js",
+    "src/hieu-suat.js",
+    "public/*",
+    "test/*",
+    "CHANGELOG.md",
+    "DECISIONS.md",
+    "TIEN-DO.md",
+    "docs/*"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 15,
+    "phut": 90,
+    "loai": "lon"
+  },
+  "dau_ra": [
+    "public/lich-nhiet.js"
+  ],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-30T01:40:07"
+}

@@ -44,6 +44,40 @@
 .hs-cot30 .tb { stroke: var(--chu-2); stroke-dasharray: 4 4; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .hs-cot30 .tb-chu { fill: var(--chu-2); }
 
+/* Lịch nhiệt việc xong. Bốn bậc màu lấy từ màu liên kết pha vào nền thẻ: mỗi bậc hơn nền từ 3:1, chữ trong ô từ 4,5:1, ở cả nền sáng và nền tối. */
+.hs-lich { container-type: inline-size; --o: 34px; --b1: color-mix(in oklab, var(--nhan) 57%, var(--mat)); --b2: color-mix(in oklab, var(--nhan) 73%, var(--mat)); --b3: color-mix(in oklab, var(--nhan) 88%, var(--mat)); --b4: var(--teal); }
+.hs-lich .mo-ta + .nut { margin-top: 12px; }
+.hs-lich-ct .mo-ta + .nut { margin-top: 0; }
+.hs-lich-hai { display: grid; gap: 18px; margin-bottom: 16px; }
+.hs-lich-khung { min-width: 0; }
+.hs-lich-luoi { display: flex; }
+.hs-lich .tuan { flex: 0 1 var(--o); min-width: 0; display: grid; grid-template-rows: 20px; grid-auto-rows: auto; gap: 3px; padding-right: 3px; }
+.hs-lich .tuan[hidden] { display: none; }
+.hs-lich .tuan.thu { flex: 0 0 28px; padding: 0; color: var(--phu); font-size: 12px; }
+.hs-lich .thu span { display: grid; align-items: center; }
+.hs-lich .thang { color: var(--phu); font-size: 12px; line-height: 16px; white-space: nowrap; width: 0; }
+.hs-lich .tuan:last-child .thang { width: auto; justify-self: end; }
+.hs-lich-luoi button, .hs-lich-luoi i { display: grid; place-items: center; width: 100%; aspect-ratio: 1; margin: 0; padding: 0; border: 0; border-radius: 5px; font: 600 11px/1 var(--phong); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.hs-lich-luoi button { cursor: pointer; }
+.hs-lich-luoi button:hover { box-shadow: 0 0 0 1.5px var(--chu-2); }
+.hs-lich-luoi button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--mat), 0 0 0 4px var(--chu); position: relative; }
+.hs-lich .muc-0 { background: var(--mat-3); }
+.hs-lich .muc-1 { background: var(--b1); color: var(--chu); }
+.hs-lich .muc-2 { background: var(--b2); color: var(--c-on-accent); }
+.hs-lich .muc-3 { background: var(--b3); color: var(--c-on-accent); }
+.hs-lich .muc-4 { background: var(--b4); color: var(--c-on-accent); }
+.hs-lich .chua-co { border: 1px dashed var(--vach-2); }
+.hs-lich-chu { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 12px 0 0 28px; color: var(--phu); font-size: 12.5px; }
+.hs-lich-chu span { display: inline-flex; align-items: center; gap: 6px; }
+.hs-lich-chu i { width: 14px; height: 14px; border-radius: 4px; }
+.hs-lich-ct { display: grid; gap: 10px; align-content: start; justify-items: start; min-width: 0; }
+.hs-lich-ngay { margin: 0; }
+.hs-lich-ct ul { list-style: none; margin: 0; padding: 0; width: 100%; }
+.hs-lich-ct li a { display: block; padding: 7px 0; color: var(--nhan); line-height: 1.4; overflow-wrap: anywhere; }
+.hs-lich-ct li + li { border-top: 1px solid var(--vach); }
+/* Lịch chỉ rộng bằng số tuần đang có, phần còn lại cho danh sách. */
+@container (min-width: 860px) { .hs-lich-hai { grid-template-columns: minmax(0, calc(28px + var(--o) * var(--tuan))) minmax(280px, 1fr); gap: 36px; } }
+
 .hs-ngang { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .hs-ngang li { display: grid; grid-template-columns: minmax(90px, 30%) minmax(0, 1fr) auto; align-items: center; gap: 12px; font-size: 13.5px; }
 .hs-ngang .ten { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

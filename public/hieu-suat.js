@@ -1,6 +1,8 @@
 // Trang Hiệu suất: việc xong theo ngày, so trung bình, đúng hạn, quá tải, dự án, nguồn, giờ hiệu quả,
 // độ nặng do AI chấm (sửa tay được), đo thời gian thật bằng nút Bắt đầu. Kèm dải nhỏ trên Tổng quan.
 
+import { bangLich } from './lich-nhiet.js';
+
 const TEN_DN = { nhe: 'Nhẹ', vua: 'Vừa', nang: 'Nặng', rat_nang: 'Rất nặng' };
 const PHUT_DN = { nhe: 15, vua: 45, nang: 120, rat_nang: 300 };
 const TEN_NGUON = { zalo: 'Zalo', gmail: 'Gmail', tay: 'Tự thêm', telegram: 'Telegram', ngoai: 'Bên ngoài' };
@@ -149,7 +151,8 @@ export async function veHieuSuat(goc, t) {
   const { h, icon, api, bao, thay, khungLoi, xuong } = t;
   thay(goc, h('div', { class: 'hs' }, h('div', { class: 'bang' }, xuong(20, '30%'), h('div', { style: 'height:12px' }), xuong(120))));
   let hs;
-  try { hs = await api('/api/hieu-suat'); } catch (e) { thay(goc, khungLoi(e, () => veHieuSuat(goc, t))); return; }
+  let lich; // lỗi riêng của lịch không làm hỏng cả trang
+  try { [hs, lich] = await Promise.all([api('/api/hieu-suat'), api('/api/hieu-suat/lich').catch((e) => ({ loi: e.message }))]); } catch (e) { thay(goc, khungLoi(e, () => veHieuSuat(goc, t))); return; }
   const napLai = () => veHieuSuat(goc, t);
   const x = hs.xong;
   const tai = hs.tai;
@@ -282,7 +285,7 @@ export async function veHieuSuat(goc, t) {
         h('thead', {}, h('tr', {}, ...['Chỉ số', 'Tỷ lệ', 'Mục tiêu', 'Kết quả', 'Số liệu'].map((c) => h('th', { text: c })))),
         h('tbody', {}, ...tv.chi_so.map(dong)))));
   }).catch((e) => thay(bangTv.querySelector('.hs-than'), h('p', { class: 'mo-ta', text: e.message })));
-  thay(goc, h('div', { class: 'hs vao' }, khuGame, dauTrang, daiSo, bang30, bangNx, bangMo, bangDn, bangGio, bangDuAn, bangNguon, bangTv));
+  thay(goc, h('div', { class: 'hs vao' }, khuGame, dauTrang, daiSo, bang30, bangNx, bangLich(t, lich, napLai), bangMo, bangDn, bangGio, bangDuAn, bangNguon, bangTv));
 }
 
 // Dải nhỏ trên Tổng quan: tự nạp, lỗi thì ẩn để không làm hỏng trang.

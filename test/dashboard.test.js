@@ -108,3 +108,15 @@ test('dashboard: việc đóng khi dọn dữ liệu không tính là xong; số
  assert.equal((await doc('/api/dashboard/history')).ds.at(-1).xong,1);
  assert.deepEqual((await doc('/api/dashboard/details?kind=xong')).ds.map((v)=>v.tieu_de),['Tự bấm']);
 });
+
+test('dashboard: việc lượt dọn 23h từng tự ghi xong không tính là xong; số đếm khớp danh sách mở ra',async()=>{
+ const {db,call}=setup();const luc=new Date().toISOString();
+ for(const [ten,noiDung] of [['Tự bấm','Tự bấm'],['Máy ghi','Tự xong sau 3 lần dời: Máy ghi']]) {
+  const id=db.prepare("INSERT INTO viec(to_chuc_id,tieu_de,trang_thai,xong_luc,tao_luc,cap_nhat_luc) VALUES ('a',?,'xong',?,'2026-01-01T00:00:00Z','x')").run(ten,luc).lastInsertRowid;
+  db.prepare("INSERT INTO viec_su_kien(to_chuc_id,viec_id,loai,noi_dung,luc) VALUES ('a',?,'xong',?,?)").run(id,noiDung,luc);
+ }
+ const doc=async(duong)=>(await call(duong)).json();
+ assert.equal((await doc('/api/dashboard/core')).so_lieu.xong_hom_nay,1);
+ assert.equal((await doc('/api/dashboard/history')).ds.at(-1).xong,1);
+ assert.deepEqual((await doc('/api/dashboard/details?kind=xong')).ds.map((v)=>v.tieu_de),['Tự bấm']);
+});
