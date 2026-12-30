@@ -52,7 +52,7 @@ test('có lại tín hiệu thì thôi nhắc; mất lần khác thì báo như 
   const { chay, tg, tinHieu } = await dung(t);
   await chay('2026-11-15T01:00:00.050Z');
   tinHieu('2026-11-16T00:59:00.000Z');
-  assert.deepEqual(await chay('2026-11-16T01:00:00.050Z'), { so_muc: 0, ghi_chu: 'Tín hiệu ổn' });
+  assert.deepEqual(await chay('2026-11-16T01:00:00.050Z'), { so_muc: 0, ghi_chu: 'Tín hiệu ổn', gop_theo_gio: true });
   assert.equal(tg.tin.length, 1);
   await chay('2026-11-16T07:00:00.050Z');
   assert.equal(tg.tin.length, 2);
