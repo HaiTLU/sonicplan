@@ -913,7 +913,7 @@ export async function veLuong(goc, tro) {
   const ro = new ResizeObserver(() => {
     if (!khung.isConnected) { ro.disconnect(); return; }
     const w = khung.clientWidth;
-    if (Math.abs(w - khoTruoc) < 2) return;
+    if (!w || Math.abs(w - khoTruoc) < 2) return; // rộng 0 là trang đang ẩn, không vẽ lại
     khoTruoc = w;
     if (huongTheoKho() !== huong) dungLai(); else vuaManHinh(false);
   });

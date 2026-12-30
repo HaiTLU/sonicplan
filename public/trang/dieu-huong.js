@@ -199,6 +199,9 @@ function dungAnhCu(goc, muc) {
   Object.assign(kl.style, { top: `${goc.offsetTop}px`, left: `${goc.offsetLeft}px`, width: `${goc.offsetWidth}px`, minHeight: `${goc.offsetHeight}px` });
   cha.append(kl);
   goc.classList.add('giu-cu');
+  // Lề trên của phần tử đầu gộp ra ngoài ở trang gốc nhưng nằm trong khung ở ảnh chụp, nên ảnh tụt xuống 10-15px: đo rồi kéo cho trùng.
+  const dau = [...goc.children].findIndex((e) => e.getClientRects().length);
+  if (dau >= 0) kl.style.top = `${goc.offsetTop + goc.children[dau].getBoundingClientRect().top - kl.children[dau].getBoundingClientRect().top}px`;
   anhCuDangPhu = { kl, goc };
   return kl;
 }

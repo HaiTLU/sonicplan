@@ -1,0 +1,24 @@
+{
+  "id": "lech-anh-cu-261230",
+  "muc_dich": "Ảnh chụp trang cũ trùng khít trang lúc đứng yên khi quay lại: hết lệch 10-15px ở Trợ lý, Ghi nhớ, Tổng quan (điện thoại); trang Luồng không tự vẽ lại lúc bị ẩn",
+  "duong_dan_duoc_sua": [
+    "public/*",
+    "scripts/kiem-tro-nang.mjs",
+    "test/*",
+    "CHANGELOG.md"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 5,
+    "phut": 30,
+    "loai": "nho"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-30T02:38:09"
+}

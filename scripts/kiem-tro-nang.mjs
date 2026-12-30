@@ -145,6 +145,40 @@ for (const cheDo of ['light', 'dark']) {
   }
 }
 
+// Quay lại trang đã xem: ảnh chụp trang cũ phủ lên trong lúc tải phải trùng khít trang lúc đứng yên, lệch thì nội dung giật.
+async function kiemAnhCu(tab, t) {
+  await tab.evaluate((t) => {
+    const cho = (g) => [...g.querySelectorAll('*')].map((e) => e.getBoundingClientRect().top + scrollY);
+    const sec = document.querySelector(`[data-trang="${t}"]`);
+    const yen = cho(sec);
+    window.ketQuaAnhCu = new Promise((xong) => {
+      new MutationObserver((_, mo) => {
+        const kl = document.querySelector('.anh-cu');
+        if (!kl) return;
+        mo.disconnect();
+        const nay = cho(kl);
+        const lech = nay.map((y, i) => Math.abs(y - yen[i])).filter((d) => d > 1);
+        xong(nay.length === yen.length && !lech.length ? '' : `${yen.length} phần tử lúc xem, ${nay.length} trong ảnh, ${lech.length} chỗ lệch, nhiều nhất ${Math.round(Math.max(0, ...lech))}px`);
+      }).observe(document.body, { childList: true, subtree: true });
+      setTimeout(() => xong('không thấy ảnh chụp'), 8000);
+    });
+  }, t);
+  await tab.evaluate((t) => { location.hash = t; }, t === 'viec' ? 'ket-noi' : 'viec');
+  await tab.waitForTimeout(700);
+  await tab.evaluate((t) => { location.hash = t; }, t);
+  const loi = await tab.evaluate(() => window.ketQuaAnhCu);
+  if (loi) throw new Error(loi);
+}
+for (const [rong, cao] of [[1280, 900], [390, 844]]) {
+  const tab = await trinhDuyet.newPage({ viewport: { width: rong, height: cao }, reducedMotion: 'reduce' });
+  tab.on('pageerror', (e) => loiTrang.push(`ảnh chụp trang cũ, ${rong}px: ${e.message}`));
+  for (const t of TRANG.filter((x) => !x.includes('/'))) {
+    if (await moTrang(tab, t)) await kiemAnhCu(tab, t).catch(ghiLoi(`ảnh chụp trang cũ, ${rong}px #${t}`));
+    else chuaDung.push(`ảnh chụp ${rong}px #${t}`);
+  }
+  await tab.close();
+}
+
 // Bấm "Của tôi": việc phải hiện trong cột việc, mục hết dòng thì ẩn. Làm sau cùng vì các lượt trên dùng chung dữ liệu.
 const tabNut = await trinhDuyet.newPage();
 await moTrang(tabNut, 'viec');
