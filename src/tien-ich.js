@@ -120,6 +120,8 @@ export function doGiong(a, b) {
   return (2 * chung) / (x.length - 1 + y.length - 1);
 }
 
+export const thoiGianMat = (phut) => (phut < 60 ? `${phut} phút` : `${Math.floor(phut / 60)} giờ`);
+
 export function cat(chuoi, toiDa) {
   const s = String(chuoi ?? '');
   return s.length > toiDa ? `${s.slice(0, toiDa - 1)}…` : s;

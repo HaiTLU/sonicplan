@@ -1,6 +1,6 @@
 // Việc từng tác vụ hẹn giờ làm. Tác vụ chạy cho mọi tổ chức một lượt, ghi một dòng nhật ký chung.
 
-import { docLuong, dangYenLang } from './luong.js';
+import { docLuong, dangYenLang, xetTinHieuZalo } from './luong.js';
 import { hocHangNgay } from './hoc-hang-ngay.js';
 import { deXuatGop } from './gop-ghi-nho.js';
 import { chamViecMoi } from './hieu-suat.js';
@@ -18,7 +18,7 @@ import { LA_MAY, LA_NGUOI_KHAC, NGAY_NGUOI_KHAC, TACH_TU_GOP, VI_SAO_DU_AN } fro
 import { khongPhaiSuaDuLieu } from './nhat-ky-hanh-dong.js';
 import { bamNutDuocChua, baoToChuc, baoToChucNut, nutChonNgay } from './telegram.js';
 import { docTichHop } from './tich-hop.js';
-import { bam, cat, congNgay, gioVN, ngayVN } from './tien-ich.js';
+import { bam, cat, congNgay, gioVN, ngayVN, thoiGianMat } from './tien-ich.js';
 import { CO_NGHI_TRUNG, tachViecChoToChuc } from './viec.js';
 import { COT_HEN, donViecQua, henDaQua, KHONG_DE_SAU, TU_VIEC } from './viec-qua-gio.js';
 
@@ -91,7 +91,6 @@ export function tinViecMoi(dau, viec, may) {
 const NHAC_LAI_ZALO_MS = 24 * 3600000 - 3 * 60000;
 // Sonicplan vừa chạy lại thì trình đọc Zalo (hỏi lệnh mỗi phút) có thể chưa kịp báo về: dưới 2 phút thì để lượt sau xét.
 const CHO_SAU_KHOI_DONG_MS = 2 * 60000;
-const thoiGianMat = (phut) => (phut < 60 ? `${phut} phút` : `${Math.floor(phut / 60)} giờ`);
 
 export const CAC_TAC_VU = {
   // Chỉ đề xuất; người dùng duyệt từng cặp ở trang Ghi nhớ.
@@ -330,15 +329,15 @@ export const CAC_TAC_VU = {
     for (const r of results) {
       if (!r.lan_cuoi) continue;
       const lg = await docLuong(env, r.to_chuc_id);
-      const phutIm = (Date.parse(bayGio) - Date.parse(r.lan_cuoi)) / 60000;
-      if (!lg.bat['canh-zalo'] || phutIm < lg.nguong.zalo_im_phut) continue;
-      mat.push(Math.floor(phutIm));
+      const th = xetTinHieuZalo(r.lan_cuoi, lg.nguong, bayGio);
+      if (!lg.bat['canh-zalo'] || !th.mat) continue;
+      mat.push(th.phut);
       if (dangYenLang(gio, lg.nguong)) continue;
       // Mỗi lần mất tín hiệu báo ngay một lần, rồi nhắc lại mỗi ngày một lần tới khi có tín hiệu.
       const daBao = (await docCaiDat(env, r.to_chuc_id, 'zalo_da_bao')) === r.lan_cuoi;
       const baoLuc = daBao ? Date.parse((await docCaiDat(env, r.to_chuc_id, 'zalo_bao_luc')) || '') : NaN;
       if (Date.parse(bayGio) - baoLuc < NHAC_LAI_ZALO_MS) continue;
-      const lau = thoiGianMat(Math.floor(phutIm));
+      const lau = thoiGianMat(th.phut);
       const dau = daBao ? `Nhắc lại: đã ${lau} chưa nhận được tín hiệu Zalo` : `Cảnh báo: ${lau} không nhận được tín hiệu Zalo`;
       const daGui = await baoToChuc(env, r.to_chuc_id, `${dau} (lần cuối ${gioDayDuVN(r.lan_cuoi)}). Tin Zalo từ lúc đó chưa vào Sonicplan. Thường là Zalo đã đăng xuất và đang chờ quét mã QR: mở Claude, nhắn "đăng nhập lại Zalo cho Sonicplan" rồi quét mã bằng điện thoại. Nếu không phải, kiểm tra dịch vụ zalo-listener trên VPS.`);
       if (!daGui) { chuaNoi = true; continue; }

@@ -4,6 +4,7 @@ import { datThuMucHop, goKetNoiHop, hoanTatDangNhapHop, quetHop, taoDiaChiDangNh
 import { kiemCauHinhGithub, thuGithub } from '../github.js';
 import { diaChiGoiLai, goKetNoiGoogle, goKetNoiTlu, hoanTatDangNhap, hoanTatDangNhapTlu, kiemClient, taoDiaChiDangNhap, taoDiaChiDangNhapTlu } from '../google.js';
 import { docCaiDat, ghiCaiDat } from '../hop-tin.js';
+import { docLuong, xetTinHieuZalo } from '../luong.js';
 import { dongBoKho, goKetNoiKho, hoanTatDangNhapKho, taoDiaChiDangNhapKho } from '../kho.js';
 import { goMaNhanViec, taoMaNhanViec } from '../nhan-ngoai.js';
 import { goMaMcp, taoMaMcp } from '../mcp.js';
@@ -56,7 +57,7 @@ async function layKetNoi(env, tc, url, phien) {
     lich_tlu: { da_noi: tichTlu ? { email: tichTlu.email || null } : null, lan_cuoi: th.lich_tlu || null },
     hop: { da_noi: tichHop ? { email: tichHop.email || null } : null, thu_muc: thuMucHop(cai.hop_thu_muc), lan_cuoi: th.hop || null },
     thu: { dia_chi: env.EMAIL_DOMAIN && maNhan ? `${maNhan}@${env.EMAIL_DOMAIN}` : null, lan_cuoi: th.thu || null, xac_nhan: xacNhan },
-    zalo: { khoa: khoaTheo('zalo'), lan_cuoi: th.zalo || null },
+    zalo: { khoa: khoaTheo('zalo'), lan_cuoi: th.zalo || null, mat_tin_hieu: Boolean(th.zalo) && xetTinHieuZalo(th.zalo.lan_cuoi, (await docLuong(env, tc)).nguong, new Date().toISOString()).mat },
     lich: { khoa: khoaTheo('lich') },
     telegram: {
       co_bot: Boolean(bot),

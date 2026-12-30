@@ -7,7 +7,7 @@ import { goiYViec, NHOM_THEO_SO, tramCodex } from './ai.js';
 import { keHoachNgayAi, phanTichTuanAi } from './ai.js';
 import { laHetHanMucNgay } from './han-muc-ai.js';
 import { docCaiDat } from './hop-tin.js';
-import { docLuong } from './luong.js';
+import { docLuong, xetTinHieuZalo } from './luong.js';
 import { docTichHop } from './tich-hop.js';
 import { docHoSo, ghiNhoChoAi, nguCanhNgay } from './ghi-nho.js';
 import { docGoiYLoiDan } from './loi-dan-tuan.js';
@@ -17,7 +17,7 @@ import { nhacViecGiao } from './viec-giao.js';
 import { khoiClaudeDem } from './giao-claude.js';
 import { khoiLich, lichHomNay } from './lich-hom-nay.js';
 import { baoToChuc, baoToChucNut } from './telegram.js';
-import { congNgay, doGiong, gioVN, ngayVN } from './tien-ich.js';
+import { congNgay, doGiong, gioVN, ngayVN, thoiGianMat } from './tien-ich.js';
 import { demChuaCoHan, docViecMo, dongDoDon, donViecQua, KHONG_DE_SAU, xepDeDoc } from './viec-qua-gio.js';
 import { chonViecTre, docDaHoi, docDeSauMoi, ghiDaHoi, ghiDaLietKe, ngayNgan, tenVaHan, tinDeSau, tinViecTre, TOI_DA_HOI_TRE } from './viec-tre.js';
 
@@ -143,7 +143,7 @@ export async function banTinNgay(env, bayGio, { ep = false } = {}) {
 }
 
 // Soạn báo cáo tuần của một tổ chức.
-async function soanBaoCaoTuan(env, tc, bayGio) {
+async function soanBaoCaoTuan(env, tc, bayGio, nguong) {
   const homNay = ngayVN(bayGio);
   const tuan = new Date(Date.parse(bayGio) - 7 * 86400000).toISOString();
   const dem = (dieuKien, ...thamSo) =>
@@ -162,8 +162,8 @@ async function soanBaoCaoTuan(env, tc, bayGio) {
   const zalo = await env.CSDL.prepare(`SELECT lan_cuoi FROM tin_hieu WHERE to_chuc_id = ?1 AND nguon = 'zalo'`).bind(tc.id).first();
   let tinHieu = 'chưa có dữ liệu';
   if (zalo?.lan_cuoi) {
-    const gioIm = Math.floor((Date.parse(bayGio) - Date.parse(zalo.lan_cuoi)) / 3600000);
-    tinHieu = `${gioDayDuVN(zalo.lan_cuoi)}${gioIm >= 6 ? ` (đã ${gioIm} tiếng, kiểm tra dịch vụ zalo-listener trên VPS và mã QR)` : ' (bình thường)'}`;
+    const { phut, mat } = xetTinHieuZalo(zalo.lan_cuoi, nguong, bayGio);
+    tinHieu = `${gioDayDuVN(zalo.lan_cuoi)}${mat ? ` (đã ${thoiGianMat(phut)}, kiểm tra dịch vụ zalo-listener trên VPS và mã QR)` : ' (bình thường)'}`;
   }
   const dong = [
     `Báo cáo tuần (${ngayNgan(congNgay(homNay, -7))} - ${ngayNgan(homNay)})`,
@@ -221,7 +221,7 @@ export async function baoCaoTuan(env, bayGio, { ep = false } = {}) {
     // Bản tin chạy cùng giờ cũng dọn, nhưng hai tác vụ không chờ nhau: dọn ở đây nữa thì việc vừa cất sáng nay mới chắc có trong danh sách.
     if (coCat) await donViecQua(env, tc.id, bayGio).catch((e) => console.error('Dọn việc trước báo cáo tuần lỗi', e));
     try {
-      if (coBaoCao && (await baoToChuc(env, tc.id, await soanBaoCaoTuan(env, tc, bayGio)))) soBao++;
+      if (coBaoCao && (await baoToChuc(env, tc.id, await soanBaoCaoTuan(env, tc, bayGio, lg.nguong)))) soBao++;
     } finally {
       // Báo cáo hỏng thì danh sách vẫn gửi. Gửi xong tin nào ghi dấu tin đó, nên hỏng giữa chừng thì tuần sau liệt kê tiếp phần còn lại.
       for (const tin of coCat || coBaoCao ? tinDeSau(await docDeSauMoi(env, tc.id), ngayVN(bayGio)) : []) {

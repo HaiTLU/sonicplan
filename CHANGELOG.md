@@ -128,6 +128,7 @@ Memory của PM chuyển từ ThangLong_KB sang kho second-brain (18/10/2026). C
 - Workflow bấm tay `Tach lai tin`: đưa vài tin về hàng chờ tách việc trên Mac mini để AI đọc lại bằng bản mới.
 
 ### Sửa
+- Đèn Zalo ở trang Tổng quan và trang Kết nối, dòng Zalo trong báo cáo tuần đổi theo ngưỡng phút ở trang Luồng (mặc định 5 phút), cùng lúc với cảnh báo Telegram. Trước đây ba chỗ này chờ đủ 6 giờ mới báo mất, nên đèn vẫn xanh khi Telegram đã báo.
 - Mất tín hiệu Zalo thì báo Telegram trong 10 phút, kể cả khi Zalo đăng xuất và chờ quét mã QR. Trước đây tác vụ xem mỗi giờ và chờ đủ 6 giờ: mất lúc 17:43 ngày 29/12/2026 mà 08:00 hôm sau mới báo. Giờ yên lặng (22 giờ đến 8 giờ) vẫn không gửi, tới 8 giờ sáng gửi. Sonicplan vừa chạy lại dưới 2 phút thì chờ lượt sau mới xét, để không báo nhầm. Tin báo nêu cách đăng nhập lại, không kèm mã QR. Ngưỡng ở trang Luồng đổi từ giờ sang phút, mặc định 5 phút.
 - Chương trình đọc Zalo không còn sập hay mất tin khi đang gửi lô mà có tin mới tới. Ngày 29/12/2026 lỗi này làm Zalo ngừng về hơn 17 giờ. Bản trên VPS đã sửa tay ngày 30/12/2026; nay bản vá `may-chu/zalo-listener/va-hoi-thoai.mjs` ra đúng mã đó, và tự sửa bản cũ còn lỗi.
 - Ảnh Zalo dạng đường dẫn tự lưu được vào kho tệp. Máy chủ Zalo trả kiểu `image/jpg`, trước đây Sonicplan chỉ nhận `image/jpeg` nên báo "Đường dẫn không trả về ảnh".

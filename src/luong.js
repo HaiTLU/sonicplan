@@ -45,6 +45,12 @@ export async function docLuong(env, toChucId) {
   return kq;
 }
 
+// Zalo im bao nhiêu phút và đã quá ngưỡng chưa. Cảnh báo Telegram, đèn ở Tổng quan và Kết nối, báo cáo tuần đều hỏi hàm này để nói giống nhau.
+export function xetTinHieuZalo(lanCuoi, nguong, luc) {
+  const phut = (Date.parse(luc) - Date.parse(lanCuoi)) / 60000;
+  return { phut: Math.max(0, Math.floor(phut)), mat: phut >= nguong.zalo_im_phut };
+}
+
 // Giờ yên lặng: từ yen_tu (tối) đến yen_den (sáng hôm sau).
 export function dangYenLang(gioVN, nguong) {
   return gioVN >= nguong.yen_tu || gioVN < nguong.yen_den;
