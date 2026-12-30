@@ -174,6 +174,7 @@ test('Worker cũ trên Cloudflare không chạy tác vụ hẹn giờ, máy ch�
   const m = taoMayChu({ DB_FILE: ':memory:', MIGRATIONS: 'migrations', HEN_GIO: '0', EMAIL_THU: '' });
   try {
     assert.equal(m.env.MAY_RIENG, '1');
+    assert.ok(Math.abs(Date.now() - Date.parse(m.env.KHOI_DONG)) < 60000, 'canh-zalo cần giờ khởi động');
   } finally {
     await m.dong();
   }

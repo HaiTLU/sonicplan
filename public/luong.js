@@ -13,7 +13,7 @@ const NHOM = [
 
 // ma_tv: mã tác vụ có công tắc; den: mã đèn kết nối ở /api/tinh-trang; nguong: các ô chỉnh số.
 const NUT = [
-  { id: 'zalo', nhom: 'vao', ten: 'Zalo', icon: 'zalo', den: 'zalo', ma_tv: 'canh-zalo', bat_nhan: 'Canh tín hiệu Zalo', nguong: ['zalo_im_gio'], mo_ta: 'Tin nhóm và cá nhân từ chương trình đọc Zalo trên VPS. Công tắc là việc canh: báo Telegram khi quá lâu không có tín hiệu.', lien_ket: ['ket-noi', 'Mở trang Kết nối'] },
+  { id: 'zalo', nhom: 'vao', ten: 'Zalo', icon: 'zalo', den: 'zalo', ma_tv: 'canh-zalo', bat_nhan: 'Canh tín hiệu Zalo', nguong: ['zalo_im_phut'], mo_ta: 'Tin nhóm và cá nhân từ chương trình đọc Zalo trên VPS. Công tắc là việc canh: xem mỗi 5 phút, báo Telegram khi mất tín hiệu, kể cả khi Zalo đăng xuất và chờ quét mã QR.', lien_ket: ['ket-noi', 'Mở trang Kết nối'] },
   { id: 'google', nhom: 'vao', ten: 'Google', icon: 'thu', den: 'google', ma_tv: 'dong-bo-google', bat_nhan: 'Đồng bộ Gmail, Tasks, Lịch', mo_ta: 'Đăng nhập Google một lần: thư mới vào hộp tin, việc sang Tasks, việc có ngày sang Lịch, việc xong bên Tasks về lại, tệp đính kèm lưu thêm vào Drive.', lien_ket: ['ket-noi', 'Mở trang Kết nối'] },
   { id: 'hop', nhom: 'vao', ten: 'Ghi âm họp', icon: 'ghi-am', ma_tv: 'quet-hop', bat_nhan: 'Quét thư mục họp mỗi 5 phút', mo_ta: 'Thư mục Drive chứa ghi âm và biên bản họp. Mỗi cuộc họp mới thành một tin trong Hộp tin; AI đọc biên bản, chỉ ghi việc được giao cho bạn.', lien_ket: ['ket-noi', 'Mở trang Kết nối'] },
   { id: 'thu', nhom: 'vao', ten: 'Thư', icon: 'thu', den: 'thu', mo_ta: 'Thư chuyển tiếp từ Gmail vào hộp tin.', lien_ket: ['ket-noi', 'Mở trang Kết nối'] },
@@ -50,7 +50,7 @@ const LIEN_KET = [
 ];
 
 const NHAN_NGUONG = {
-  zalo_im_gio: ['Báo khi Zalo im quá', 'giờ'],
+  zalo_im_phut: ['Báo khi mất tín hiệu Zalo quá', 'phút'],
   mat_viec: ['Báo khi mất từ', 'việc'],
   mat_viec_mo: ['hoặc từ', 'việc chưa xong'],
   goi_y_toi_da: ['Gợi ý tối đa mỗi giờ', 'việc'],

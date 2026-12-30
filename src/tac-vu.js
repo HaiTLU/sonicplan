@@ -87,8 +87,11 @@ export function tinViecMoi(dau, viec, may) {
   });
 }
 
-// Tác vụ chạy mỗi giờ và lệch nhau vài phần nghìn giây, nên lấy 23,5 giờ để lượt cùng giờ hôm sau vẫn tính là đủ một ngày.
-const NHAC_LAI_ZALO_MS = 23.5 * 3600000;
+// Tác vụ chạy mỗi 5 phút và lệch nhau vài phần nghìn giây: bớt 3 phút để lượt cùng giờ hôm sau tính là đủ một ngày, còn lượt trước đó thì chưa.
+const NHAC_LAI_ZALO_MS = 24 * 3600000 - 3 * 60000;
+// Sonicplan vừa chạy lại thì trình đọc Zalo (hỏi lệnh mỗi phút) có thể chưa kịp báo về: dưới 2 phút thì để lượt sau xét.
+const CHO_SAU_KHOI_DONG_MS = 2 * 60000;
+const thoiGianMat = (phut) => (phut < 60 ? `${phut} phút` : `${Math.floor(phut / 60)} giờ`);
 
 export const CAC_TAC_VU = {
   // Chỉ đề xuất; người dùng duyệt từng cặp ở trang Ghi nhớ.
@@ -314,34 +317,37 @@ export const CAC_TAC_VU = {
   },
 
   'canh-zalo': async (env, bayGio) => {
+    // Trình đọc Zalo hỏi lệnh mỗi phút, đó là tín hiệu. Sập, mất mạng hay mất đăng nhập và chờ quét QR thì đều ngừng hỏi.
     const gio = gioVN(bayGio);
+    if (env.KHOI_DONG && Date.parse(bayGio) - Date.parse(env.KHOI_DONG) < CHO_SAU_KHOI_DONG_MS) return { so_muc: 0, ghi_chu: 'Sonicplan vừa chạy lại, chờ lượt sau mới xét tín hiệu Zalo' };
     const { results } = await env.CSDL.prepare(
       `SELECT k.to_chuc_id, h.lan_cuoi FROM (SELECT DISTINCT to_chuc_id FROM khoa_truy_cap WHERE loai = 'zalo') k
        LEFT JOIN tin_hieu h ON h.to_chuc_id = k.to_chuc_id AND h.nguon = 'zalo'`,
     ).all();
     let soBao = 0;
-    const mat = []; // số giờ của từng máy đang mất tín hiệu, kể cả khi lượt này không gửi gì
+    const mat = []; // số phút của từng máy đang mất tín hiệu, kể cả khi lượt này không gửi gì
     let chuaNoi = false;
     for (const r of results) {
       if (!r.lan_cuoi) continue;
       const lg = await docLuong(env, r.to_chuc_id);
-      const gioIm = (Date.parse(bayGio) - Date.parse(r.lan_cuoi)) / 3600000;
-      if (!lg.bat['canh-zalo'] || gioIm < lg.nguong.zalo_im_gio) continue;
-      mat.push(Math.floor(gioIm));
+      const phutIm = (Date.parse(bayGio) - Date.parse(r.lan_cuoi)) / 60000;
+      if (!lg.bat['canh-zalo'] || phutIm < lg.nguong.zalo_im_phut) continue;
+      mat.push(Math.floor(phutIm));
       if (dangYenLang(gio, lg.nguong)) continue;
       // Mỗi lần mất tín hiệu báo ngay một lần, rồi nhắc lại mỗi ngày một lần tới khi có tín hiệu.
       const daBao = (await docCaiDat(env, r.to_chuc_id, 'zalo_da_bao')) === r.lan_cuoi;
       const baoLuc = daBao ? Date.parse((await docCaiDat(env, r.to_chuc_id, 'zalo_bao_luc')) || '') : NaN;
       if (Date.parse(bayGio) - baoLuc < NHAC_LAI_ZALO_MS) continue;
-      const dau = daBao ? `Nhắc lại: đã ${Math.floor(gioIm)} giờ chưa nhận được tin Zalo` : `Cảnh báo: ${Math.floor(gioIm)} giờ không nhận được tin Zalo`;
-      const daGui = await baoToChuc(env, r.to_chuc_id, `${dau} (lần cuối ${gioDayDuVN(r.lan_cuoi)}). Kiểm tra dịch vụ zalo-listener trên VPS có đang chạy không và có mã QR chờ quét không.`);
+      const lau = thoiGianMat(Math.floor(phutIm));
+      const dau = daBao ? `Nhắc lại: đã ${lau} chưa nhận được tín hiệu Zalo` : `Cảnh báo: ${lau} không nhận được tín hiệu Zalo`;
+      const daGui = await baoToChuc(env, r.to_chuc_id, `${dau} (lần cuối ${gioDayDuVN(r.lan_cuoi)}). Tin Zalo từ lúc đó chưa vào Sonicplan. Thường là Zalo đã đăng xuất và đang chờ quét mã QR: mở Claude, nhắn "đăng nhập lại Zalo cho Sonicplan" rồi quét mã bằng điện thoại. Nếu không phải, kiểm tra dịch vụ zalo-listener trên VPS.`);
       if (!daGui) { chuaNoi = true; continue; }
       await ghiCaiDat(env, r.to_chuc_id, 'zalo_da_bao', r.lan_cuoi);
       await ghiCaiDat(env, r.to_chuc_id, 'zalo_bao_luc', bayGio);
       soBao++;
     }
     if (!mat.length) return { so_muc: 0, ghi_chu: 'Tín hiệu ổn' };
-    const moTa = mat.length > 1 ? `Mất tín hiệu ${mat.length} máy, lâu nhất ${Math.max(...mat)} giờ` : `Mất tín hiệu ${mat[0]} giờ`;
+    const moTa = mat.length > 1 ? `Mất tín hiệu ${mat.length} máy, lâu nhất ${thoiGianMat(Math.max(...mat))}` : `Mất tín hiệu ${thoiGianMat(mat[0])}`;
     return { so_muc: soBao, ghi_chu: `${moTa}${soBao ? ', đã báo Telegram' : ''}${chuaNoi ? ', chưa báo được vì chưa nối Telegram' : ''}` };
   },
 

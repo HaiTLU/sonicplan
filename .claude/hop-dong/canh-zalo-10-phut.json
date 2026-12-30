@@ -1,0 +1,30 @@
+{
+  "id": "canh-zalo-10-phut",
+  "muc_dich": "Báo Telegram trong 10 phút (ngoài giờ yên lặng) khi trình đọc Zalo ngừng báo về, gồm trường hợp mất đăng nhập và chờ quét QR; không gửi mã QR; không báo nhầm khi chính Sonicplan vừa chạy lại",
+  "duong_dan_duoc_sua": [
+    "src/tac-vu.js",
+    "src/luong.js",
+    "src/lich-chay.js",
+    "public/luong.js",
+    "test/canh-zalo.test.js",
+    "test/khung.test.js",
+    "spec.md",
+    "CHANGELOG.md",
+    "may-chu/chay.js",
+    "test/may-chu.test.js"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 5,
+    "phut": 30,
+    "loai": "nho"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-30T11:34:36"
+}

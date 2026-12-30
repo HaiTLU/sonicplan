@@ -106,6 +106,7 @@ export function taoMayChu(cauHinh = {}) {
   const env = {
     CSDL: csdl,
     MAY_RIENG: '1',
+    KHOI_DONG: new Date().toISOString(), // tác vụ canh-zalo chờ trình đọc Zalo báo về sau khi máy chủ chạy lại
     TEP: moR2(cfg.TEP_DIR || resolve(thuMucDuLieu, 'tep')),
     ASSETS: moTinh(resolve(GOC, 'public')),
     ...(congKhai ? { PUBLIC_ORIGIN: congKhai } : {}), // để nút trong tin Telegram mở đúng trang
