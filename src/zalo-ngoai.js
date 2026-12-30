@@ -40,7 +40,8 @@ export async function napTepNgoai(env, toChucId, tinId) {
     throw Object.assign(new Error('Máy chủ Zalo không trả lời, thử lại sau.'), { trangThai: 502 });
   }
   if (!ph.ok) throw Object.assign(new Error(`Zalo không cho tải (mã ${ph.status}). Có thể đường dẫn đã hết hạn.`), { trangThai: 502 });
-  const loai = (ph.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  const kieu = (ph.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  const loai = kieu === 'image/jpg' ? 'image/jpeg' : kieu; // máy chủ ảnh Zalo trả "image/jpg", không phải tên chuẩn
   if (ngoai.kieu === 'anh' && !DUOI_THEO_LOAI[loai]) throw Object.assign(new Error('Đường dẫn không trả về ảnh.'), { trangThai: 502 });
   const du = await ph.arrayBuffer();
   if (!du.byteLength || du.byteLength > TEP_TOI_DA) throw Object.assign(new Error('Tệp rỗng hoặc lớn quá 25 MB.'), { trangThai: 413 });
