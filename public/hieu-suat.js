@@ -151,8 +151,16 @@ export async function veHieuSuat(goc, t) {
   const { h, icon, api, bao, thay, khungLoi, xuong } = t;
   thay(goc, h('div', { class: 'hs' }, h('div', { class: 'bang' }, xuong(20, '30%'), h('div', { style: 'height:12px' }), xuong(120))));
   let hs;
-  let lich; // lỗi riêng của lịch không làm hỏng cả trang
-  try { [hs, lich] = await Promise.all([api('/api/hieu-suat'), api('/api/hieu-suat/lich').catch((e) => ({ loi: e.message }))]); } catch (e) { thay(goc, khungLoi(e, () => veHieuSuat(goc, t))); return; }
+  let lich;
+  let game;
+  let giaoDienGame;
+  const rieng = (e) => ({ loi: e.message }); // lỗi riêng của lịch, của trò chơi không làm hỏng cả trang
+  // Lấy dữ liệu trò chơi cùng lúc để trang hiện một lần, không tự nhảy (PM chọn 30/12/2026). Quá 3 giây thì trang hiện trước, khối trò chơi vẽ khi có dữ liệu.
+  const layGame = api('/api/game').catch(rieng);
+  try {
+    [hs, lich, game, giaoDienGame] = await Promise.all([api('/api/hieu-suat'), api('/api/hieu-suat/lich').catch(rieng), Promise.race([layGame, new Promise((k) => setTimeout(k, 3000))]),
+      import('./game-ui.js').catch((e) => console.error('Chế độ game lỗi', e))]);
+  } catch (e) { thay(goc, khungLoi(e, () => veHieuSuat(goc, t))); return; }
   const napLai = () => veHieuSuat(goc, t);
   const x = hs.xong;
   const tai = hs.tai;
@@ -267,7 +275,6 @@ export async function veHieuSuat(goc, t) {
   );
 
   const khuGame = h('div', { class: 'hs-game' });
-  import('./game-ui.js').then((m) => m.veKhuGame(khuGame, t, napLai)).catch((e) => console.error('Chế độ game lỗi', e));
   // Chất lượng AI tách việc: tự đo từ thao tác sửa việc của bạn, không tốn hạn mức AI.
   const bangTv = h('section', { class: 'bang hs-tv' },
     h('div', { class: 'bang-dau' }, h('h2', {}, icon('ai'), 'AI tách việc đúng đến đâu'), h('span', { class: 'phu', text: '30 ngày, tự đo từ việc bạn hủy, đổi nhóm, đổi dự án, sửa hạn' })),
@@ -286,6 +293,8 @@ export async function veHieuSuat(goc, t) {
         h('tbody', {}, ...tv.chi_so.map(dong)))));
   }).catch((e) => thay(bangTv.querySelector('.hs-than'), h('p', { class: 'mo-ta', text: e.message })));
   thay(goc, h('div', { class: 'hs vao' }, khuGame, dauTrang, daiSo, bang30, bangNx, bangLich(t, lich, napLai), bangMo, bangDn, bangGio, bangDuAn, bangNguon, bangTv));
+  // Vẽ sau khi khối đã nằm trong trang (cảnh trò chơi đo bề rộng khung), vẫn trong cùng lượt nên trang hiện một lần, không nhảy.
+  giaoDienGame?.veKhuGame(khuGame, t, napLai, game ?? layGame).catch((e) => console.error('Chế độ game lỗi', e));
 }
 
 // Dải nhỏ trên Tổng quan: tự nạp, lỗi thì ẩn để không làm hỏng trang.
