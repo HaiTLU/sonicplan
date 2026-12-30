@@ -58,7 +58,7 @@ export function mucTai(tyLe) {
 
 // Tính toàn bộ chỉ số từ danh sách việc (mở và xong trong 90 ngày). Hàm thuần để kiểm thử.
 export function tinhHieuSuat(viec, homNay, duAn = [], bayGio = new Date().toISOString()) {
-  const xong = viec.filter((v) => v.trang_thai === 'xong' && v.xong_luc && !v.do_don); // đóng khi dọn dữ liệu: đã xong từ trước, không biết ngày thật
+  const xong = viec.filter((v) => v.trang_thai === 'xong' && v.xong_luc && !v.do_don); // đóng do dọn: không biết xong ngày nào
   const mo = viec.filter((v) => v.trang_thai === 'mo' && !v.da_dien_ra); // cuộc hẹn đã qua giờ không còn tốn giờ, cũng không phải việc trễ
   const dauTien = viec.reduce((m, v) => (v.tao_luc && ngayCua(v.tao_luc) < m ? ngayCua(v.tao_luc) : m), homNay);
   const soNgayCo = Math.max(1, Math.round((Date.parse(homNay) - Date.parse(dauTien)) / NGAY_MS) + 1);
@@ -189,6 +189,22 @@ export async function layHieuSuat(env, tc, bayGio = new Date().toISOString()) {
   const conLam = new Set((await docViecMo(env, tc, bayGio)).map((v) => v.id));
   for (const v of viec) if (v.trang_thai === 'mo' && !conLam.has(v.id)) v.da_dien_ra = true;
   return tinhHieuSuat(viec, ngayVN(bayGio), duAn, bayGio);
+}
+
+// Lịch nhiệt (PM chọn 30/12/2026): số việc xong mỗi ngày (chỉ các ngày có việc) trong 26 tuần tính cả tuần này. tu: ngày đầu tiên có việc trong khoảng đó, trước ngày này là chưa có dữ liệu.
+// Điều kiện đếm giống danh sách việc theo ngày ở Dashboard, để bấm một ô thì mở ra đúng bấy nhiêu việc.
+const SO_TUAN_LICH = 26;
+export async function lichXong(env, tc, homNay = ngayVN()) {
+  const dau = congNgay(homNay, -thuCua(homNay) - 7 * (SO_TUAN_LICH - 1));
+  const [cu, xong] = await env.CSDL.batch([
+    env.CSDL.prepare('SELECT MIN(tao_luc) AS luc FROM viec WHERE to_chuc_id = ?1').bind(tc),
+    env.CSDL.prepare(
+      `SELECT date(datetime(xong_luc, '+7 hours')) AS ngay, COUNT(*) AS so FROM viec
+       WHERE to_chuc_id = ?1 AND trang_thai = 'xong' AND xong_luc >= ?2 AND NOT ${dongDoDon('viec')} GROUP BY ngay ORDER BY ngay`,
+    ).bind(tc, new Date(`${dau}T00:00:00+07:00`).toISOString()),
+  ]);
+  const coTu = ngayCua(cu.results[0].luc);
+  return { hom_nay: homNay, tu: coTu && (coTu > dau ? coTu : dau), ds: xong.results };
 }
 
 // Thông tin giải thích một việc cho người xem: ghi chú, lý do AI chấm, cờ ghi chưa rõ.
@@ -408,6 +424,7 @@ export async function xuLyHieuSuat(yeuCau, env, tc, p) {
   const m = yeuCau.method;
   let khop;
   if (p === '/api/hieu-suat' && m === 'GET') return json(await layHieuSuat(env, tc));
+  if (p === '/api/hieu-suat/lich' && m === 'GET') return json(await lichXong(env, tc));
   if (p === '/api/hieu-suat/tach-viec' && m === 'GET') {
     const hoi = Number(new URL(yeuCau.url).searchParams.get('ky'));
     const ky = [7, 14, 30, 90].includes(hoi) ? hoi : 30;

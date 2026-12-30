@@ -349,8 +349,12 @@ export async function dongHenDaQua(env, tc, bayGio) {
 const lanDong = (bang, dieuKien) => `COALESCE((SELECT ${dieuKien} FROM viec_su_kien s WHERE s.viec_id = ${bang}.id AND s.to_chuc_id = ${bang}.to_chuc_id AND s.loai IN ('xong', 'dong_hen') ORDER BY s.id DESC LIMIT 1), 0)`;
 // Điều kiện SQL trên bảng viec: lần đóng gần nhất là máy đóng cuộc hẹn đã qua, không phải người dùng bấm xong.
 export const MAY_DONG_HEN = lanDong('viec', "s.loai = 'dong_hen'");
-// Lần đóng gần nhất là lần dọn dữ liệu: việc đã xong từ trước, nên không tính vào số xong của tuần này. bang: tên bảng viec trong câu truy vấn.
-export const dongDoDon = (bang) => lanDong(bang, `NOT (${khongPhaiSuaDuLieu('s')})`);
+// PM chọn 30/12/2026: từ 12 đến 25/12/2026 lượt dọn 23h tự ghi xong việc đã dời nhiều lần. Nay thôi ghi, nhưng các dòng này còn trong lịch sử và không nói lên việc đã làm, nên không tính.
+// Lượt dọn ghi dòng lịch sử và xong_luc cùng một giờ. Giờ khác nhau là sau đó có người xác nhận xong (nút trên tin cũ, trang cũ) mà không thêm dòng mới, nên vẫn tính.
+const tuXongKhiDon = (bang) => `(s.noi_dung LIKE 'Tự xong sau % lần dời: %' AND s.luc = ${bang}.xong_luc)`;
+// Lần đóng gần nhất là do dọn (dọn dữ liệu, hay lượt dọn 23h ở trên): không biết việc xong ngày nào, nên không tính vào số xong theo ngày, theo tuần.
+// bang: tên bảng viec trong câu truy vấn.
+export const dongDoDon = (bang) => lanDong(bang, `NOT (${khongPhaiSuaDuLieu('s')}) OR ${tuXongKhiDon(bang)}`);
 // Lần đóng gần nhất có nhãn (dọn dữ liệu, phiên Claude làm xong): người dùng không tự bấm, nên ai nhờ lại thì phải thành việc mới.
 export const dongCoNhan = (bang) => lanDong(bang, `NOT (${khongCoNhan('s')})`);
 

@@ -1,9 +1,10 @@
 # Tiến độ - Sonicplan
 
-Cập nhật: 27/12/2026.
+Cập nhật: 30/12/2026.
 
 ## Tình trạng hiện tại (đọc trước)
 
+- 30/12/2026, nhánh `claude/lich-nhiet-viec-xong`: bỏ việc lượt dọn 23h từng tự ghi xong khỏi số việc đã xong (`dongDoDon`), và thêm lịch nhiệt ở trang Hiệu suất (`public/lich-nhiet.js`, API `/api/hieu-suat/lich`). Không migration, không sửa dữ liệu cũ. Sau khi gộp: mở trang Hiệu suất trên bản chạy thật, so số trên vài ô với danh sách mở ra. Có sẵn từ trước, chưa sửa: ở điện thoại, khối trò chơi nạp sau làm phần đầu trang Hiệu suất bị đẩy xuống (đo được 0,26 đến 0,33). Chưa rõ nguyên nhân: một lượt `npm test` lúc 09:08 trượt 1 bài mà biên nhận không giữ tên bài; 41 lượt sau trên cùng mã đều đạt, kể cả khi máy tải nặng, giả lập đúng giờ đó và làm khựng tiến trình. Nếu gặp lại thì lưu cả log để biết bài nào.
 - 27/12/2026, nhánh `claude/sap-lich-6-viec-nguoi-khac` (phần 6 của `KE-HOACH.md`): lời nhờ giữa những người khác vào mục "Của người khác", có nút Của tôi. Mã ở `src/viec-nguoi-khac.js` (luật đọc tin), `src/may-tu-lam.js`, `src/de-xuat-tro-ly.js`, `public/trang/viec-nguoi-khac.js`. Không migration. Sau khi gộp: xem tin mỗi giờ, mục này ở trang Việc, và sau hai ngày đọc lại xem có việc nào của người dùng vào nhầm.
 - 27/12/2026, nhánh `claude/sap-lich-5-chua-co-ngay` (phần 5 của `KE-HOACH.md`): hỏi ngày cho việc mới ngay trong tin báo mỗi giờ; việc chưa có hạn 30 ngày không ai động tới thì vào Để sau; nhãn "[Claude làm xong]". Không migration. Đã gộp (PR 234, 14:31). Còn xem tin mỗi giờ có nút chọn ngày, lượt dọn 23h và danh sách sáng thứ Hai. Đã thử ba bản để giờ người dùng tự nhắn riêng ("5h anh Bình nhé") thành giờ hẹn, cả ba bị người đọc trả về nên dừng: quyết định 39 ở `DECISIONS.md`.
 - 27/12/2026, nhánh `claude/the-lich-tong-quan`: khối Lịch việc ở Tổng quan, theo mẫu thẻ lịch PM gửi (Threads @evazhuang989), dựng lại bằng màu và phông của Sonicplan. Mã ở `public/trang/the-lich.js`, `public/lich-ngay.js`, API `/api/dashboard/lich`. Không migration.

@@ -249,4 +249,9 @@ test('số liệu dự án: việc quá hạn và xong trong 7 ngày qua', async
   await suaViec(env, 'tc1', 5, { trang_thai: 'xong', ly_do: '[Sửa dữ liệu] Đã xong từ tháng trước' });
   const sau = (await dsDuAnKemSo(env, 'tc1'))[0];
   assert.deepEqual([sau.dang_mo, sau.da_xong, sau.xong_7_ngay], [2, 3, 1]);
+  // Việc lượt dọn 23h từng tự ghi xong (12 đến 25/12/2026) cũng vậy.
+  await ins('g', 'xong', null, gan);
+  await ghiSuKien(env, 'tc1', 6, 'xong', 'Tự xong sau 3 lần dời: g', null, null, gan);
+  const cuoi = (await dsDuAnKemSo(env, 'tc1'))[0];
+  assert.deepEqual([cuoi.dang_mo, cuoi.da_xong, cuoi.xong_7_ngay], [2, 4, 1]);
 });
