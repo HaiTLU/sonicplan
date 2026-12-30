@@ -3,7 +3,8 @@
 //  - tin mình gửi đi được ghi dưới tên người nhận, không còn thành một "người" riêng mang tên mình;
 //  - gửi tin về Sonicplan mỗi 30 giây khi có tin mới, thay vì chờ lô hàng giờ;
 //  - nhận lệnh gửi tin từ Sonicplan (chủ bấm gửi trong giao diện, kèm tệp) và gửi thật bằng tài khoản Zalo này;
-//  - gửi kèm địa chỉ ảnh đại diện Zalo của cuộc trò chuyện và của người gửi (thread_avatar, sender_id, sender_avatar).
+//  - gửi kèm địa chỉ ảnh đại diện Zalo của cuộc trò chuyện và của người gửi (thread_avatar, sender_id, sender_avatar);
+//  - hỏi ảnh đại diện xong mới ghi tin vào hàng chờ, để không mất tin và không sập khi đang gửi lô (bản vá trước 30/12/2026 bị lỗi này).
 // Chạy lại nhiều lần vẫn an toàn. Dùng: node va-hoi-thoai.mjs [thư mục chương trình]
 
 import fs from 'node:fs';
@@ -32,7 +33,18 @@ async function tenNguoiDoiDien(api, msg) {
 const GUI_CU = /(\n(\s*)thread,\n)(\s*type: key === "group")/;
 
 const ANH_DONG_CU = '    thread_id: msg.threadId,\n';
-const ANH_DONG_MOI = '    thread_id: msg.threadId,\n    ...(await anhDaiDien(api, msg)),\n';
+const ANH_DONG_CHO = '    ...(await anhDaiDien(api, msg)),\n';
+const ANH_DONG_MOI = `    thread_id: msg.threadId,\n${ANH_DONG_CHO}`;
+// Chờ hỏi ảnh ngay trong buffer.push({...}) thì JavaScript đã giữ mảng buffer cũ. flush() thay buffer bằng mảng mới trong lúc đó
+// làm mất tin, và sập khi mảng mới rỗng (29/12/2026). Nên hỏi ảnh trước, rồi ghi buffer và tinLog liền nhau.
+const GHI_TIN_CU = /  buffer\.push\(\{\n((?:    .*\n)*?)    \.\.\.\(await anhDaiDien\(api, msg\)\),\n((?:    .*\n)*?)  \}\);\n  tinLog\.push\(buffer\[buffer\.length - 1\]\);/;
+const GHI_TIN_MOI = (_t, dau, cuoi) => `  // Hỏi ảnh TRƯỚC khi chạm buffer: flush() có thể thay buffer bằng mảng mới trong lúc chờ (lỗi sập 29/12/2026).
+  const anh = await anhDaiDien(api, msg);
+  const tin = {
+${dau}    ...anh,
+${cuoi}  };
+  buffer.push(tin);
+  tinLog.push(tin);`;
 const ANH_HAM = `// Ảnh đại diện Zalo: của cuộc trò chuyện (chat riêng: người đối diện; nhóm: ảnh nhóm) và của người gửi trong nhóm.
 // Nhớ trong bộ nhớ 24 giờ để không hỏi Zalo lại mỗi tin; lỗi thì bỏ qua, tin vẫn đi.
 const anhNho = new Map();
@@ -163,6 +175,12 @@ export function vaMa(ma) {
     if (!moi.includes(ANH_DONG_CU) || !moi.includes('async function threadName(')) throw new Error('Không nhận ra chỗ gắn ảnh đại diện, nên không vá để tránh làm hỏng.');
     moi = moi.replace('async function threadName(', `${ANH_HAM}async function threadName(`);
     moi = moi.replace(ANH_DONG_CU, ANH_DONG_MOI);
+    doi = true;
+  }
+  if (moi.includes(ANH_DONG_CHO)) {
+    if (!GHI_TIN_CU.test(moi)) throw new Error('Không nhận ra đoạn ghi tin vào hàng chờ, nên không vá để tránh làm hỏng.');
+    moi = moi.replace(GHI_TIN_CU, GHI_TIN_MOI);
+    moi = moi.replace(/buffer\[buffer\.length - 1\]\.(type|time)\b/g, 'tin.$1');
     doi = true;
   }
   if (!moi.includes('pollGui')) {

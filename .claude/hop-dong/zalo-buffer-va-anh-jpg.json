@@ -1,0 +1,26 @@
+{
+  "id": "zalo-buffer-va-anh-jpg",
+  "muc_dich": "Bản vá trình đọc Zalo không còn làm mất tin hay sập khi flush() thay buffer trong lúc chờ ảnh đại diện; ảnh Zalo trả kiểu image/jpg lưu được vào kho tệp",
+  "duong_dan_duoc_sua": [
+    "may-chu/zalo-listener/va-hoi-thoai.mjs",
+    "src/zalo-ngoai.js",
+    "test/zalo-va-buffer.test.js",
+    "test/zalo-ngoai.test.js",
+    "test/zalo-gom-hoi-thoai.test.js",
+    "CHANGELOG.md"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 5,
+    "phut": 30,
+    "loai": "nho"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-30T11:21:31"
+}
