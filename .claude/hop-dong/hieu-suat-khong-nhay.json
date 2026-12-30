@@ -1,0 +1,25 @@
+{
+  "id": "hieu-suat-khong-nhay",
+  "muc_dich": "PM chọn 30/12/2026: trang Hiệu suất đứng yên lúc mở. Khối trò chơi (tắt hay bật) vẽ cùng lượt với phần còn lại, không đẩy trang xuống sau khi đã hiện; API trò chơi lỗi thì phần còn lại của trang vẫn hiện, khối trò chơi ghi lỗi như trước. Cách vẽ lại của khối trò chơi khi bấm trong khối giữ nguyên.",
+  "duong_dan_duoc_sua": [
+    "public/hieu-suat.js",
+    "public/game-ui.js",
+    "scripts/kiem-tro-nang.mjs",
+    "CHANGELOG.md"
+  ],
+  "lenh_kiem": [
+    "npm test",
+    "PLAYWRIGHT_CORE=/opt/node-tools/node_modules/playwright-core/index.mjs AXE_JS=/tmp/claude-0/s/288086510927/scratchpad/lich/axe/package/axe.min.js node scripts/kiem-tro-nang.mjs"
+  ],
+  "han_muc": {
+    "usd": 5,
+    "phut": 30,
+    "loai": "nho"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-30T04:32:39"
+}

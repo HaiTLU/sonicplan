@@ -11,7 +11,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { d1, dungCsdl, r2 } from '../test/csdl-thu.js';
 import { xuLyApi } from '../src/api.js';
-import { luuTin } from '../src/hop-tin.js';
+import { ghiCaiDat, luuTin } from '../src/hop-tin.js';
 
 const GOC = path.resolve('public');
 const TRANG = ['tong-quan', 'viec', 'hieu-suat', 'hop-tin', 'hop-tin/1', 'zalo', 'du-an', 'claude', 'tep', 'ghi-nho', 'ket-noi', 'luong', 'nhat-ky', 'du-lieu', 'tro-ly'];
@@ -59,7 +59,9 @@ function moMayChu(env) {
     const url = new URL(rq.url, 'http://localhost');
     if (url.pathname.startsWith('/api/')) {
       try {
-        const kq = await xuLyApi(new Request(url, { method: rq.method }), env, phien, url);
+        const than = [];
+        for await (const x of rq) than.push(x);
+        const kq = await xuLyApi(new Request(url, { method: rq.method, body: than.length ? Buffer.concat(than) : undefined }), env, phien, url);
         if (kq.status >= 500) loiApi.add(`${rq.method} ${url.pathname} ${kq.status}`);
         rs.writeHead(kq.status, Object.fromEntries(kq.headers));
         rs.end(Buffer.from(await kq.arrayBuffer()));
@@ -178,6 +180,69 @@ for (const [rong, cao] of [[1280, 900], [390, 844]]) {
   }
   await tab.close();
 }
+
+// Trang Hiệu suất đứng yên lúc mở: khối trò chơi trả lời chậm hơn cũng không được đẩy phần đã hiện xuống.
+async function kiemDungYen(tab) {
+  await tab.addInitScript(() => {
+    window.nhay = [];
+    new PerformanceObserver((l) => l.getEntries().forEach((e) => {
+      const trongTrang = e.sources.map((s) => s.node?.parentElement?.closest('.hs') && (s.node.className || s.node.nodeName)).filter(Boolean);
+      // Dưới 0,01 là chữ đổi phông, mắt không thấy; khối trò chơi đẩy trang xuống thì từ 0,07 trở lên.
+      if (e.value > 0.01 && !e.hadRecentInput && trongTrang.length) window.nhay.push(`${e.value.toFixed(3)} (${trongTrang.join(', ')})`);
+    })).observe({ type: 'layout-shift', buffered: true });
+  });
+  await tab.route('**/api/game', async (r) => { await new Promise((k) => setTimeout(k, 400)); await r.continue(); });
+  if (!await moTrang(tab, 'hieu-suat')) throw new Error('trang chưa dựng xong');
+  if (!await tab.locator('.hs-game > *').count()) throw new Error('không thấy khối trò chơi');
+  const nhay = await tab.evaluate(() => window.nhay);
+  if (nhay.length) throw new Error(`trang tự nhảy ${nhay.join('; ')}`);
+}
+for (const bat of ['0', '1']) {
+  await ghiCaiDat(env, 'tc_thu', 'game_bat', bat);
+  for (const [rong, cao] of [[1280, 900], [390, 844]]) {
+    const tab = await trinhDuyet.newPage({ viewport: { width: rong, height: cao } });
+    const ten = `trang Hiệu suất đứng yên, trò chơi ${bat === '1' ? 'bật' : 'tắt'}, ${rong}px`;
+    tab.on('pageerror', (e) => loiTrang.push(`${ten}: ${e.message}`));
+    await kiemDungYen(tab).catch(ghiLoi(ten));
+    await tab.close();
+  }
+}
+// Bấm bật, tắt ngay trong khối trò chơi: khối vẽ lại theo dữ liệu mới.
+const tabGame = await trinhDuyet.newPage();
+tabGame.on('pageerror', (e) => loiTrang.push(`bật, tắt trò chơi: ${e.message}`));
+await ghiCaiDat(env, 'tc_thu', 'game_bat', '0');
+await moTrang(tabGame, 'hieu-suat');
+await (async () => {
+  await tabGame.locator('.gm-tat .gm-cong-tac').click({ timeout: 5000 });
+  await tabGame.locator('.gm-khung canvas').waitFor({ timeout: 5000 });
+  await tabGame.locator('.gm-cai-dat .gm-cong-tac').first().click({ timeout: 5000 });
+  await tabGame.locator('.gm-tat').waitFor({ timeout: 5000 });
+})().catch(ghiLoi('bật, tắt trò chơi'));
+await tabGame.close();
+// API trò chơi quá chậm hoặc lỗi thì phần còn lại của trang vẫn hiện; có dữ liệu thì khối hiện, không gọi lại lần hai.
+const tabCham = await trinhDuyet.newPage();
+let traLoi;
+let soGoi = 0;
+const duocTra = new Promise((k) => { traLoi = k; });
+await tabCham.route('**/api/game', async (r) => { soGoi++; await duocTra; await r.continue(); });
+await (async () => {
+  await tabCham.goto(`${goc}/#hieu-suat`);
+  await tabCham.locator('.hs-dau').waitFor({ timeout: 8000 });
+  traLoi();
+  await tabCham.locator('.gm-tat').waitFor({ timeout: 5000 });
+  if (soGoi !== 1) throw new Error(`gọi /api/game ${soGoi} lần`);
+})().catch(ghiLoi('trang Hiệu suất khi API trò chơi chậm'));
+await tabCham.close();
+const tabLoi = await trinhDuyet.newPage();
+tabLoi.on('pageerror', (e) => loiTrang.push(`API trò chơi lỗi: ${e.message}`));
+await tabLoi.route('**/api/game', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"loi":"Trò chơi đang bận"}' }));
+await moTrang(tabLoi, 'hieu-suat');
+await (async () => {
+  await tabLoi.locator('.hs-game').getByText('Trò chơi đang bận').waitFor({ timeout: 5000 });
+  await tabLoi.locator('.hs-dau').waitFor({ timeout: 5000 });
+})().catch(ghiLoi('trang Hiệu suất khi API trò chơi lỗi'));
+await tabLoi.close();
+await ghiCaiDat(env, 'tc_thu', 'game_bat', '0');
 
 // Bấm "Của tôi": việc phải hiện trong cột việc, mục hết dòng thì ẩn. Làm sau cùng vì các lượt trên dùng chung dữ liệu.
 const tabNut = await trinhDuyet.newPage();

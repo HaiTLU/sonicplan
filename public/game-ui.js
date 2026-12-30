@@ -16,11 +16,12 @@ function congTac(h, nhan, bat, doi) {
   return h('label', { class: 'gm-cong-tac' }, o, h('span', { class: 'gm-nut-gat', 'aria-hidden': 'true' }), h('span', { text: nhan }));
 }
 
-export async function veKhuGame(goc, t, napTrang) {
+// san: kết quả /api/game trang đã lấy, { loi }, hoặc lời hứa còn chờ. Có kết quả rồi thì vẽ kịp trước khi trình duyệt vẽ trang, trang không bị đẩy xuống.
+export async function veKhuGame(goc, t, napTrang, san) {
   const { h, icon, api, bao, thay, xuong } = t;
   if (canhHienTai) { canhHienTai.huy(); canhHienTai = null; }
-  let g;
-  try { g = await api('/api/game'); } catch (e) { thay(goc, h('p', { class: 'mo-ta', text: e.message })); return; }
+  const g = await (san ?? api('/api/game').catch((e) => ({ loi: e.message })));
+  if (g.loi) { thay(goc, h('p', { class: 'mo-ta', text: g.loi })); return; }
   const giam = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const doiCaiDat = async (than, o) => {
     try { await api('/api/game/cai-dat', { method: 'PUT', body: JSON.stringify(than) }); veKhuGame(goc, t, napTrang); } catch (e) { bao(e.message, { loi: true }); if (o) o.checked = !o.checked; }
