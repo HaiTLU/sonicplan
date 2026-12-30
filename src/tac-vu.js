@@ -345,7 +345,7 @@ export const CAC_TAC_VU = {
       await ghiCaiDat(env, r.to_chuc_id, 'zalo_bao_luc', bayGio);
       soBao++;
     }
-    if (!mat.length) return { so_muc: 0, ghi_chu: 'Tín hiệu ổn' };
+    if (!mat.length) return { so_muc: 0, ghi_chu: 'Tín hiệu ổn', gop_theo_gio: true };
     const moTa = mat.length > 1 ? `Mất tín hiệu ${mat.length} máy, lâu nhất ${thoiGianMat(Math.max(...mat))}` : `Mất tín hiệu ${thoiGianMat(mat[0])}`;
     return { so_muc: soBao, ghi_chu: `${moTa}${soBao ? ', đã báo Telegram' : ''}${chuaNoi ? ', chưa báo được vì chưa nối Telegram' : ''}` };
   },

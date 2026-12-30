@@ -136,6 +136,7 @@ export async function chayTacVu(env, tv, bayGio = new Date().toISOString(), tuyC
       return { trang_thai: 'bo-qua', ghi_chu: 'Chưa có gì cần làm lúc này' };
     }
     await ghiKetQua(env, id, 'xong', kq.so_muc, kq.ghi_chu);
+    if (kq.gop_theo_gio) await gopNhatKyTheoGio(env, tv.ma, id, bayGio, kq.ghi_chu).catch((e) => console.error('Gộp nhật ký lỗi', tv.ma, e));
     return { trang_thai: 'xong', ghi_chu: kq.ghi_chu };
   } catch (e) {
     console.error('Tác vụ lỗi', tv.ma, e);
@@ -143,6 +144,12 @@ export async function chayTacVu(env, tv, bayGio = new Date().toISOString(), tuyC
     await baoLoiTacVu(env, tv, bayGio, e.message || e).catch((e2) => console.error('Báo lỗi tác vụ lỗi', e2));
     return { trang_thai: 'loi', ghi_chu: String(e.message || e).slice(0, 300) };
   }
+}
+
+// Tác vụ chạy dày mà không có gì mới: trong mỗi giờ chỉ giữ dòng mới nhất, để trang Nhật ký xem lại được lâu hơn (PM chọn 30/12/2026).
+async function gopNhatKyTheoGio(env, ma, id, bayGio, ghiChu) {
+  await env.CSDL.prepare(`DELETE FROM nhat_ky_chay WHERE to_chuc_id = '' AND tac_vu = ?1 AND id < ?2 AND trang_thai = 'xong' AND ghi_chu = ?3 AND bat_dau >= ?4`)
+    .bind(ma, id, ghiChu, `${bayGio.slice(0, 13)}:00:00.000Z`).run();
 }
 
 function ghiKetQua(env, id, trangThai, soMuc, ghiChu) {

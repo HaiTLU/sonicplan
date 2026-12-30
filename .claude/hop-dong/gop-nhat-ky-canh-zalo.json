@@ -1,0 +1,25 @@
+{
+  "id": "gop-nhat-ky-canh-zalo",
+  "muc_dich": "canh-zalo chạy mỗi 5 phút nhưng khi tín hiệu ổn chỉ giữ một dòng nhật ký mỗi giờ (dòng mới nhất); dòng mất tín hiệu, đã báo, lỗi giữ nguyên",
+  "duong_dan_duoc_sua": [
+    "src/index.js",
+    "src/tac-vu.js",
+    "test/gop-nhat-ky.test.js",
+    "test/canh-zalo.test.js",
+    "CHANGELOG.md"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 5,
+    "phut": 30,
+    "loai": "nho"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-30T17:07:33"
+}
