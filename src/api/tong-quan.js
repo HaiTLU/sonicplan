@@ -4,7 +4,8 @@ import { docHetHanMuc, moTaLucDatLai } from '../han-muc-ai.js';
 import { docDemCodex, docTamDungCodex, moTaDemCodex } from '../dem-codex.js';
 import { docCaiDat, ghiCaiDat } from '../hop-tin.js';
 import { TAC_VU } from '../lich-chay.js';
-import { json, loi, ngayVN } from '../tien-ich.js';
+import { docLuong, xetTinHieuZalo } from '../luong.js';
+import { json, loi, ngayVN, thoiGianMat } from '../tien-ich.js';
 import { tinhTinhTrang } from '../tinh-trang.js';
 import { dongDoDon, KHONG_DE_SAU } from '../viec-qua-gio.js';
 
@@ -164,8 +165,9 @@ async function tinhKetNoi(env, tc, khoa, tinHieu) {
   const ds = [];
   if (coKhoa.zalo) {
     const z = th.zalo;
+    const im = z && xetTinHieuZalo(z.lan_cuoi, (await docLuong(env, tc)).nguong, new Date().toISOString());
     if (!z) ds.push({ loai: 'zalo', trang_thai: 'cho', mo_ta: 'Đã tạo mã, chờ chương trình đọc Zalo gửi tin' });
-    else if (Date.now() - Date.parse(z.lan_cuoi) > 6 * 3600000) ds.push({ loai: 'zalo', trang_thai: 'loi', mo_ta: `Mất tín hiệu ${gioTruoc(z.lan_cuoi).replace(' trước', '')}`, cap_nhat_luc: z.lan_cuoi });
+    else if (im.mat) ds.push({ loai: 'zalo', trang_thai: 'loi', mo_ta: `Mất tín hiệu ${thoiGianMat(im.phut)}`, cap_nhat_luc: z.lan_cuoi });
     else ds.push({ loai: 'zalo', trang_thai: 'dang_chay', mo_ta: `Tín hiệu ${gioTruoc(z.lan_cuoi)}`, cap_nhat_luc: z.lan_cuoi });
   }
   if (th.github) ds.push({ loai: 'github', trang_thai: th.github.ghi_chu?.startsWith('Lỗi') ? 'loi' : 'dang_chay', mo_ta: th.github.ghi_chu || 'Đã nối', cap_nhat_luc: th.github.lan_cuoi });

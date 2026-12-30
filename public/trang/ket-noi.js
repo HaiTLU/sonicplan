@@ -239,7 +239,7 @@ export async function veKetNoi(goc, { moi = false } = {}) {
 
   // Zalo
   const oLenhZalo = h('div');
-  const zaloIm = !!(kn.zalo.khoa && kn.zalo.lan_cuoi) && Date.now() - Date.parse(kn.zalo.lan_cuoi.lan_cuoi) > 6 * 3600000;
+  const zaloIm = !!kn.zalo.khoa && kn.zalo.mat_tin_hieu;
   const theZalo = h('section', { class: 'bang the-kn' },
     dau('zalo', 'Zalo trên VPS', 'Tin và tệp Zalo tự về hộp tin, qua chương trình đọc Zalo chạy trên VPS.',
       !kn.zalo.khoa ? 'xam' : !kn.zalo.lan_cuoi ? 'vang' : zaloIm ? 'do' : 'xanh',

@@ -1,0 +1,30 @@
+{
+  "id": "den-zalo-nguong-phut",
+  "muc_dich": "Đèn Zalo ở trang Tổng quan và trang Kết nối, dòng Zalo trong báo cáo tuần dùng cùng ngưỡng phút zalo_im_phut với cảnh báo Telegram, thay cho mốc 6 giờ viết cứng",
+  "duong_dan_duoc_sua": [
+    "src/luong.js",
+    "src/tien-ich.js",
+    "src/tac-vu.js",
+    "src/ban-tin.js",
+    "src/api/tong-quan.js",
+    "src/api/ket-noi.js",
+    "public/trang/ket-noi.js",
+    "test/nguong-zalo.test.js",
+    "CHANGELOG.md",
+    "spec.md"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 5,
+    "phut": 30,
+    "loai": "nho"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-30T12:10:44"
+}
