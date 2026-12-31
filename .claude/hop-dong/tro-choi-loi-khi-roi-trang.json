@@ -1,0 +1,24 @@
+{
+  "id": "tro-choi-loi-khi-roi-trang",
+  "muc_dich": "PM chọn 31/12/2026: rời trang Hiệu suất lúc trò chơi đang nạp thì không còn lỗi drawImage cỡ 0 trong trình duyệt; quay lại trang, đổi bề rộng thì cảnh trò chơi vẫn vẽ đúng cỡ.",
+  "duong_dan_duoc_sua": [
+    "public/game.js",
+    "scripts/kiem-tro-nang.mjs",
+    "CHANGELOG.md"
+  ],
+  "lenh_kiem": [
+    "npm test",
+    "PLAYWRIGHT_CORE=/opt/node-tools/node_modules/playwright-core/index.mjs AXE_JS=/tmp/claude-0/s/288086510927/scratchpad/lich/axe/package/axe.min.js node scripts/kiem-tro-nang.mjs"
+  ],
+  "han_muc": {
+    "usd": 5,
+    "phut": 30,
+    "loai": "nho"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-31T15:16:03"
+}
