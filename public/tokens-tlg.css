@@ -123,7 +123,7 @@
   --g-edge: rgba(255,255,255,0.12);
 }
 }
-:where(:root[data-theme='dark']){
+:root:where([data-theme='dark']){
   --c-bg: #000000;
   --c-bg-alt: #161617;
   --c-bg-raised: #1d1d1f;

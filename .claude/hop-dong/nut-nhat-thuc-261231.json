@@ -1,0 +1,33 @@
+{
+  "id": "nut-nhat-thuc-261231",
+  "muc_dich": "Thay nút đổi sáng tối bằng nút gạt nhật thực (PM chọn 31/12/2026); sửa lỗi máy để sáng mà chọn tối thì màu trang không đổi",
+  "duong_dan_duoc_sua": [
+    "public/nut-nhat-thuc.css",
+    "public/nhat-thuc/*",
+    "public/index.html",
+    "public/kieu.css",
+    "public/trang/tema.js",
+    "test/giao-dien.test.js",
+    "scripts/kiem-tro-nang.mjs",
+    "CHANGELOG.md",
+    "TIEN-DO.md",
+    "README.md",
+    "sdlc-cham.json",
+    "public/tokens-tlg.css",
+    "public/thang-long.css"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 5,
+    "phut": 30,
+    "loai": "nho"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-31T08:46:41"
+}

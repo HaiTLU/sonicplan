@@ -1581,11 +1581,11 @@ details.bang-suc-khoe[open] > summary { padding-bottom: 0; }
 .luoi-ghep-kb .chon-loc { display: flex; flex-direction: column; align-items: stretch; gap: 4px; height: auto; border-radius: 12px; padding: 8px 10px; } /* .chon-loc có height 36px cho thanh lọc; ô ghép dự án gồm tên và ô chọn nên phải tự cao, nếu không các hàng đè lên nhau */
 .luoi-ghep-kb .chon-loc select { width: 100%; }
 
-/* Nút một biểu tượng đổi sáng tối. Điện thoại: khoảng cách hẹp lại để tiêu đề không bị ngắt dòng. */
-.nut-tema { width: 40px; padding: 0; }
-.nut-tema svg { width: 20px; height: 20px; }
+/* Điện thoại: khoảng cách hẹp lại, nút sáng tối nhỏ lại để tiêu đề không bị ngắt dòng. */
 @media (max-width: 520px) {
+  .dau-trang { column-gap: 6px; }
   .dau-trang-nut { gap: 8px; }
+  .dau-trang-nut .nut-nhat-thuc { --cao: 24px; }
 }
 @media (max-width: 420px) {
   .dau-trang h1#tieu-de-trang { font-size: 27px; }

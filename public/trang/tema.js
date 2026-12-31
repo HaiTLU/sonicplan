@@ -1,4 +1,4 @@
-// Giao diện Sonicplan, nút đổi sáng tối: lần đầu theo cài đặt của máy, bấm là chọn hẳn một chủ đề và nhớ lại (sp.tema).
+// Giao diện Sonicplan, nút gạt sáng tối (hình ở nut-nhat-thuc.css): lần đầu theo cài đặt của máy, bấm là chọn hẳn một chủ đề và nhớ lại (sp.tema).
 const KHOA = 'sp.tema';
 const MAU = { dark: '#020a14', light: '#fbfbfd' };
 const theoMay = () => (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
@@ -10,11 +10,8 @@ export function apDungTema(t, { luu = true } = {}) {
   document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { m.setAttribute('content', MAU[t]); m.removeAttribute('media'); });
   const nut = document.getElementById('nut-tema');
   if (nut) {
-    nut.querySelector('use')?.setAttribute('href', t === 'dark' ? '#i-mat-troi' : '#i-mat-trang');
-    nut.setAttribute('aria-pressed', String(t === 'dark'));
-    const ten = t === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối';
-    nut.title = ten;
-    nut.setAttribute('aria-label', ten);
+    nut.setAttribute('aria-checked', String(t === 'dark'));
+    nut.title = t === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối';
   }
 }
 
