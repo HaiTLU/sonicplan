@@ -1,0 +1,24 @@
+{
+  "id": "anh-cu-doi-co-khung-tai-261230",
+  "muc_dich": "Quay lại trang đã xem: đổi cỡ cửa sổ lúc ở trang khác thì không phủ ảnh cũ theo cỡ trước; Tổng quan còn khung đang tải thì không chụp khung đó làm ảnh cũ",
+  "duong_dan_duoc_sua": [
+    "public/trang/*",
+    "scripts/kiem-tro-nang.mjs",
+    "test/*",
+    "CHANGELOG.md"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 5,
+    "phut": 30,
+    "loai": "nho"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-30T06:33:04"
+}

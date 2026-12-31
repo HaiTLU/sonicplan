@@ -164,6 +164,7 @@ export async function moMuc() {
   document.title = `${TEN_MUC[muc]} - Sonicplan`;
   const goc = document.querySelector(`[data-trang="${muc}"]`);
   if (mucTruoc && mucTruoc !== muc) tieuDe.focus({ preventScroll: true });
+  coLucRoi.set(mucTruoc, coCuaSo());
   mucTruoc = muc;
   // Vào lại trang đã xem: giữ ảnh chụp trang cũ phủ lên cho tới khi trang mới vẽ xong, không để khung xương nhấp nháy.
   const kl = dungAnhCu(goc, muc);
@@ -177,6 +178,9 @@ export async function moMuc() {
 }
 
 const mucDaVe = new Set();
+// Cỡ cửa sổ lúc rời từng trang. Điện thoại chỉ tính bề ngang: thanh địa chỉ tự co giãn khi cuộn làm đổi chiều cao.
+const coLucRoi = new Map();
+const coCuaSo = () => (matchMedia('(pointer: coarse)').matches ? `${innerWidth}` : `${innerWidth}x${innerHeight}`);
 let anhCuDangPhu = null;
 function boAnhCuNgay() {
   if (!anhCuDangPhu) return;
@@ -188,7 +192,8 @@ function boAnhCuNgay() {
 }
 function dungAnhCu(goc, muc) {
   boAnhCuNgay();
-  if (!mucDaVe.has(muc) || !goc.firstElementChild || goc.querySelector('.xuong')) return null;
+  if (!mucDaVe.has(muc) || !goc.firstElementChild || goc.querySelector('.xuong, .db-loading')) return null;
+  if (coLucRoi.get(muc) !== coCuaSo()) return null; // có trang sắp chỗ bằng JavaScript theo cỡ lúc rời đi (sơ đồ Luồng, biểu đồ Tổng quan), phủ lên là lệch
   const cha = goc.offsetParent || goc.parentElement;
   const kl = goc.cloneNode(true);
   kl.removeAttribute('hidden');

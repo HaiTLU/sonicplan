@@ -181,6 +181,63 @@ for (const [rong, cao] of [[1280, 900], [390, 844]]) {
   await tab.close();
 }
 
+// Rời trang rồi quay lại, trả về chữ trong ảnh chụp trang cũ; không có ảnh thì trả về null.
+async function anhKhiQuayLai(tab, t, luocDi) {
+  await tab.evaluate(() => { location.hash = 'viec'; });
+  await luocDi();
+  // Chờ trang Việc vẽ xong và gỡ ảnh của chính nó, không thì bắt nhầm ảnh đó.
+  await tab.waitForFunction(() => document.querySelector('[data-trang="viec"] .cot-viec-wrap') && !document.querySelector('.anh-cu, [data-trang="viec"] .xuong'), null, { timeout: 8000 });
+  return tab.evaluate((t) => new Promise((xong) => {
+    const mo = new MutationObserver(() => {
+      const kl = document.querySelector('.anh-cu');
+      if (kl) { mo.disconnect(); xong(kl.textContent.trim().slice(0, 60)); }
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
+    location.hash = t;
+    setTimeout(() => { mo.disconnect(); xong(null); }, 500);
+  }), t);
+}
+// Đổi cỡ cửa sổ lúc ở trang khác: ảnh cũ theo cỡ trước nên không phủ. Điện thoại thì thanh địa chỉ tự co giãn, chỉ tính bề ngang.
+// Đổi cỡ ngay lúc đang xem thì trang đã tự sắp lại, ảnh vẫn dùng được.
+for (const [ten, tuyChon, moi, coAnh, lucXem] of [
+  ['giữ nguyên cỡ', { viewport: { width: 1280, height: 900 } }, null, true],
+  ['đổi bề ngang', { viewport: { width: 1280, height: 900 } }, { width: 1000, height: 900 }, false],
+  ['đổi bề ngang lúc đang xem', { viewport: { width: 1280, height: 900 } }, { width: 1000, height: 900 }, true, true],
+  ['đổi chiều cao', { viewport: { width: 1280, height: 900 } }, { width: 1280, height: 640 }, false],
+  ['điện thoại, thanh địa chỉ co lại', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, { width: 390, height: 760 }, true],
+  ['điện thoại, xoay ngang', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, { width: 844, height: 390 }, false],
+]) {
+  const tab = await trinhDuyet.newPage({ ...tuyChon, reducedMotion: 'reduce' });
+  await (async () => {
+    if (!await moTrang(tab, 'luong')) throw new Error('trang chưa dựng xong');
+    if (lucXem) {
+      await anhKhiQuayLai(tab, 'luong', () => {}); // đã rời một lần ở cỡ cũ: phải lấy cỡ của lần rời sau cùng
+      await tab.waitForFunction(() => !document.querySelector('.anh-cu, [data-trang="luong"] .xuong'), null, { timeout: 8000 });
+      await tab.setViewportSize(moi);
+    }
+    const anh = await anhKhiQuayLai(tab, 'luong', () => moi && !lucXem && tab.setViewportSize(moi));
+    if ((anh !== null) !== coAnh) throw new Error(coAnh ? 'mất ảnh chụp trang cũ' : 'vẫn phủ ảnh chụp theo cỡ cửa sổ trước');
+  })().catch(ghiLoi(`quay lại trang Luồng, ${ten}`));
+  await tab.close();
+}
+// Rời Tổng quan lúc còn đang tải rồi quay lại: khung "Đang mở..." không phải trang đã xem, không chụp làm ảnh cũ.
+const tabTai = await trinhDuyet.newPage({ reducedMotion: 'reduce' });
+await (async () => {
+  if (!await moTrang(tabTai, 'tong-quan')) throw new Error('trang chưa dựng xong');
+  if (!await anhKhiQuayLai(tabTai, 'tong-quan', () => {})) throw new Error('trang đã tải xong mà không có ảnh chụp');
+  let thaRa;
+  const choTai = new Promise((k) => { thaRa = k; });
+  await tabTai.route('**/api/dashboard/**', async (r) => { await choTai; await r.continue(); });
+  await tabTai.evaluate(() => { location.hash = 'viec'; });
+  await tabTai.evaluate(() => { location.hash = 'tong-quan'; });
+  await tabTai.locator('[data-trang="tong-quan"] .db-loading').waitFor({ timeout: 5000 });
+  const anh = await anhKhiQuayLai(tabTai, 'tong-quan', () => {});
+  thaRa();
+  if (anh !== null) throw new Error(`chụp khung đang tải làm ảnh cũ: "${anh}"`);
+  await tabTai.locator('[data-trang="tong-quan"] .dashboard').waitFor({ timeout: 8000 });
+})().catch(ghiLoi('quay lại Tổng quan khi chưa tải xong'));
+await tabTai.close();
+
 // Trang Hiệu suất đứng yên lúc mở: khối trò chơi trả lời chậm hơn cũng không được đẩy phần đã hiện xuống.
 async function kiemDungYen(tab) {
   await tab.addInitScript(() => {
