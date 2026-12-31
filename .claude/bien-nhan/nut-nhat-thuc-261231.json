@@ -1,0 +1,36 @@
+{
+  "id": "nut-nhat-thuc-261231",
+  "trang_thai": "DAT",
+  "luc": "2026-12-31T09:11:20",
+  "sha256_hop_dong": "00689d59585fd313ba5d0420c3400ef9638b7cb53eea842ab5442dfd50f3ef7d",
+  "lenh_kiem": [
+    {
+      "lenh": "npm test",
+      "ma_thoat": 0,
+      "dau_ra_cuoi": "nh thiếp, cuộc gọi\nok 1193 - thẻ liên kết, danh thiếp, cuộc gọi\n  ---\n  duration_ms: 0.577467\n  type: 'test'\n  ...\n# Subtest: chữ có liên kết được tách, bỏ dấu câu cuối\nok 1194 - chữ có liên kết được tách, bỏ dấu câu cuối\n  ---\n  duration_ms: 0.271179\n  type: 'test'\n  ...\n# Subtest: chỉ tải từ máy chủ Zalo\nok 1195 - chỉ tải từ máy chủ Zalo\n  ---\n  duration_ms: 0.138769\n  type: 'test'\n  ...\n# Subtest: dòng xem nhanh: tin đặc biệt thành câu ngắn\nok 1196 - dòng xem nhanh: tin đặc biệt thành câu ngắn\n  ---\n  duration_ms: 0.521076\n  type: 'test'\n  ...\n# Subtest: vá bản gốc: flush gửi hết, buffer mới rỗng thì không sập, không mất tin\nok 1197 - vá bản gốc: flush gửi hết, buffer mới rỗng thì không sập, không mất tin\n  ---\n  duration_ms: 2.019865\n  type: 'test'\n  ...\n# Subtest: vá bản đã vá còn lỗi: flush gửi hết, buffer mới rỗng thì không sập, không mất tin\nok 1198 - vá bản đã vá còn lỗi: flush gửi hết, buffer mới rỗng thì không sập, không mất tin\n  ---\n  duration_ms: 0.759434\n  type: 'test'\n  ...\n# Subtest: vá bản gốc: flush xong lại có tin khác vào trước thì không sập, không mất tin\nok 1199 - vá bản gốc: flush xong lại có tin khác vào trước thì không sập, không mất tin\n  ---\n  duration_ms: 1.094922\n  type: 'test'\n  ...\n# Subtest: vá bản đã vá còn lỗi: flush xong lại có tin khác vào trước thì không sập, không mất tin\nok 1200 - vá bản đã vá còn lỗi: flush xong lại có tin khác vào trước thì không sập, không mất tin\n  ---\n  duration_ms: 0.456115\n  type: 'test'\n  ...\n# Subtest: bản còn lỗi được vá thêm một lần, chạy lại thì không đổi\nok 1201 - bản còn lỗi được vá thêm một lần, chạy lại thì không đổi\n  ---\n  duration_ms: 0.379396\n  type: 'test'\n  ...\n# Subtest: còn dòng lỗi mà không nhận ra đoạn ghi tin thì từ chối, không vá nửa vời\nok 1202 - còn dòng lỗi mà không nhận ra đoạn ghi tin thì từ chối, không vá nửa vời\n  ---\n  duration_ms: 0.329865\n  type: 'test'\n  ...\n1..1202\n# tests 1202\n# suites 0\n# pass 1201\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 1\n# duration_ms 19785.585871\n"
+    }
+  ],
+  "tep_ngoai_pham_vi": [],
+  "dau_ra_thieu": [],
+  "tep": {
+    "CHANGELOG.md": "ec67ac78183d2cfdd620824918d31bd1e9003d021e658aec6b0033b64064bd56",
+    "TIEN-DO.md": "498ba5fa8fa4f3c1c3a0e715f8f605761cc7d17763e180ca7a1ae693e2705cc1",
+    "public/index.html": "e264542a83ca968311881afdd3a476302b2d564968f413971089286725e1b2a6",
+    "public/kieu.css": "c4d19125f26c059d21867bc84a22086225713b708af3b0644c47f8515f145e58",
+    "public/nhat-thuc/trang.webp": "1c31f89e8188d1ea036e1b534b03813d523e5fba759ffd37e476931b066cd5f1",
+    "public/nhat-thuc/troi.webp": "20c2da79fc3564c3b61a072813b77f830d503819a9858f3f2726468b2380e1bd",
+    "public/nut-nhat-thuc.css": "ff8ae330869d5f5369109f58f3d85d9a37be9f7116fce6e232d0c9634c249a3f",
+    "public/thang-long.css": "09e5e34e8a23fd9e523d42e20ebf6441c00c82857f65c0dccb23aec8f2e0a7bf",
+    "public/tokens-tlg.css": "f680b85e822173f9568990769a38a91ac81ccf786c9655f82b5ec697f1587926",
+    "public/trang/tema.js": "7395ba7d324a106e1be45feb13c2e131b6814bc3f1f5c998e738a8fe9ba35f22",
+    "scripts/kiem-tro-nang.mjs": "f8aa8f27ff2e3dceb8d48143197a047df92fcad9954462d416c21840fc848fd9",
+    "test/giao-dien.test.js": "f5d00d96175c406a732412fc60c24ad472ffeb4eafc35ac2c053d8501052d1ab"
+  },
+  "thay_the": {},
+  "phan_bien": {
+    "ket_luan": "APPROVED",
+    "bao_cao": "/tmp/claude-0/s/585716480617/scratchpad/pb/bao-cao-vong-2.md",
+    "sha256_bao_cao": "9c58da94414d5ad55edb57d392e83326224ea825fcbee5745f3b695297137795",
+    "luc": "2026-12-31T09:11:20"
+  }
+}

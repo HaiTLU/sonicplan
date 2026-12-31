@@ -1,0 +1,32 @@
+/* Nút gạt sáng tối hình nhật thực, mặt trăng giống thật và trượt che mặt trời (PM chọn 31/12/2026): nền sáng thì mặt trăng đứng cạnh mặt trời, nền tối thì mặt trăng che kín mặt trời.
+   Hình chỉ theo biến --nhat-thuc (0 sáng, 1 tối), nên đúng ngay từ lần vẽ đầu, không chờ mã. aria-checked do trang/tema.js ghi.
+   Đổi cỡ bằng --cao, bề ngang luôn gấp đôi. Ảnh: Mặt Trăng của NASA's Scientific Visualization Studio (CGI Moon Kit, tàu LRO,
+   svs.gsfc.nasa.gov/4720), Mặt Trời của NASA/SDO và nhóm AIA (sdo.gsfc.nasa.gov, ảnh 304 ngày 31/12/2026, đã đổi màu). Màu trong tệp này là màu của hình, không phải màu giao diện. */
+:where(:root) { --nhat-thuc: 0; }
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) { --nhat-thuc: 1; }
+}
+:where(:root[data-theme="dark"]) { --nhat-thuc: 1; }
+
+.nut-nhat-thuc {
+  --cao: 32px;
+  position: relative; flex: none; align-self: center; box-sizing: border-box; width: calc(var(--cao) * 2); height: var(--cao); padding: 0; border: 0; border-radius: 99px;
+  background: #dfe3f3; box-shadow: inset 0 calc(var(--cao) * .05) calc(var(--cao) * .12) #00006640; cursor: pointer; forced-color-adjust: none; -webkit-tap-highlight-color: transparent;
+}
+.nut-nhat-thuc::after { content: ""; position: absolute; inset: 50% 0 auto; height: max(44px, 100%); transform: translateY(-50%); } /* vùng chạm */
+.nut-nhat-thuc:focus-visible { outline: 2px solid var(--nhan); outline-offset: 3px; }
+.nut-nhat-thuc i { position: absolute; top: 50%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); background: center / 100% no-repeat; }
+.nut-nhat-thuc .nt-dem {
+  inset: 0; aspect-ratio: auto; border-radius: inherit; transform: none; opacity: var(--nhat-thuc); box-shadow: inset 0 0 0 1px #ffffff2e; transition: opacity .45s;
+  background: radial-gradient(circle at 16% 34%, #fff 0 3.2%, #fff0 4.6%), radial-gradient(circle at 30% 68%, #ffb3a8 0 2.6%, #fff0 4%), radial-gradient(circle at 42% 26%, #fff 0 2.2%, #fff0 3.6%), radial-gradient(circle at 12% 70%, #cdd3ff 0 2%, #fff0 3.4%), #00003d;
+}
+.nut-nhat-thuc .nt-troi { left: 75%; width: 39%; background-color: #e63a16; background-image: url("/nhat-thuc/troi.webp"); box-shadow: 0 0 calc(var(--cao) * .3) #f3240966; }
+.nut-nhat-thuc .nt-quang {
+  left: 75%; width: 43%; opacity: var(--nhat-thuc); transition: opacity calc(.15s + .2s * var(--nhat-thuc)) calc(.42s * var(--nhat-thuc));
+  box-shadow: 0 0 0 calc(var(--cao) * .035) #fff, 0 0 calc(var(--cao) * .16) calc(var(--cao) * .07) #ff8f7d, 0 0 calc(var(--cao) * .5) calc(var(--cao) * .16) #f32409;
+}
+.nut-nhat-thuc .nt-trang {
+  left: calc(25% + 50% * var(--nhat-thuc)); width: 42%; background-color: #8d8c89; background-image: url("/nhat-thuc/trang.webp"); transition: left .55s cubic-bezier(.5, 0, .2, 1);
+}
+.nut-nhat-thuc .nt-trang::after { content: ""; position: absolute; inset: -.3px; border-radius: 50%; background: #070a2edb; opacity: var(--nhat-thuc); transition: opacity .45s; } /* phủ tối dần; bộ lọc hue-rotate làm mặt trăng ngả xanh lá giữa chừng */
+@media (prefers-reduced-motion: reduce) { .nut-nhat-thuc i, .nut-nhat-thuc i::after { transition: none; } }

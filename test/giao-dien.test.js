@@ -44,13 +44,26 @@ test('giao diện: mọi khối prefers-color-scheme có luật tương ứng ch
     for (const k of khoi) if (!k[2].includes('data-theme')) loi.push(`${f}: khối ${k[1]} chưa có điều kiện data-theme`);
     const mo = (nd.match(/@media \(prefers-color-scheme/g) || []).length;
     if (khoi.length !== mo) loi.push(`${f}: có khối prefers-color-scheme không đọc được (${khoi.length}/${mo})`);
-    if (mo && !nd.includes(':where(:root[data-theme=')) loi.push(`${f}: thiếu luật cho chủ đề chọn tay`);
+    if (mo && !/:where\(:root\[data-theme=|:root:where\(\[data-theme=|^:root\[data-theme=/m.test(nd)) loi.push(`${f}: thiếu luật cho chủ đề chọn tay`);
+    // :where(:root[...]) có độ ưu tiên 0 nên thua khối :root { } cùng tệp: máy để sáng mà chọn tối thì màu không đổi.
+    if (/^:root ?\{/m.test(nd) && /^:where\(:root\[data-theme=[^)]*\) ?\{/m.test(nd)) loi.push(`${f}: khối chủ đề chọn tay thua khối :root, viết :root:where([data-theme=...])`);
   }
   assert.deepEqual(loi, []);
   const html = readFileSync(join(GOC, 'index.html'), 'utf8');
   assert.match(html, /<script src="\/tema\.js"><\/script>/);
-  assert.match(html, /id="nut-tema"/);
+  assert.match(html, /<button class="nut-nhat-thuc" type="button" id="nut-tema" role="switch" aria-checked="false" aria-label="Chế độ tối">/);
   assert.ok(html.indexOf('/tema.js') < html.indexOf('/kieu.css'), 'tema.js phải nạp trước CSS để không nháy màu');
+});
+
+test('nút nhật thực: hình theo biến --nhat-thuc ở cả ba cách chọn chủ đề, ảnh có thật, lấy từ chính máy chủ', () => {
+  const css = readFileSync(join(GOC, 'nut-nhat-thuc.css'), 'utf8');
+  assert.match(css, /^:where\(:root\) \{ --nhat-thuc: 0; \}/m);
+  assert.match(css, /:root:where\(:not\(\[data-theme="light"\]\)\) \{ --nhat-thuc: 1; \}/);
+  assert.match(css, /^:where\(:root\[data-theme="dark"\]\) \{ --nhat-thuc: 1; \}/m);
+  const anh = [...css.matchAll(/url\("([^"]+)"\)/g)].map((m) => m[1]);
+  assert.deepEqual(anh, ['/nhat-thuc/troi.webp', '/nhat-thuc/trang.webp']);
+  for (const a of anh) assert.ok(existsSync(join(GOC, a)), `thiếu ${a}`);
+  assert.match(readFileSync(join(GOC, 'index.html'), 'utf8'), /href="\/nut-nhat-thuc\.css"/);
 });
 
 test('trang Kết nối: thẻ MCP đứng riêng, nhắc dán đủ địa chỉ, thẻ Zalo ghi đúng nơi chạy', () => {

@@ -278,3 +278,9 @@ Cập nhật: 30/12/2026.
 - Mã: `src/mcp.js` (Streamable HTTP chỉ trả JSON, không giữ phiên, tự viết không dùng SDK), định tuyến ở `src/index.js` trước bước đăng nhập, hạn mức `src/gioi-han.js`, API `/api/ket-noi/mcp`, thẻ ở `public/trang/ket-noi.js`. Khóa `mcp_bam` ở `cai_dat`, không migration.
 - Đã kiểm: `test/mcp.test.js` 6/6; `npm test` 477 test, 476 đạt, 0 lỗi, 1 todo; client SDK MCP chính thức nối được cả hai cách (đường dẫn, Bearer), thấy 9 công cụ, tạo việc được; chụp thẻ ở máy chủ thử, console sạch. Trên trang thật `/nhan/*` đã qua Access (GET /nhan/viec trả 405 của ứng dụng).
 - Còn lại: triển khai VPS, tạo mã thật, thêm Connector trên claude.ai và gọi thử.
+
+## Nút sáng tối hình nhật thực (31/12/2026)
+
+- PM chọn gắn vào Sonicplan trước, rồi mới tới phần mềm khác. Hình ở `public/nut-nhat-thuc.css`, ảnh ở `public/nhat-thuc/`, không migration. Hợp đồng `.claude/hop-dong/nut-nhat-thuc-261231.json`.
+- Sửa kèm: máy để sáng mà chọn tối thì trước đây nền vẫn trắng, do khối chọn tay ở `tokens-tlg.css` thua khối `:root`. Sinh lại tệp này từ bộ sinh thì trang vẫn hiện đúng, nhưng `test/giao-dien.test.js` sẽ đỏ vì không đọc được khối `@media` viết trên một dòng; khi đó sửa phần đọc khối trong bài kiểm.
+- Đã đo trên bản chạy thử: màu của mọi phần tử ở 14 trang giống hệt giữa máy để tối và chọn tối; tiêu đề 14 trang không rớt thêm dòng ở 9 bề rộng. Chưa thử Safari, Firefox, điện thoại thật.

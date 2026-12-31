@@ -27,6 +27,9 @@
   --r-vua: var(--r-md);
   --r-nho: var(--r-sm);
 }
+/* Chọn tay khác cài đặt của máy: thanh cuộn, ô ngày giờ của trình duyệt cũng theo lựa chọn. */
+:root:where([data-theme="light"]) { color-scheme: light; }
+:root:where([data-theme="dark"]) { color-scheme: dark; }
 
 body { font-family: var(--phong); letter-spacing: -.011em; }
 h1, h2, h3 { font-family: var(--phong-td); font-weight: 700; }

@@ -310,6 +310,44 @@ await (async () => {
   await tabNut.locator('.muc-nguoi-khac details').waitFor({ state: 'detached', timeout: 5000 });
 })().catch(ghiLoi('nút Của tôi'));
 
+// Nút nhật thực: hình, aria-checked và chủ đề luôn khớp nhau; mở lại trang thì giữ lựa chọn và không tự trượt lúc hiện ra.
+for (const may_ of ['light', 'dark']) {
+  const ctx = await trinhDuyet.newContext({ colorScheme: may_ });
+  const tab = await ctx.newPage();
+  await tab.addInitScript(() => { window.truot = 0; document.addEventListener('transitionrun', (e) => { if (e.target.matches?.('.nut-nhat-thuc .nt-trang') && e.propertyName === 'left') window.truot++; }, true); });
+  await (async () => {
+    const khop = async (toi, luc) => {
+      const d = await tab.evaluate(() => {
+        const nut = document.getElementById('nut-tema');
+        const giua = (l) => { const r = nut.querySelector(l).getBoundingClientRect(); return r.left + r.width / 2; };
+        return { mau: getComputedStyle(document.documentElement).colorScheme, che: Math.abs(giua('.nt-trang') - giua('.nt-troi')) < 1, aria: nut.getAttribute('aria-checked') === 'true', nen: getComputedStyle(document.body).backgroundColor === 'rgb(0, 0, 0)', truot: window.truot };
+      });
+      if (d.che !== toi || d.aria !== toi || d.nen !== toi || (luc !== 'lúc mở' && d.mau !== (toi ? 'dark' : 'light'))) throw new Error(`${luc}: ${JSON.stringify(d)}`);
+      return d.truot;
+    };
+    await moTrang(tab, 'viec');
+    if (await khop(may_ === 'dark', 'lúc mở')) throw new Error('nút tự trượt lúc trang vừa mở');
+    await tab.getByRole('switch', { name: 'Chế độ tối' }).click();
+    await tab.waitForTimeout(900);
+    if (!await khop(may_ !== 'dark', 'sau khi bấm')) throw new Error('bấm mà nút không trượt');
+    await moTrang(tab, 'viec');
+    if (await khop(may_ !== 'dark', 'mở lại')) throw new Error('nút tự trượt lúc mở lại');
+    // Vùng chạm cao 44px ở cả hai cỡ, điện thoại dùng cỡ 24px để tiêu đề không rớt dòng, bàn phím thấy viền tiêu điểm.
+    for (const [rong, cao] of [[1280, 32], [390, 24]]) {
+      await tab.setViewportSize({ width: rong, height: 844 });
+      const nut = tab.locator('#nut-tema');
+      const o = await nut.boundingBox();
+      const cham = await nut.evaluate((n) => { const r = n.getBoundingClientRect(); return [-21, 21].every((d) => document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2 + d) === n); });
+      if (Math.round(o.height) !== cao || !cham) throw new Error(`${rong}px: cao ${o.height}, vùng chạm 44px ${cham}`);
+    }
+    await tab.keyboard.press('Tab');
+    await tab.locator('#nut-tema').focus();
+    const vien = await tab.locator('#nut-tema').evaluate((n) => getComputedStyle(n).outlineStyle);
+    if (vien !== 'solid') throw new Error(`không có viền tiêu điểm (${vien})`);
+  })().catch(ghiLoi(`nút nhật thực, máy để ${may_}`));
+  await ctx.close();
+}
+
 await trinhDuyet.close();
 may.close();
 if (loiTrang.length) {
