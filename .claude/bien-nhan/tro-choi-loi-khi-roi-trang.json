@@ -1,0 +1,32 @@
+{
+  "id": "tro-choi-loi-khi-roi-trang",
+  "trang_thai": "DAT",
+  "luc": "2026-12-31T15:28:56",
+  "sha256_hop_dong": "4fe124a3ea9ef61ce3fee040538328625816a0ed72db73dfb30d1354737f03dd",
+  "lenh_kiem": [
+    {
+      "lenh": "npm test",
+      "ma_thoat": 0,
+      "dau_ra_cuoi": "nh thiếp, cuộc gọi\nok 1193 - thẻ liên kết, danh thiếp, cuộc gọi\n  ---\n  duration_ms: 0.698921\n  type: 'test'\n  ...\n# Subtest: chữ có liên kết được tách, bỏ dấu câu cuối\nok 1194 - chữ có liên kết được tách, bỏ dấu câu cuối\n  ---\n  duration_ms: 0.445144\n  type: 'test'\n  ...\n# Subtest: chỉ tải từ máy chủ Zalo\nok 1195 - chỉ tải từ máy chủ Zalo\n  ---\n  duration_ms: 0.198026\n  type: 'test'\n  ...\n# Subtest: dòng xem nhanh: tin đặc biệt thành câu ngắn\nok 1196 - dòng xem nhanh: tin đặc biệt thành câu ngắn\n  ---\n  duration_ms: 0.533198\n  type: 'test'\n  ...\n# Subtest: vá bản gốc: flush gửi hết, buffer mới rỗng thì không sập, không mất tin\nok 1197 - vá bản gốc: flush gửi hết, buffer mới rỗng thì không sập, không mất tin\n  ---\n  duration_ms: 2.205568\n  type: 'test'\n  ...\n# Subtest: vá bản đã vá còn lỗi: flush gửi hết, buffer mới rỗng thì không sập, không mất tin\nok 1198 - vá bản đã vá còn lỗi: flush gửi hết, buffer mới rỗng thì không sập, không mất tin\n  ---\n  duration_ms: 0.711307\n  type: 'test'\n  ...\n# Subtest: vá bản gốc: flush xong lại có tin khác vào trước thì không sập, không mất tin\nok 1199 - vá bản gốc: flush xong lại có tin khác vào trước thì không sập, không mất tin\n  ---\n  duration_ms: 1.451696\n  type: 'test'\n  ...\n# Subtest: vá bản đã vá còn lỗi: flush xong lại có tin khác vào trước thì không sập, không mất tin\nok 1200 - vá bản đã vá còn lỗi: flush xong lại có tin khác vào trước thì không sập, không mất tin\n  ---\n  duration_ms: 0.606813\n  type: 'test'\n  ...\n# Subtest: bản còn lỗi được vá thêm một lần, chạy lại thì không đổi\nok 1201 - bản còn lỗi được vá thêm một lần, chạy lại thì không đổi\n  ---\n  duration_ms: 0.401806\n  type: 'test'\n  ...\n# Subtest: còn dòng lỗi mà không nhận ra đoạn ghi tin thì từ chối, không vá nửa vời\nok 1202 - còn dòng lỗi mà không nhận ra đoạn ghi tin thì từ chối, không vá nửa vời\n  ---\n  duration_ms: 0.369006\n  type: 'test'\n  ...\n1..1202\n# tests 1202\n# suites 0\n# pass 1201\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 1\n# duration_ms 35651.691049\n"
+    },
+    {
+      "lenh": "PLAYWRIGHT_CORE=/opt/node-tools/node_modules/playwright-core/index.mjs AXE_JS=/tmp/claude-0/s/288086510927/scratchpad/lich/axe/package/axe.min.js node scripts/kiem-tro-nang.mjs",
+      "ma_thoat": 0,
+      "dau_ra_cuoi": "\nKhông có lỗi trợ năng mức nghiêm trọng (WCAG 2.2 A, AA).\n(node:29232) ExperimentalWarning: SQLite is an experimental feature and might change at any time\n(Use `node --trace-warnings ...` to show where the warning was created)\n"
+    }
+  ],
+  "tep_ngoai_pham_vi": [],
+  "dau_ra_thieu": [],
+  "tep": {
+    "CHANGELOG.md": "c18305767314dd8d684415e0652bc78d4a210c60acb16de6bd39f9f51b3aab30",
+    "public/game.js": "fef0a217d00a220297dfd047ca4cda0a3e25dbfc9dd6384cb39f93ccc71ac4b9",
+    "scripts/kiem-tro-nang.mjs": "5a88c5f29c936dfbb0394786b2f0369852be6e76ae6ddc9c0c31c3c2604a5210"
+  },
+  "thay_the": {},
+  "phan_bien": {
+    "ket_luan": "APPROVED",
+    "bao_cao": "/tmp/claude-0/s/288086510927/scratchpad/nhay/phan-bien-5.txt",
+    "sha256_bao_cao": "2e29305a8ac04d505090771064a9a091195de91247c599e083ecf4d61a82ea78",
+    "luc": "2026-12-31T15:29:10"
+  }
+}

@@ -292,6 +292,7 @@ export function taoCanh(khung, { khiChon, giam }) {
 
   function doCo() {
     const r = khung.getBoundingClientRect();
+    if (!r.width || !r.height) return; // trang đang ẩn (rời đi lúc trò chơi còn nạp): dựng cảnh cỡ 0 thì vòng vẽ báo lỗi, hiện lại sẽ đo lại (PM chọn 31/12/2026)
     dpr = Math.min(2, window.devicePixelRatio || 1);
     rongKhung = r.width; caoKhung = r.height;
     canvas.width = Math.round(rongKhung * dpr); canvas.height = Math.round(caoKhung * dpr);

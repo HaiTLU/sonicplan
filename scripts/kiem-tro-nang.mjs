@@ -276,6 +276,34 @@ await (async () => {
   await tabGame.locator('.gm-tat').waitFor({ timeout: 5000 });
 })().catch(ghiLoi('bật, tắt trò chơi'));
 await tabGame.close();
+// Rời trang lúc trò chơi đang nạp: cảnh dựng trong trang đang ẩn (khung cỡ 0) không được sinh lỗi, quay lại thì vẽ đúng cỡ.
+const tabRoi = await trinhDuyet.newPage();
+tabRoi.on('pageerror', (e) => loiTrang.push(`rời trang lúc trò chơi đang nạp: ${e.message}`));
+await ghiCaiDat(env, 'tc_thu', 'game_bat', '1');
+let traGame;
+const choRoi = new Promise((k) => { traGame = k; });
+await tabRoi.route('**/api/game', async (r) => { await choRoi; await r.continue(); });
+await (async () => {
+  await tabRoi.goto(`${goc}/#hieu-suat`);
+  await tabRoi.locator('[data-trang="hieu-suat"] .hs').waitFor({ timeout: 5000 });
+  await tabRoi.evaluate(() => { location.hash = 'viec'; });
+  await tabRoi.locator('[data-trang="hieu-suat"]').waitFor({ state: 'hidden', timeout: 5000 });
+  traGame();
+  await tabRoi.locator('[data-trang="hieu-suat"] .gm-canvas').waitFor({ state: 'attached', timeout: 5000 });
+  await tabRoi.waitForTimeout(400); // vài khung hình cho vòng vẽ chạy
+  await tabRoi.evaluate(() => { location.hash = 'hieu-suat'; });
+  const canhVuaKhung = () => tabRoi.waitForFunction(() => {
+    const k = document.querySelector('[data-trang="hieu-suat"] .gm-khung');
+    const c = k?.querySelector('.gm-canvas');
+    return c && k.clientWidth > 0 && Math.abs(c.width - k.clientWidth * Math.min(2, devicePixelRatio)) <= 2 && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((x) => x);
+  }, null, { timeout: 5000 });
+  await canhVuaKhung();
+  await tabRoi.setViewportSize({ width: 390, height: 844 });
+  await tabRoi.waitForFunction(() => document.querySelector('[data-trang="hieu-suat"] .gm-khung').clientWidth < 390, null, { timeout: 5000 });
+  await canhVuaKhung();
+})().catch(ghiLoi('rời trang lúc trò chơi đang nạp'));
+await tabRoi.close();
+await ghiCaiDat(env, 'tc_thu', 'game_bat', '0');
 // API trò chơi quá chậm hoặc lỗi thì phần còn lại của trang vẫn hiện; có dữ liệu thì khối hiện, không gọi lại lần hai.
 const tabCham = await trinhDuyet.newPage();
 let traLoi;
