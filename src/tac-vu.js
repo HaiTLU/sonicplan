@@ -442,6 +442,10 @@ export const CAC_TAC_VU = {
         ]);
         const banSao = {
           cau_hoi_ai: (await env.CSDL.prepare('SELECT * FROM cau_hoi_ai WHERE to_chuc_id = ?1').bind(tc.id).all()).results,
+          tai_khoan_tien: (await env.CSDL.prepare('SELECT * FROM tai_khoan_tien WHERE to_chuc_id = ?1').bind(tc.id).all()).results,
+          giao_dich: (await env.CSDL.prepare('SELECT * FROM giao_dich WHERE to_chuc_id = ?1').bind(tc.id).all()).results,
+          quy_tac_chi: (await env.CSDL.prepare('SELECT * FROM quy_tac_chi WHERE to_chuc_id = ?1').bind(tc.id).all()).results,
+          thu_ngan_hang_cho: (await env.CSDL.prepare('SELECT * FROM thu_ngan_hang_cho WHERE to_chuc_id = ?1').bind(tc.id).all()).results,
           dashboard_de_xuat: (await env.CSDL.prepare('SELECT * FROM dashboard_de_xuat WHERE to_chuc_id = ?1').bind(tc.id).all()).results,
           to_chuc: tc, luc: bayGio, viec: viec.results, tin_nhan: tin.results, tep: tep.results, cai_dat: caiDat.results, ghi_nho: ghiNho.results,
           du_an: duAn.results, viec_su_kien: suKien.results, luot_claude: luotClaude.results, nguon_chan: chanTin.results,

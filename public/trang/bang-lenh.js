@@ -12,6 +12,7 @@ const LENH = [
   { nhan: 'Hộp tin', icon: 'hop-tin', lam: () => (location.hash = 'zalo'), goi: 'G H' },
   { nhan: 'Zalo', icon: 'zalo', lam: () => (location.hash = 'zalo'), goi: 'G Z' },
   { nhan: 'Việc', icon: 'viec', lam: () => (location.hash = 'viec'), goi: 'G V' },
+  { nhan: 'Thu chi, giao dịch ngân hàng', icon: 'kho', lam: () => (location.hash = 'thu-chi') },
   { nhan: 'Hiệu suất, quá tải, độ nặng việc', icon: 'tong-quan', lam: () => (location.hash = 'hieu-suat') },
   { nhan: 'Trợ lý đề xuất, chờ duyệt', icon: 'ai', lam: () => (location.hash = 'tro-ly') },
   { nhan: 'Dự án và lịch sử', icon: 'du-an', lam: () => (location.hash = 'du-an') },

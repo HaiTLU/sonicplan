@@ -1,6 +1,8 @@
 // Nối tài khoản Google bằng đăng nhập (OAuth): đọc thư Gmail vào hộp tin, ghi việc sang Google Tasks
 // và mục có giờ sang Google Lịch. Client ID, Secret và khóa làm mới được mã hóa theo từng tổ chức.
 
+import { NGUOI_GUI, mienXacThuc } from './giao-dich-thu.js';
+import { nhanThuGiaoDich } from './thu-chi.js';
 import { chuTuHtml } from './nhan-thu.js';
 import { goiNgoai } from './goi-ngoai.js';
 import { docCaiDat, ghiCaiDat, ghiTinHieu, luuTep, luuTin, TEP_TOI_DA } from './hop-tin.js';
@@ -92,6 +94,8 @@ export function tinTuThuGmail(thu) {
     tieu_de: dau.subject || '(không có tiêu đề)',
     noi_dung: (chu.trim() || chuTuHtml(html)).trim(),
     thoi_diem: ngay ? new Date(ngay).toISOString() : new Date().toISOString(),
+    // Gmail ghi kết quả của mình lên trên cùng; các dòng cùng tên bên dưới có thể do người gửi tự thêm.
+    mien_xac_thuc: mienXacThuc((thu.payload?.headers || []).find((x) => x.name.toLowerCase() === 'authentication-results')?.value),
   };
 }
 
@@ -422,6 +426,7 @@ async function dongBoGmail(env, tc, token) {
     const thu = await goiGoogle(token, `gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=full`);
     const tin = tinTuThuGmail(thu);
     if (!tin.noi_dung) tin.noi_dung = thu.snippet || '';
+    if (await nhanThuGiaoDich(env, tc, tin)) continue; // thư báo giao dịch vào sổ thu chi, không vào hộp tin và AI
     const tinId = await luuTin(env, tc, tin);
     if (!tinId) continue;
     them++;
@@ -442,6 +447,21 @@ async function dongBoGmail(env, tc, token) {
   // Lùi mốc 2 phút để không sót thư đến sát giờ; tin trùng mã đã được bỏ qua ở luuTin.
   await ghiCaiDat(env, tc, 'google_gmail_moc', String(Math.floor(Date.now() / 1000) - 120));
   return them;
+}
+
+// Đọc lại thư báo giao dịch 12 tháng gần đây từ Gmail vào sổ thu chi, mỗi lượt một trang để không quá lâu.
+// Đọc thẳng Gmail vì bản trong tin_nhan có thể đã bị cắt ngắn. Trả { dem, trang } với trang là mã trang kế tiếp.
+export async function napThuGiaoDichCu(env, tc, { trang = null } = {}) {
+  const token = await layTruyCap(env, tc);
+  if (!token) return { loi: 'Chưa nối Google. Nối ở trang Kết nối rồi thử lại.' };
+  const q = new URLSearchParams({ q: `newer_than:1y {${Object.keys(NGUOI_GUI).map((d) => `from:${d}`).join(' ')}}`, maxResults: '25', ...(trang ? { pageToken: trang } : {}) });
+  const kq = await goiGoogle(token, `gmail.googleapis.com/gmail/v1/users/me/messages?${q}`);
+  const dem = { moi: 0, da_co: 0, bo: 0, cho: 0, khac: 0 };
+  for (const { id } of kq.messages || []) {
+    const thu = await goiGoogle(token, `gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=full`);
+    dem[(await nhanThuGiaoDich(env, tc, tinTuThuGmail(thu))) || 'khac']++;
+  }
+  return { dem, trang: kq.nextPageToken || null };
 }
 
 // ---- Tasks và Lịch: việc của hệ thống sang Google, việc xong bên Tasks về lại ----

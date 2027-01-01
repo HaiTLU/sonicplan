@@ -12,9 +12,11 @@ import { createRequire } from 'node:module';
 import { d1, dungCsdl, r2 } from '../test/csdl-thu.js';
 import { xuLyApi } from '../src/api.js';
 import { ghiCaiDat, luuTin } from '../src/hop-tin.js';
+import { datThuChi, ghiGiaoDich } from '../src/thu-chi.js';
+import { ngayVN } from '../src/tien-ich.js';
 
 const GOC = path.resolve('public');
-const TRANG = ['tong-quan', 'viec', 'hieu-suat', 'hop-tin', 'hop-tin/1', 'zalo', 'du-an', 'claude', 'tep', 'ghi-nho', 'ket-noi', 'luong', 'nhat-ky', 'du-lieu', 'tro-ly'];
+const TRANG = ['tong-quan', 'viec', 'hieu-suat', 'hop-tin', 'hop-tin/1', 'zalo', 'du-an', 'claude', 'tep', 'ghi-nho', 'ket-noi', 'luong', 'nhat-ky', 'du-lieu', 'tro-ly', 'thu-chi'];
 const THE_WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const MUC_CHAN = new Set(['serious', 'critical']);
 const CHO_TOI_DA = 20000;
@@ -28,6 +30,17 @@ async function dungDuLieu() {
   const env = { CSDL: d1(db), TEP: r2(), PHIEN_BAN: 'kiem-thu' };
   const bayGio = Date.now();
   const luc = (phut) => new Date(bayGio - phut * 60000).toISOString();
+  // Trang Thu chi: đủ các trạng thái (thường, chuyển nội bộ, nghi trùng, ngoại tệ, email chờ xem).
+  const hn = ngayVN();
+  await datThuChi(env, 'tc_thu', true);
+  const gd = (them) => ghiGiaoDich(env, 'tc_thu', { ngan_hang: 'BIDV', so_cuoi: '0001', loai: 'tai_khoan', chieu: 'ra', ngay: hn, gio: '09:15', nguon: 'thu', ...them });
+  await gd({ ma_goc: 'g1', so_tien: 442000, noi_dung: 'NHA HANG THU NGHIEM HA NOI' });
+  await gd({ ma_goc: 'g2', so_tien: 15000000, chieu: 'vao', noi_dung: 'Luong thang' });
+  await gd({ ma_goc: 'g3', so_tien: 5000000, chieu: 'vao', noi_dung: 'Rút sổ tiết kiệm', nhom: 'noi_bo' });
+  await gd({ ma_goc: 'g4', so_tien: 442000, noi_dung: 'NHA HANG THU NGHIEM', nguon: 'sao_ke' });
+  await gd({ ma_goc: 'g5', so_tien: null, so_goc: '1.00', tien_te: 'USD', ngan_hang: 'TPBank', so_cuoi: '0002', loai: 'the', noi_dung: 'GOOGLE *Google One' });
+  await gd({ ma_goc: 'g6', so_tien: 89000, ngan_hang: 'MoMo', so_cuoi: '', loai: 'vi', noi_dung: 'Apple Services' });
+  db.exec(`INSERT INTO thu_ngan_hang_cho (to_chuc_id, ma_goc, nguoi_gui, tieu_de, thoi_diem) VALUES ('tc_thu', 'c1', 'ebank@tpb.com.vn', 'TPBank - Tất toán sổ tiết kiệm thành công', '${luc(40)}')`);
   await luuTin(env, 'tc_thu', { nguon: 'gmail', ma_goc: 'm1', nguoi_gui: 'Phòng Đào tạo <daotao@vi-du.vn>', tieu_de: 'Lịch họp tuần sau', noi_dung: 'Mời anh dự họp thứ Năm lúc 9 giờ.', thoi_diem: luc(30) });
   await luuTin(env, 'tc_thu', { nguon: 'zalo', ma_goc: 'z1', nhom: 'Nhóm dự án', nguoi_gui: 'Lan', noi_dung: 'Gửi báo cáo trước thứ Sáu nhé.', thoi_diem: luc(60) });
   await luuTin(env, 'tc_thu', { nguon: 'zalo', ma_goc: 'z2', tieu_de: 'Minh', nguoi_gui: 'Minh', noi_dung: 'Chiều nay gọi em nhé.', thoi_diem: luc(90) });

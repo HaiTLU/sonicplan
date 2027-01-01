@@ -1,0 +1,28 @@
+{
+  "id": "thu-chi",
+  "muc_dich": "Sổ thu chi: thư ngân hàng, sao kê, phân loại, trang Thu chi",
+  "duong_dan_duoc_sua": [
+    "src/*",
+    "test/*",
+    "public/*",
+    "migrations/0063_*",
+    "*.md",
+    "docs/*",
+    "scripts/kiem-tro-nang.mjs",
+    ".claude/*"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 15,
+    "phut": 90,
+    "loai": "lon"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2026-12-30T10:22:06"
+}

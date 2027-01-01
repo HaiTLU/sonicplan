@@ -3,6 +3,7 @@
 
 import { docThu as docThuTho } from './doc-thu.js';
 import { ghiCaiDat, ghiTinHieu, luuTep, luuTin, TEP_TOI_DA } from './hop-tin.js';
+import { nhanThuGiaoDich } from './thu-chi.js';
 import { tachViecChoToChuc } from './viec.js';
 
 export function maNhanTuDiaChi(diaChi, mien) {
@@ -59,6 +60,7 @@ export async function nhanThu(thu, env, ctx) {
     noi_dung: (docThu.text || chuTuHtml(docThu.html)).trim(),
     thoi_diem: Number.isNaN(Date.parse(docThu.date)) ? new Date().toISOString() : new Date(docThu.date).toISOString(),
   };
+  if (await nhanThuGiaoDich(env, toChuc.id, tinThu)) return; // thư báo giao dịch vào sổ thu chi, không vào hộp tin và AI
   const tinId = await luuTin(env, toChuc.id, tinThu);
   if (!tinId) return; // thư trùng
   if (tinThu.an) return; // nguồn đã chặn: không lưu tệp, không tách việc

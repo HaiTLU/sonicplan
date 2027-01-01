@@ -13,6 +13,7 @@ import { xuLyLuong } from './api/luong.js';
 import { xuLyGhiNho } from './api/ghi-nho.js';
 import { xuLyGoogleNhan } from './api/google-nhan.js';
 import { xuLyTep } from './api/tep.js';
+import { xuLyThuChi } from './api/thu-chi.js';
 import { xuLyKetNoi } from './api/ket-noi.js';
 import { xuLyApiThongBao } from './thong-bao.js';
 import { xuLyHieuSuat } from './hieu-suat.js';
@@ -33,7 +34,7 @@ export async function xuLyApi(yeuCau, env, phien, url) {
   if (p.startsWith('/api/hieu-suat')) return xuLyHieuSuat(yeuCau, env, phien.to_chuc.id, p);
   if (p === '/api/game' || p.startsWith('/api/game/')) return xuLyGame(yeuCau, env, phien.to_chuc.id, p);
 
-  for (const nhom of [xuLyDashboard, xuLyDeXuatTroLy, xuLyClaudeMay, xuLyTongQuan, xuLyTin, xuLyViec, xuLyDuAn, xuLyLuong, xuLyGhiNho, xuLyGoogleNhan, xuLyTep, xuLyKetNoi]) {
+  for (const nhom of [xuLyDashboard, xuLyDeXuatTroLy, xuLyClaudeMay, xuLyTongQuan, xuLyTin, xuLyViec, xuLyDuAn, xuLyLuong, xuLyGhiNho, xuLyGoogleNhan, xuLyTep, xuLyKetNoi, xuLyThuChi]) {
     const kq = await nhom(yeuCau, env, phien, url);
     if (kq) return kq;
   }

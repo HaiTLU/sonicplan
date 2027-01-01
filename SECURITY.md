@@ -4,7 +4,7 @@ Cập nhật 13/12/2026, theo cách chạy trên VPS. Bảng đối chiếu OWAS
 
 ## Dữ liệu cần giữ
 
-Tin Zalo, thư, việc, ghi nhớ, tệp đính kèm; khóa Google, Telegram, AI; mã của máy gọi vào.
+Tin Zalo, thư, việc, ghi nhớ, tệp đính kèm, giao dịch thu chi; khóa Google, Telegram, AI; mã của máy gọi vào.
 
 ## Mối đe dọa và cách chặn
 
@@ -15,6 +15,7 @@ Tin Zalo, thư, việc, ghi nhớ, tệp đính kèm; khóa Google, Telegram, AI
 | Trang khác giả mạo lệnh ghi | Kiểm nguồn gọi ở `src/index.js` | - |
 | Lộ khóa trong cơ sở dữ liệu | Khóa Google, Telegram, AI, GitHub và webhook mã hóa AES-GCM bằng `KHOA_MA_HOA` (`src/ma-hoa.js`); mã MCP chỉ lưu dạng băm | Khóa mã hóa nằm cùng VPS với dữ liệu |
 | Lộ nội dung tin khi mất tệp dữ liệu | Quyền tệp sao lưu chỉ cho chủ tài khoản (`umask 077`) | Nội dung tin trong SQLite không mã hóa |
+| Lộ giao dịch thu chi | Bảng riêng, không vào `tin_nhan`, AI, MCP, Telegram; chỉ chủ tổ chức xem (`test/thu-chi.test.js`); chỉ lưu 4 số cuối tài khoản; tệp sao kê đọc trên trình duyệt, không gửi lên | Nằm không mã hóa trong SQLite và các bản sao lưu lên Google Drive. Thư đọc thẳng từ Gmail phải qua xác thực DMARC do Gmail ghi mới vào sổ. Thư vào qua địa chỉ chuyển tiếp không kiểm được điều này: người biết địa chỉ đó có thể gửi thư giả tên ngân hàng để thêm giao dịch sai. Email báo giao dịch nhận trước khi bật vẫn còn trong Hộp tin |
 | Tin nhắn chứa lệnh lừa AI | Nội dung tin là dữ liệu, không phải lệnh; AI không tự gửi thư hay Zalo; lời dặn phải được duyệt (`src/rao-chan-hoc.js`) | AI có thể tách sai việc. Nếu nối GitHub và bật luồng `giao-github`, việc AI xếp nhóm "Claude tự làm" được đẩy thành issue, không chờ duyệt |
 | Lộ mã MCP trong đường dẫn | Che khi ghi nhật ký; đổi mã được; không có quyền xóa hay gửi | Ai có đường dẫn thì đọc và sửa được việc |
 | Gọi dồn dập từ ngoài | Giới hạn theo địa chỉ (`src/gioi-han.js`) | Bộ đếm mất khi khởi động lại |
