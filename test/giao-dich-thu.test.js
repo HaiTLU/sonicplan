@@ -39,6 +39,10 @@ test('TPBank: thẻ tiền Việt, thẻ ngoại tệ, nạp điện thoại, r�
   assert.deepEqual([the('1.00USD').so_tien, the('1.00USD').so_goc, the('1.00USD').tien_te], [null, '1.00', 'USD']);
   const nap = docThuGiaoDich(thu('ebank@tpb.com.vn', '(TPBank) Nạp tiền điện thoại trả trước thành công!', 'Số tài khoản/Số thẻ nạp:\n0380 1111 222\nNhà cung cấp:\nMobifone\nSố điện thoại:\n0900000000\nSố tiền giao dịch:\n500,000 ₫ VND\nThời gian thực hiện:\n11/12/2026 11:55:41')).gd;
   assert.deepEqual([nap.so_tien, nap.so_cuoi, nap.nhom, nap.noi_dung], [500000, '1222', 'hoa_don', 'Nạp điện thoại Mobifone']);
+  const dien = docThuGiaoDich(thu('ebank@tpb.com.vn', '(TPBank) Thanh toán tiền điện thành công!', 'Số tài khoản/Số thẻ:\n0380 1111 222\nNhà cung cấp:\nĐiện lực TP Hà Nội\nMã khách hàng:\nPD0000\nSố tiền giao dịch:\n300,000 VND\nThời gian thực hiện:\n03/03/2026 20:15:12')).gd;
+  assert.deepEqual([dien.so_tien, dien.so_cuoi, dien.chieu, dien.nhom, dien.noi_dung, dien.ngay, dien.gio], [300000, '1222', 'ra', 'hoa_don', 'Hóa đơn Điện lực TP Hà Nội', '2026-03-03', '20:15']);
+  for (const t of ['(TPBank) Thanh toán thẻ tín dụng thành công!', '(TPBank) Thanh toán hóa đơn thẻ tín dụng thành công!', '(TPBank) Mã OTP xác thực thanh toán hóa đơn', '(TPBank) Đăng ký thanh toán tiền điện tự động thành công!'])
+    assert.equal(docThuGiaoDich(thu('ebank@tpb.com.vn', t, 'Số tiền giao dịch:\n300,000 VND')), null, t);
   const rut = docThuGiaoDich(thu('ebank@tpb.com.vn', 'TPBank – Rút gốc một phần sổ tiết kiệm thành công.', 'Số tài khoản nhận tiền:\n03801111222\nSố tiền rút gốc:\n5,000,000 VND\nSố tiền còn lại:\n44,000,000 VND')).gd;
   // Thư không ghi giờ: lấy giờ nhận thư theo giờ Việt Nam (17:30 UTC là 00:30 hôm sau).
   assert.deepEqual([rut.so_tien, rut.chieu, rut.nhom, rut.ngay, rut.gio], [5000000, 'vao', 'noi_bo', '2026-12-28', '00:30']);
