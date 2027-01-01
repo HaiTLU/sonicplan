@@ -113,6 +113,43 @@ test('nhóm: quy tắc sẵn có; sửa một lần thì nhớ, áp cho giao d�
   assert.equal((await suaGiaoDich(env, 'a', ck.id, { nhom: 'gia_dinh', nho: true })).da_nho, false);
 });
 
+test('nhóm: chỉ nhớ tên nơi chi, không nhớ địa danh hay cổng thanh toán rồi kéo nơi khác theo', async () => {
+  assert.deepEqual([xepNhom('VNPAY*PHARMACITY162 TP HUE'), xepNhom('PY-VCB-STARBUCKS17073 HA NOI')], ['suc_khoe', 'an_uong']);
+  const { env } = moi();
+  const them = async (ma, noiDung) => (await ghiGiaoDich(env, 'a', { ...GD, ma_goc: ma, noi_dung: noiDung })).id;
+  const khac = await them('1', 'PAYOO-SACH MOI HA NOI');
+  for (const [ma, ten] of [['2', '7ELEVEN_3002 HA NOI'], ['3', 'PAYOO 0021A HA NOI'], ['4', 'VNPAY*25D Q HOAN KIEM']]) {
+    const kq = await suaGiaoDich(env, 'a', await them(ma, ten), { nhom: 'an_uong', nho: true });
+    assert.deepEqual([kq.ok, kq.da_nho, kq.doi_them], [true, false, 0], ten);
+  }
+  const kq = await suaGiaoDich(env, 'a', await them('5', 'HNPMC1831 HA NOI'), { nhom: 'suc_khoe', nho: true });
+  const sau = await them('6', 'HNPMC432 HA NOI');
+  const nhom = Object.fromEntries((await thang(env)).giao_dich.map((g) => [g.id, g.nhom]));
+  assert.deepEqual([kq.da_nho, nhom[sau], nhom[khac]], [true, 'suc_khoe', 'chua']);
+  assert.equal((await suaGiaoDich(env, 'a', await them('7', 'H&M HA NOI'), { nhom: 'mua_sam', nho: true })).da_nho, true);
+  // Nhớ xong thì giao dịch cũ cùng nơi, qua cổng khác, được đổi theo; đổi ý thì lựa chọn sau cùng thắng, kể cả khi lưu lại mẫu cũ.
+  const [hn, kd] = [await them('8', 'PAYOO MCDONALDS 0021A HA NOI'), await them('9', 'VNPAY*MCDONALDS')];
+  const nhomCua = async (id) => (await thang(env)).giao_dich.find((g) => g.id === id).nhom;
+  await suaGiaoDich(env, 'a', hn, { nhom: 'an_uong', nho: true });
+  assert.equal(await nhomCua(kd), 'an_uong');
+  const luc = (ngay) => env.CSDL.prepare("UPDATE quy_tac_chi SET tao_luc = ?1 WHERE mau LIKE '%mcdonalds%'").bind(ngay).run();
+  await luc('2026-12-01');
+  await suaGiaoDich(env, 'a', kd, { nhom: 'khac', nho: true });
+  assert.equal(await nhomCua(await them('10', 'MCDONALDS')), 'khac');
+  await luc('2026-12-02');
+  await env.CSDL.prepare("UPDATE quy_tac_chi SET tao_luc = '2026-12-03' WHERE mau = 'vnpay mcdonalds'").run();
+  await suaGiaoDich(env, 'a', hn, { nhom: 'gia_dinh', nho: true });
+  assert.equal(await nhomCua(await them('11', 'MCDONALDS 5')), 'gia_dinh');
+  // Quy tắc chỉ áp khi trùng hẳn tên nơi chi; địa danh và cổng thanh toán không phải tên, trừ khi nằm trong tên.
+  for (const [mau, noiDung, dung] of [
+    ['ha noi', 'PAYOO 0021A HA NOI', false], ['payoo', 'PAYOO 12 NHA TRANG', false], ['sach moi', 'SACH MOI ROYAL', false],
+    ['payoo times city ha noi', 'WINCOM1234 TIMES CITY', false], ['pho hue', 'PHO SAI GON', false], ['ha noi book', 'HUE BOOK', false],
+    ['facebk', 'FACEBK *QKVBX7J5J2', true], ['c est sibon thai ha', "C'EST SIBON THAI HA HA NOI", true], ['hnpmc', 'HNPMC432 TP. HA NOI', true],
+  ]) assert.equal(xepNhom(noiDung, [{ mau, nhom: 'khac' }]) === 'khac', dung, `${mau} / ${noiDung}`);
+  assert.equal(xepNhom('PAYOO-PIZZA4PS 25D HA NOI'), 'an_uong');
+  assert.equal(xepNhom('NAP TIEN 0912345678 VI'), 'chua');
+});
+
 test('API: không phải chủ thì 403, tổ chức khác không thấy, dữ liệu sai bị từ chối', async () => {
   const { env } = moi();
   await ghiGiaoDich(env, 'a', { ...GD, ma_goc: '1' });
