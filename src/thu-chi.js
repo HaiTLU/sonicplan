@@ -20,26 +20,34 @@ const QUY_TAC_SAN = [
   [/\b(evn|dien luc|tien dien|tien nuoc|nuoc sach|viettel|mobifone|vinaphone|fpt telecom|internet)\b/, 'hoa_don'],
   [/\b(nha thuoc|pharmacity|long chau|benh vien|phong kham|hospital|pharmacy)\b/, 'suc_khoe'],
   [/\b(netflix|spotify|youtube|cgv|cinema|agoda|booking|traveloka|vietnam airlines|vietjet|hotel|khach san)\b/, 'giai_tri'],
-  [/\b(coffee|cafe|ca phe|highlands|starbucks|phuc long|restaurant|nha hang|pizza|kfc|lotteria|shopeefood|bakery|banh)\b/, 'an_uong'],
+  [/\b(coffee|cafe|ca phe|highlands|starbucks|phuc long|restaurant|nha hang|pizza\w*|kfc|lotteria|shopeefood|bakery|banh)\b/, 'an_uong'],
   [/\b(shopee|lazada|tiki|tiktok shop|winmart|vinmart|vinamilk|aeon|lotte mart|big c|go mart|mega market|circle k|gs25|uniqlo)\b/, 'mua_sam'],
 ];
 
 export const thuChiBat = async (env, tc) => (await docCaiDat(env, tc, 'thu_chi_bat')) === '1';
 export const datThuChi = (env, tc, bat) => ghiCaiDat(env, tc, 'thu_chi_bat', bat ? '1' : '0');
 
-// Mẫu để nhớ: bỏ số (mã đơn, số điện thoại, ngày) vì lần sau sẽ khác.
-export const mauNho = (noiDung) => chuanHoa(noiDung).split(' ').filter((t) => !/\d/.test(t)).join(' ').slice(0, 60).trim();
+// Tên dính mã cửa hàng thì giữ tên: "HNPMC1831" -> "hnpmc". Chữ khác có số (mã đơn, số điện thoại, ngày) thì bỏ vì lần sau sẽ khác.
+const boMaCuaHang = (chu) => chu.replace(/\b([a-z]{4,})\d+\b/g, '$1');
+export const mauNho = (noiDung) => boMaCuaHang(chuanHoa(noiDung)).split(' ').filter((t) => !/\d/.test(t)).join(' ').slice(0, 60).trim();
 
+// Tên nơi chi: bỏ cổng thanh toán đứng đầu và địa danh đứng cuối, "payoo mcdonalds ha noi" -> "mcdonalds". Không bỏ ở chỗ khác vì
+// có thể là tên riêng ("Hà Nội Mart", "Phở Huế"). Không còn gì ("payoo ha noi") thì không nhớ, không áp, vì sẽ kéo theo mọi nơi khác.
+const CONG_DAU = /^( (payoo|vnpay|vnpayqr|qr|mpos|alipay|alp|momo|zalopay|zlp|shopeepay|pos|py|vcb|mbvcb))+(?= )/;
+const DIA_DANH_CUOI = /( (tp|hn|hno|hni|hcm|tphcm|dng|vn|(tp )?(ha noi|hanoi|ho chi minh|da nang|hai phong|can tho|binh duong|nha trang)|tp hue|hue thua thien( hu)?|(q |quan )?((nam|bac) tu liem|ba dinh|ha dong|hoan kiem|cau giay|dong da|thanh xuan|hai ba trung|hoang mai|tay ho|long bien)|(h )?hoa vang|viet nam|vietnam|singapore|shanghai|beijing|guangzhou))+ $/;
+const tenRieng = (mau) => ` ${mau} `.replace(CONG_DAU, '').replace(DIA_DANH_CUOI, ' ').trim();
+const coTenRieng = (mau) => tenRieng(mau).replace(/ /g, '').length >= 2;
+const khopMau = (mau, noiDung) => coTenRieng(mau) && tenRieng(mauNho(noiDung)) === tenRieng(mau);
+
+// quyTac xếp mới trước: người dùng đổi ý thì lựa chọn sau cùng thắng.
 export function xepNhom(noiDung, quyTac = []) {
-  const chu = chuanHoa(noiDung);
-  const goc = ` ${mauNho(noiDung)} `;
-  // Mẫu dài xét trước để quy tắc cụ thể thắng quy tắc chung.
-  const r = [...quyTac].sort((a, b) => b.mau.length - a.mau.length).find((q) => goc.includes(` ${q.mau} `));
+  const r = quyTac.find((q) => khopMau(q.mau, noiDung));
   if (r) return r.nhom;
+  const chu = boMaCuaHang(chuanHoa(noiDung));
   return QUY_TAC_SAN.find(([mau]) => mau.test(chu))?.[1] || 'chua';
 }
 
-const docQuyTac = async (env, tc) => (await env.CSDL.prepare('SELECT mau, nhom FROM quy_tac_chi WHERE to_chuc_id = ?1').bind(tc).all()).results;
+const docQuyTac = async (env, tc) => (await env.CSDL.prepare('SELECT mau, nhom FROM quy_tac_chi WHERE to_chuc_id = ?1 ORDER BY tao_luc DESC').bind(tc).all()).results;
 
 async function layTaiKhoan(env, tc, { ngan_hang: nganHang, so_cuoi: soCuoi = '', loai = 'tai_khoan' }) {
   const tim = async () => (await env.CSDL.prepare('SELECT id, loai, ngan_hang FROM tai_khoan_tien WHERE to_chuc_id = ?1 AND so_cuoi = ?2').bind(tc, soCuoi).all())
@@ -196,15 +204,15 @@ export async function suaGiaoDich(env, tc, id, v) {
     dat('nhom = ?3, nhom_tay = 1', [v.nhom]);
     const mau = mauNho(gd.noi_dung);
     // Nội dung mặc định kiểu "NGUYEN VAN A chuyen tien" không nói được khoản đó là gì, nhớ thì lần sau xếp nhầm.
-    if (v.nho && mau.length >= 3 && !/\b(chuyen (tien|khoan)|ck|transfer)\b/.test(mau)) {
+    if (v.nho && coTenRieng(mau) && !/\b(chuyen (tien|khoan)|ck|transfer)\b/.test(mau)) {
       daNho = true;
       lenh.push(env.CSDL.prepare(
         `INSERT INTO quy_tac_chi (to_chuc_id, mau, nhom, tao_luc) VALUES (?1, ?2, ?3, ?4)
-         ON CONFLICT (to_chuc_id, mau) DO UPDATE SET nhom = excluded.nhom`,
+         ON CONFLICT (to_chuc_id, mau) DO UPDATE SET nhom = excluded.nhom, tao_luc = excluded.tao_luc`,
       ).bind(tc, mau, v.nhom, new Date().toISOString()));
       // Áp luôn cho giao dịch cũ cùng nơi nhận mà người dùng chưa tự xếp.
       const { results } = await env.CSDL.prepare('SELECT id, noi_dung FROM giao_dich WHERE to_chuc_id = ?1 AND an = 0 AND nhom_tay = 0 AND id <> ?2').bind(tc, id).all();
-      for (const g of results.filter((x) => ` ${mauNho(x.noi_dung)} `.includes(` ${mau} `))) {
+      for (const g of results.filter((x) => khopMau(mau, x.noi_dung))) {
         lenh.push(env.CSDL.prepare('UPDATE giao_dich SET nhom = ?3 WHERE id = ?1 AND to_chuc_id = ?2').bind(g.id, tc, v.nhom));
         doiThem++;
       }

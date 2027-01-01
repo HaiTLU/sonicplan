@@ -1,0 +1,24 @@
+{
+  "id": "thu-chi-nho-nhom",
+  "muc_dich": "Đổi nhóm một giao dịch không được nhớ nhầm quy tắc chung như ha noi, payoo rồi kéo giao dịch khác theo; tên nơi chi dính số (hnpmc1831) vẫn nhớ được",
+  "duong_dan_duoc_sua": [
+    "src/thu-chi.js",
+    "test/thu-chi.test.js",
+    "CHANGELOG.md",
+    "TIEN-DO.md"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 5,
+    "phut": 30,
+    "loai": "nho"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2027-01-01T13:51:35"
+}

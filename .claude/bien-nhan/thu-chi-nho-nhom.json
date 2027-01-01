@@ -1,0 +1,27 @@
+{
+  "id": "thu-chi-nho-nhom",
+  "trang_thai": "DAT",
+  "luc": "2027-01-01T14:07:09",
+  "sha256_hop_dong": "a4655be8963cc90eebec90bd9048d67feafba8214d45992c3b3ffd57c79f6334",
+  "lenh_kiem": [
+    {
+      "lenh": "npm test",
+      "ma_thoat": 0,
+      "dau_ra_cuoi": "giới hạn độ dài và số tệp (52.245875ms)\n✔ tạo lệnh, chương trình đọc Zalo lấy một lần, tải tệp khi đang gửi, báo xong; lệnh khác tổ chức không lấy được (29.279792ms)\n✔ lệnh chờ quá 3 phút thì bỏ, không gửi muộn; lệnh đã lấy mà im lặng thì báo không rõ đã gửi chưa (32.719958ms)\n✔ gửi dồn dập quá 20 lần trong 10 phút thì từ chối (28.544916ms)\n✔ máy chủ Linux: tìm thư mục theo dịch vụ systemd, ghi mã mới và khởi động lại đúng dịch vụ (209.421375ms)\n✔ máy Mac: vẫn dùng ~/.zalo-listener và launchctl như cũ (308.82375ms)\n✔ máy không có chương trình: báo rõ và thoát lỗi, không khởi động lại gì (184.90925ms)\n✔ ảnh Zalo trả kiểu image/jpg: lưu được, ghi kiểu chuẩn image/jpeg (17.498792ms)\n✔ ảnh Zalo trả kiểu image/jpeg: lưu được, ghi kiểu chuẩn image/jpeg (0.342291ms)\n✔ ảnh Zalo trả kiểu IMAGE/JPG; charset=binary: lưu được, ghi kiểu chuẩn image/jpeg (0.246583ms)\n✔ ảnh kiểu image/png: giữ đúng kiểu và đuôi, không đổi thành jpeg (0.233667ms)\n✔ ảnh kiểu image/webp: giữ đúng kiểu và đuôi, không đổi thành jpeg (0.203625ms)\n✔ đường dẫn ảnh trả về trang web thì vẫn từ chối, không lưu (0.314ms)\n✔ ảnh, tệp, thu hồi, nhãn dán, bình chọn (1.057958ms)\n✔ thẻ liên kết, danh thiếp, cuộc gọi (0.774208ms)\n✔ chữ có liên kết được tách, bỏ dấu câu cuối (0.214708ms)\n✔ chỉ tải từ máy chủ Zalo (0.124333ms)\n✔ dòng xem nhanh: tin đặc biệt thành câu ngắn (0.471417ms)\n✔ vá bản gốc: flush gửi hết, buffer mới rỗng thì không sập, không mất tin (2.617125ms)\n✔ vá bản đã vá còn lỗi: flush gửi hết, buffer mới rỗng thì không sập, không mất tin (0.956917ms)\n✔ vá bản gốc: flush xong lại có tin khác vào trước thì không sập, không mất tin (0.45425ms)\n✔ vá bản đã vá còn lỗi: flush xong lại có tin khác vào trước thì không sập, không mất tin (0.43625ms)\n✔ bản còn lỗi được vá thêm một lần, chạy lại thì không đổi (0.256875ms)\n✔ còn dòng lỗi mà không nhận ra đoạn ghi tin thì từ chối, không vá nửa vời (0.283959ms)\nℹ tests 1253\nℹ suites 0\nℹ pass 1252\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 1\nℹ duration_ms 13586.622041\n"
+    }
+  ],
+  "tep_ngoai_pham_vi": [],
+  "dau_ra_thieu": [],
+  "tep": {
+    "TIEN-DO.md": "2bc7ea9a8242f0f5fc4ed326a2ba49c91597a1d24d71b9054e4ad4acb070809f",
+    "src/thu-chi.js": "bbdb31a4df9a33da9fd464d2f4c51f6d15bdd0f2292d2f5e08696520a9652678",
+    "test/thu-chi.test.js": "61500a85d1d00716e70c73f98c23160c637c38cec9fa11a6b0cb2885be631486"
+  },
+  "thay_the": {},
+  "phan_bien": {
+    "ket_luan": "APPROVED",
+    "bao_cao": "/Users/hainguyen/Brain/Software/sonic/sonicplan/.claude/worktrees/thu-chi/.claude/bien-nhan/thu-chi-nho-nhom-phan-bien.md",
+    "sha256_bao_cao": "9060b6233099804c394769d27ead80a39a9c254e36a98b0ab21c1b42ca0b5ad7",
+    "luc": "2027-01-01T14:07:09"
+  }
+}
