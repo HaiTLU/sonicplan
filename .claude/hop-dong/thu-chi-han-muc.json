@@ -1,0 +1,25 @@
+{
+  "id": "thu-chi-han-muc",
+  "muc_dich": "Đọc lại email 12 tháng gặp hạn mức mỗi phút của Gmail thì chờ rồi đọc tiếp, không báo lỗi giữa chừng",
+  "duong_dan_duoc_sua": [
+    "src/google.js",
+    "public/trang/thu-chi.js",
+    "test/thu-chi.test.js",
+    "CHANGELOG.md",
+    "TIEN-DO.md"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 5,
+    "phut": 30,
+    "loai": "nho"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2027-01-01T10:43:58"
+}

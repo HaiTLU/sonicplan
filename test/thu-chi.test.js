@@ -191,9 +191,11 @@ test('Gmail đọc qua Google: thư giao dịch vào sổ, thư khác vào hộp
   const thu = (id, tu, tieuDe, nd, xacThuc = DAT) => ({ id, internalDate: String(Date.parse('2026-12-27T11:18:45Z')), payload: { mimeType: 'text/plain', headers: [{ name: 'From', value: tu }, { name: 'Subject', value: tieuDe }, { name: 'Message-ID', value: `<${id}@x>` }, ...(xacThuc ? [{ name: 'Authentication-Results', value: xacThuc }] : [])], body: { data: Buffer.from(nd).toString('base64url') } } });
   const hop = { g1: thu('g1', TIN().nguoi_gui, TIN().tieu_de, BIDV()), g2: thu('g2', 'lan@vi-du.vn', 'Chào anh', 'Nội dung thường'), g3: thu('g3', TIN().nguoi_gui, TIN().tieu_de, BIDV()), g4: thu('g4', TIN().nguoi_gui, TIN().tieu_de, BIDV(), DAT.replace('dmarc=pass', 'dmarc=fail')), g5: thu('g5', TIN().nguoi_gui, TIN().tieu_de, BIDV(), '') };
   const cauHoi = [];
+  let loiGmail = null;
   t.mock.method(globalThis, 'fetch', async (dia) => {
     const u = new URL(String(dia));
     const id = u.pathname.match(/messages\/(\w+)$/)?.[1];
+    if (id && loiGmail) return Response.json({ error: { message: loiGmail[1] } }, { status: loiGmail[0] });
     if (id) return Response.json(hop[id]);
     cauHoi.push(u.searchParams.get('q'));
     if (/newer_than/.test(cauHoi.at(-1))) return Response.json(u.searchParams.get('pageToken') ? { messages: [{ id: 'g3' }] } : { messages: [{ id: 'g1' }], nextPageToken: 'p2' });
@@ -206,6 +208,15 @@ test('Gmail đọc qua Google: thư giao dịch vào sổ, thư khác vào hộp
   assert.equal(await nhanThuGiaoDich(env, 'a', TIN('<g1@x>')), 'da_co');
   const l1 = await (await goi(env, 'POST', '/api/thu-chi/nap-thu', {})).json();
   assert.deepEqual([l1.dem.da_co, l1.dem.moi, l1.trang], [1, 0, 'p2']);
+  // Chạm hạn mức mỗi phút: báo chờ và giữ nguyên trang đang đọc. Lỗi 403 khác (thiếu quyền) thì vẫn là lỗi.
+  for (const loi of [[403, "Quota exceeded for quota metric 'Total Query Cost'"], [429, 'Too many requests']]) {
+    loiGmail = loi;
+    const c = await (await goi(env, 'POST', '/api/thu-chi/nap-thu', { trang: l1.trang })).json();
+    assert.deepEqual([c.cho_giay, c.trang, c.dem.moi], [60, 'p2', 0]);
+  }
+  loiGmail = [403, 'Insufficient Permission'];
+  await assert.rejects(goi(env, 'POST', '/api/thu-chi/nap-thu', {}), /Insufficient/);
+  loiGmail = null;
   const l2 = await (await goi(env, 'POST', '/api/thu-chi/nap-thu', { trang: l1.trang })).json();
   assert.deepEqual([l2.dem.moi, l2.trang], [1, null]);
   assert.match(cauHoi.at(-1), /from:bidvcare@bidv\.com\.vn/);
