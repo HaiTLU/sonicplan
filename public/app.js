@@ -1,6 +1,7 @@
 // Giao diện Sonicplan: một trang, chuyển mục theo dấu #, đọc ghi dữ liệu qua /api.
 // Mỗi mục nằm trong public/trang/; tệp này nạp chúng theo thứ tự rồi khởi động.
 
+import { batLuiDong } from './lui-dong-hop.js';
 import { batChuong } from './thong-bao.js';
 import { caiNguCanh } from './trinh-don.js';
 import { S, api, bao, fmt, h, icon, lamMoiDem, luc, trang } from './trang/chung.js';
@@ -22,6 +23,7 @@ import './trang/bang-lenh.js';
 // ---------- Khởi động ----------
 caiNguCanh({ chung: mucChung, bo: '.cot-viec' });
 batNutTema();
+batLuiDong();
 
 async function batDau() {
   const ngay = fmt.ngayDai.format(new Date());

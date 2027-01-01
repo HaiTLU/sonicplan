@@ -1,4 +1,5 @@
 // Giao diện Sonicplan, Mục Ghi nhớ.
+import { khoaGui } from '../khoa-gui.js';
 import { api, bao, capNhatDem, h, icon, khungLoi, thay, trang, xuong } from './chung.js';
 import { chepChu } from './viec.js';
 
@@ -34,14 +35,16 @@ export async function veGhiNho(goc) {
   const form = h('form', { class: 'them-nho' }, oLoai, oTieu, oNoi, oLyDo, oLoaiBo, h('button', { class: 'nut nut-chinh', type: 'submit' }, icon('cong'), 'Thêm'));
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    try {
-      await api('/api/ghi-nho', { method: 'POST', body: JSON.stringify({ loai: oLoai.value, tieu_de: oTieu.value, noi_dung: oNoi.value, ly_do: oLyDo.value, da_loai: oLoaiBo.value }) });
-      oTieu.value = ''; oNoi.value = ''; oLyDo.value = ''; oLoaiBo.value = '';
-      bao('Đã ghi nhớ.');
-      nap();
-    } catch (err) {
-      bao(err.message, { loi: true });
-    }
+    await khoaGui(form, async () => {
+      try {
+        await api('/api/ghi-nho', { method: 'POST', body: JSON.stringify({ loai: oLoai.value, tieu_de: oTieu.value, noi_dung: oNoi.value, ly_do: oLyDo.value, da_loai: oLoaiBo.value }) });
+        oTieu.value = ''; oNoi.value = ''; oLyDo.value = ''; oLoaiBo.value = '';
+        bao('Đã ghi nhớ.');
+        nap();
+      } catch (err) {
+        bao(err.message, { loi: true });
+      }
+    });
   });
   // Hồ sơ: vài dòng tự khai, đưa vào mọi lần AI chạy
   const oHoSo = h('textarea', { rows: '6', maxlength: '2000', placeholder: 'Ví dụ:\nTôi là quản lý dự án, phụ trách mảng đào tạo ngắn hạn.\nChị Lan là trưởng phòng, việc chị giao luôn ưu tiên cao.\nNhóm "Dự án A" trên Zalo là việc khách hàng.\nTôi hay làm việc buổi sáng, họp chiều. Xưng "em" với cấp trên.', 'aria-label': 'Hồ sơ của bạn' });

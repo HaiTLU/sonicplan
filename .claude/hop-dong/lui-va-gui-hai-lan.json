@@ -1,0 +1,24 @@
+{
+  "id": "lui-va-gui-hai-lan",
+  "muc_dich": "Bấm lùi khi đang mở hộp chỉ đóng hộp; bấm đúp nút gửi không tạo hai bản ghi; tải lại không hiện nhầm tên mục",
+  "duong_dan_duoc_sua": [
+    "public/*",
+    "test/lui-va-gui.test.js",
+    "CHANGELOG.md",
+    "TIEN-DO.md"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 5,
+    "phut": 30,
+    "loai": "nho"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2027-01-01T04:15:16"
+}

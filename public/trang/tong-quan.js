@@ -1,6 +1,7 @@
 // Giao diện Sonicplan, Mục Tổng quan.
 import { moKhungSoanPrompt } from '../claude.js';
 import { dongHieuSuat } from '../hieu-suat.js';
+import { luiThiDong } from '../lui-dong-hop.js';
 import { oChonMau } from '../mau.js';
 import { dongTrinhDon, moTrinhDon } from '../trinh-don.js';
 import { trichTin } from '../zalo-tin.js';
@@ -265,6 +266,7 @@ export function moTinhChinh(boCuc) {
   document.body.append(hop);
   veDs();
   hop.showModal();
+  luiThiDong(hop);
 }
 
 export function tomTat(tp, sl) {

@@ -1,4 +1,5 @@
 // Giao diện Sonicplan, Mục Kết nối.
+import { suaDiaChi } from '../lui-dong-hop.js';
 import { trangThaiThongBao, veTheThongBao } from '../thong-bao.js';
 import { S, api, bao, h, icon, luc, oChep, thay, trang, xuong } from './chung.js';
 import { khoiNhanGoogle, linkKhoDrive } from './tep.js';
@@ -39,7 +40,7 @@ export async function veKetNoi(goc, { moi = false } = {}) {
   const laChuGg = kn.tich_hop.vai_tro === 'chu';
   const ketQuaGg = new URLSearchParams(location.search).get('google');
   if (ketQuaGg) {
-    history.replaceState(null, '', `${location.pathname}#ket-noi`);
+    suaDiaChi(`${location.pathname}#ket-noi`);
     if (ketQuaGg === 'ok') bao('Đã nối Google. Thư mới, việc và lịch sẽ đồng bộ mỗi 5 phút.');
     else bao(ketQuaGg, { loi: true });
   }
@@ -102,7 +103,7 @@ export async function veKetNoi(goc, { moi = false } = {}) {
   const kho = kn.kho_drive || { da_noi: null, lan_cuoi: null };
   const ketQuaKho = new URLSearchParams(location.search).get('kho');
   if (ketQuaKho) {
-    history.replaceState(null, '', `${location.pathname}#ket-noi`);
+    suaDiaChi(`${location.pathname}#ket-noi`);
     if (ketQuaKho === 'ok') bao('Đã nối Drive kho. Tin nhắn, thư, tệp và bộ nhớ AI sẽ được lưu sang đó mỗi 5 phút.');
     else bao(ketQuaKho, { loi: true });
   }
@@ -140,7 +141,7 @@ export async function veKetNoi(goc, { moi = false } = {}) {
   const tlu = kn.lich_tlu || { da_noi: null, lan_cuoi: null };
   const ketQuaTlu = new URLSearchParams(location.search).get('lich_tlu');
   if (ketQuaTlu) {
-    history.replaceState(null, '', `${location.pathname}#ket-noi`);
+    suaDiaChi(`${location.pathname}#ket-noi`);
     if (ketQuaTlu === 'ok') bao('Đã nối Lịch thanglong. Sự kiện mới trên lịch đó sẽ thành việc trong vòng 5 phút.');
     else bao(ketQuaTlu, { loi: true });
   }
@@ -173,7 +174,7 @@ export async function veKetNoi(goc, { moi = false } = {}) {
   const hop = kn.hop || { da_noi: null, thu_muc: null, lan_cuoi: null };
   const ketQuaHop = new URLSearchParams(location.search).get('hop');
   if (ketQuaHop) {
-    history.replaceState(null, '', `${location.pathname}#ket-noi`);
+    suaDiaChi(`${location.pathname}#ket-noi`);
     if (ketQuaHop === 'ok') bao('Đã đăng nhập. Dán liên kết thư mục ghi âm và biên bản họp rồi bấm Nối thư mục.');
     else bao(ketQuaHop, { loi: true });
   }

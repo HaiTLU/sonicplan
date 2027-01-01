@@ -1,0 +1,44 @@
+{
+  "id": "lui-va-gui-hai-lan",
+  "trang_thai": "DAT",
+  "luc": "2027-01-01T04:47:41",
+  "sha256_hop_dong": "1dc4c4b59081179d1edfb2790b85550a5be9f138be49408df46cdf0222691841",
+  "lenh_kiem": [
+    {
+      "lenh": "npm test",
+      "ma_thoat": 0,
+      "dau_ra_cuoi": "anh thiếp, cuộc gọi\nok 1243 - thẻ liên kết, danh thiếp, cuộc gọi\n  ---\n  duration_ms: 0.526885\n  type: 'test'\n  ...\n# Subtest: chữ có liên kết được tách, bỏ dấu câu cuối\nok 1244 - chữ có liên kết được tách, bỏ dấu câu cuối\n  ---\n  duration_ms: 0.254838\n  type: 'test'\n  ...\n# Subtest: chỉ tải từ máy chủ Zalo\nok 1245 - chỉ tải từ máy chủ Zalo\n  ---\n  duration_ms: 0.138637\n  type: 'test'\n  ...\n# Subtest: dòng xem nhanh: tin đặc biệt thành câu ngắn\nok 1246 - dòng xem nhanh: tin đặc biệt thành câu ngắn\n  ---\n  duration_ms: 0.479609\n  type: 'test'\n  ...\n# Subtest: vá bản gốc: flush gửi hết, buffer mới rỗng thì không sập, không mất tin\nok 1247 - vá bản gốc: flush gửi hết, buffer mới rỗng thì không sập, không mất tin\n  ---\n  duration_ms: 1.995675\n  type: 'test'\n  ...\n# Subtest: vá bản đã vá còn lỗi: flush gửi hết, buffer mới rỗng thì không sập, không mất tin\nok 1248 - vá bản đã vá còn lỗi: flush gửi hết, buffer mới rỗng thì không sập, không mất tin\n  ---\n  duration_ms: 0.751458\n  type: 'test'\n  ...\n# Subtest: vá bản gốc: flush xong lại có tin khác vào trước thì không sập, không mất tin\nok 1249 - vá bản gốc: flush xong lại có tin khác vào trước thì không sập, không mất tin\n  ---\n  duration_ms: 1.152751\n  type: 'test'\n  ...\n# Subtest: vá bản đã vá còn lỗi: flush xong lại có tin khác vào trước thì không sập, không mất tin\nok 1250 - vá bản đã vá còn lỗi: flush xong lại có tin khác vào trước thì không sập, không mất tin\n  ---\n  duration_ms: 0.45316\n  type: 'test'\n  ...\n# Subtest: bản còn lỗi được vá thêm một lần, chạy lại thì không đổi\nok 1251 - bản còn lỗi được vá thêm một lần, chạy lại thì không đổi\n  ---\n  duration_ms: 0.368568\n  type: 'test'\n  ...\n# Subtest: còn dòng lỗi mà không nhận ra đoạn ghi tin thì từ chối, không vá nửa vời\nok 1252 - còn dòng lỗi mà không nhận ra đoạn ghi tin thì từ chối, không vá nửa vời\n  ---\n  duration_ms: 0.337148\n  type: 'test'\n  ...\n1..1252\n# tests 1252\n# suites 0\n# pass 1251\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 1\n# duration_ms 23029.471995\n"
+    }
+  ],
+  "tep_ngoai_pham_vi": [],
+  "dau_ra_thieu": [],
+  "tep": {
+    "CHANGELOG.md": "1243217bed1486be923b08c60cd3a2f0d03d4554061de949486bdb67d7df95b1",
+    "TIEN-DO.md": "852deb3eae466d959c41df586d3289101dc243403cac37a85cfda103a256fe0c",
+    "public/app.js": "50723575142c1a785cef2d883ca72a6cc0e77327e5c04b1982f25dafd4269eb9",
+    "public/claude.js": "a43c2c4853918e76fe86d0287660196d8c37e5ae89951ef985f51369bb5276b0",
+    "public/du-an.js": "75fbbfd71642ae6ad4c38a84f3fe8b83ead5b3c328c3083125c90a86319c2987",
+    "public/index.html": "d738076084c09a83bb925726d8eeeb04b7340008ad00f7e18f19cecde1a3e3d9",
+    "public/khoa-gui.js": "b6a89ff7d8b90daefe9aa5fdb23ed4512ebbc8983450fffa0f3a22dd75f23f0c",
+    "public/lui-dong-hop.js": "2fe03e62e5cf691965a9b504a2d873cf3d3d81e14b4b2f90dfcbc9210297c9e3",
+    "public/tram.js": "80df1208d6e6cdd95cd2d876635710eb9b88716f6e552eb3d4b5a2a4ddddbe0b",
+    "public/trang/bang-lenh.js": "5aed870eba551ea5b9524333fc1d10dacf73ad9f19f1e1bf7c6f9cdc45054f0b",
+    "public/trang/dashboard.js": "f903133cfe0362ca4b3b4a00f9cf58a6123c2768da80c7cd89278cd60a918a24",
+    "public/trang/dieu-huong.js": "6d7015ec78d4de0d1a02f21a3d588946c1de941ed0c13e393cf387ce73cf0a58",
+    "public/trang/ghi-nho.js": "3a144876700777500b0c19a89d3cc76a8b9e8d364d3c0289343fd9484926b3e6",
+    "public/trang/ket-noi.js": "79e41dff79c6b885402218006e0a821a75ac7d023b5be5572a660c0d0a897c8a",
+    "public/trang/tep.js": "43738a962fc8fd54258e1b878dc7a75ca6f19fb1c946ca5cf2a53f724fd79044",
+    "public/trang/thu-chi.js": "3385d1b0e21f93bd926ddbeaec1cd40474b6cd92df792bf15dbb2dbab36970e0",
+    "public/trang/tong-quan.js": "dbe4076336129fa323163077482c670f087efe2d6e62eee6e73f09f8f4e76067",
+    "public/trang/viec.js": "3d5ea805125282b2af42fabb6f1529cc0b755bfc9683770a9dd890277d8045da",
+    "public/trang/zalo.js": "5db5fc546fd1bea4a9a8f05801ab38d4a41571c9aecb439de7c72c7989c9d96e",
+    "test/lui-va-gui.test.js": "40d512fd2a5d8a77985f3c888515cc8c6fbf2510a175fe936d04dddae8508893"
+  },
+  "thay_the": {},
+  "phan_bien": {
+    "ket_luan": "APPROVED",
+    "bao_cao": "/tmp/claude-0/s/365244152030/scratchpad/pr/pb-sp.txt",
+    "sha256_bao_cao": "c7280b9bd82e0793b8868841ce9f8dc15e0e5b06251d7a155ac37b92a629726d",
+    "luc": "2027-01-01T04:57:57"
+  }
+}

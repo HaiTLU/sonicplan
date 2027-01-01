@@ -130,6 +130,9 @@ Memory của PM chuyển từ ThangLong_KB sang kho second-brain (18/10/2026). C
 - Workflow bấm tay `Tach lai tin`: đưa vài tin về hàng chờ tách việc trên Mac mini để AI đọc lại bằng bản mới.
 
 ### Sửa
+- Bấm lùi khi đang mở ngăn việc, bảng Ctrl K hay hộp khác thì chỉ đóng hộp đó (01/01/2027). Trước đây trang phía sau đổi sang mục trước mà hộp vẫn che bên trên; hộp đang mở mà sang mục khác cũng không tự đóng.
+- Bấm đúp hoặc nhấn Enter hai lần ở Lưu việc, Thêm nhanh, Thêm dự án, Thêm ghi nhớ, đề xuất bài học chỉ gửi một lần (01/01/2027). Trước đây Lưu việc và Thêm nhanh tạo hai việc giống nhau.
+- Tải lại trang ở mục khác Tổng quan không còn thoáng hiện chữ "Tổng quan" ở đầu trang (01/01/2027).
 - Máy để giao diện sáng mà chọn tối trong Sonicplan thì cả trang chuyển tối. Trước đây chỉ biểu tượng của nút đổi, nền và chữ vẫn sáng. Thanh cuộn, ô chọn ngày giờ của trình duyệt cũng theo lựa chọn này, không theo cài đặt của máy.
 - Canh tín hiệu Zalo chạy mỗi 5 phút nhưng lúc tín hiệu ổn chỉ giữ một dòng nhật ký mỗi giờ (lượt mới nhất), như trước khi đổi lịch. Dòng mất tín hiệu, đã báo và lỗi giữ nguyên.
 - Đèn Zalo ở trang Tổng quan và trang Kết nối, dòng Zalo trong báo cáo tuần đổi theo ngưỡng phút ở trang Luồng (mặc định 5 phút), cùng lúc với cảnh báo Telegram. Trước đây ba chỗ này chờ đủ 6 giờ mới báo mất, nên đèn vẫn xanh khi Telegram đã báo.

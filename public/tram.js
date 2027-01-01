@@ -1,5 +1,6 @@
 // Trang Claude: khung chat giống Claude Code, chạy bằng trạm Claude trên máy Mac của chủ tổ chức.
 // Trình duyệt nối WebSocket tới /api/tram/ws; phòng chat chuyển yêu cầu sang trạm và đưa chữ Claude về từng đoạn.
+import { luiThiDong, suaDiaChi } from './lui-dong-hop.js';
 
 const MODEL = [['', 'Mặc định'], ['opus', 'Opus'], ['opusplan', 'Opus lập kế hoạch, Sonnet làm'], ['sonnet', 'Sonnet'], ['haiku', 'Haiku'], ['fable', 'Fable']];
 const EFFORT = [['', 'Mặc định'], ['low', 'Thấp'], ['medium', 'Vừa'], ['high', 'Cao'], ['xhigh', 'Rất cao'], ['max', 'Tối đa']];
@@ -121,7 +122,7 @@ function chonPhien(id, { khongMo = false } = {}) {
   const p = phienChon();
   if (p?.du_an) st.cauHinh.du_an = String(p.du_an.id ?? '');
   const muon = id ? `#claude/${id}` : '#claude';
-  if (location.hash !== muon) history.replaceState(null, '', muon);
+  if (location.hash !== muon) suaDiaChi(muon);
   veDs();
   veDau();
   veSoan();
@@ -244,6 +245,7 @@ function moBoNho() {
   st.capNhatBn = (b) => { if (b.du_an?.ten === da.ten) ve(b); };
   document.body.append(hop);
   hop.showModal();
+  luiThiDong(hop);
   ve();
   if (!gui({ loai: 'bn_doc', du_an: da })) ghi.textContent = 'Chưa nối được với Sonicplan.';
 }
@@ -277,6 +279,7 @@ function moCaiTram() {
   );
   document.body.append(hop);
   hop.showModal();
+  luiThiDong(hop);
 }
 
 function veSoan() {
