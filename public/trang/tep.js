@@ -1,4 +1,5 @@
 // Giao diện Sonicplan, Mục Tệp.
+import { luiThiDong } from '../lui-dong-hop.js';
 import { hexMau } from '../mau.js';
 import { S, api, bao, fmt, h, homNay, icon, khungLoi, kichThuoc, luc, thay, trang, xuong } from './chung.js';
 import { chepChu } from './viec.js';
@@ -46,6 +47,7 @@ function moXemDrive(f) {
   hop.addEventListener('click', (ev) => { if (ev.target === hop) hop.close(); });
   document.body.append(hop);
   hop.showModal();
+  luiThiDong(hop);
 }
 
 export function moXemTep(f, kieu) {
@@ -63,6 +65,7 @@ export function moXemTep(f, kieu) {
   hop.addEventListener('click', (ev) => { if (ev.target === hop) hop.close(); });
   document.body.append(hop);
   hop.showModal();
+  luiThiDong(hop);
   if (oChu) api(`/api/tep/${f.id}/chu`).then((r) => { oChu.textContent = r.chu; }).catch((e) => { oChu.textContent = e.message; });
 }
 

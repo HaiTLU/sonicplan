@@ -1,6 +1,7 @@
 // Giao diện Sonicplan, Chuyển mục và điều hướng.
 import { veDuAn } from '../du-an.js';
 import { veHieuSuat } from '../hieu-suat.js';
+import { suaDiaChi } from '../lui-dong-hop.js';
 import { veTram } from '../tram.js';
 import { TEN_MUC, TEN_TAB, api, bao, fmt, h, icon, khungLoi, kichThuoc, luc, meo, nhomCua, oChep, thay, trang, xuong } from './chung.js';
 import { veGhiNho } from './ghi-nho.js';
@@ -144,11 +145,11 @@ export async function moMuc() {
   const [ma, thamSo] = (location.hash.slice(1) || 'tong-quan').split('/');
   // Nút "Mở khung soạn Zalo" trong tin Telegram: sang đúng cuộc trò chuyện, chữ đã đặt sẵn.
   if (ma === 'hoi-viec') {
-    history.replaceState(null, '', '#viec');
+    suaDiaChi('#viec');
     if (/^\d+$/.test(thamSo || '')) moDuongDan(`#hoi-viec/${thamSo}`);
   }
   if (ma === 'viec' && /^\d+$/.test(thamSo || '')) {
-    history.replaceState(null, '', '#viec');
+    suaDiaChi('#viec');
     moDuongDan(`#viec/${thamSo}`);
   }
   const muc = VE[ma] ? ma : 'viec';

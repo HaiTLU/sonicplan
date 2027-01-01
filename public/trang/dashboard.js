@@ -1,4 +1,5 @@
 // Trung tâm điều hành: dữ liệu thật, không gọi AI khi tự làm mới.
+import { luiThiDong } from '../lui-dong-hop.js';
 import { api, bao, fmt, h, homNay, luc, thay, trang } from './chung.js';
 import { taoTheLich } from './the-lich.js';
 import { moNganViec } from './viec.js';
@@ -147,7 +148,7 @@ class Dashboard {
       id==='queue'?h('p',{},`${this.core.hang_cho?.tin_cho||0} tin chờ, ${this.core.hang_cho?.tin_loi||0} tin lỗi. Cũ nhất: ${date(this.core.hang_cho?.cu_nhat)}`):null,
       ...runs.map(r=>h('div',{class:'db-note'},h('b',{},r.trang_thai),h('p',{},r.ghi_chu||''),h('small',{},`${date(r.bat_dau)} · Kết thúc ${date(r.ket_thuc)}`))),!runs.length?msg('Chưa có lần chạy được ghi cho khâu này.'):null,link('Xem nhật ký','#nhat-ky')));
   }
-  dialog(title,body){const close=()=>{dialog.close();dialog.remove();};const dialog=h('dialog',{class:'db-dialog','aria-label':title},h('header',{},h('h2',{},title),btn('Đóng',close)),body);dialog.addEventListener('cancel',()=>dialog.remove());dialog.addEventListener('click',e=>{if(e.target===dialog)close();});dialog.querySelectorAll('a').forEach(a=>a.addEventListener('click',close));document.body.append(dialog);dialog.showModal();return dialog;}
+  dialog(title,body){const close=()=>dialog.close();const dialog=h('dialog',{class:'db-dialog','aria-label':title},h('header',{},h('h2',{},title),btn('Đóng',close)),body);dialog.addEventListener('close',()=>dialog.remove());dialog.addEventListener('click',e=>{if(e.target===dialog)close();});dialog.querySelectorAll('a').forEach(a=>a.addEventListener('click',close));document.body.append(dialog);dialog.showModal();luiThiDong(dialog);return dialog;}
   memories(el){
     if(!this.memory){el.append(msg(this.memoryError||'Đang đọc trí nhớ và bài học…'));return;}
     const m=this.memory, sb=m.second_brain||{trang_thai:'unconfigured',ds:[]};
@@ -179,8 +180,8 @@ class Dashboard {
   }
   proposalDialog(p){
     const title=h('input',{'aria-label':'Tiêu đề đề xuất',value:p.tieu_de||''}),before=h('textarea',{rows:7,readonly:true,'aria-label':'Bản trước'},p.truoc||''),after=h('textarea',{rows:10,'aria-label':'Bản đề xuất'},p.sau||''),selected=h('textarea',{rows:3,'aria-label':'Nội dung chọn gửi AI',placeholder:'Chỉ đoạn anh muốn gửi cho API để soạn đề xuất'}),status=h('p',{class:'db-caption',role:'status'});
-    let id=p.id,version=p.phien_ban;
-    const save=async state=>{try{const data={tieu_de:title.value,nguon:p.nguon,truoc:before.value,sau:after.value,phien_ban:version,trang_thai:state};const r=await api(`/api/dashboard/proposals${id?'/'+id:''}`,{method:id?'PATCH':'POST',body:JSON.stringify(data)});id=r.id||r.de_xuat?.id||id;status.textContent=state==='approved'?'Đã duyệt bản đề xuất. Chưa sửa second-brain.':'Đã lưu bản đề xuất.';this.loadExtras();}catch(e){status.textContent=e.message;}};
+    let id=p.id,version=p.phien_ban,dangLuu=false;
+    const save=async state=>{if(dangLuu)return;dangLuu=true;try{const data={tieu_de:title.value,nguon:p.nguon,truoc:before.value,sau:after.value,phien_ban:version,trang_thai:state};const r=await api(`/api/dashboard/proposals${id?'/'+id:''}`,{method:id?'PATCH':'POST',body:JSON.stringify(data)});id=r.id||r.de_xuat?.id||id;status.textContent=state==='approved'?'Đã duyệt bản đề xuất. Chưa sửa second-brain.':'Đã lưu bản đề xuất.';this.loadExtras();}catch(e){status.textContent=e.message;}finally{dangLuu=false;}};
     const download=()=>{const u=URL.createObjectURL(new Blob([after.value],{type:'text/markdown;charset=utf-8'}));const a=h('a',{href:u,download:'de-xuat-bai-hoc.md'});a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
     this.dialog('Đề xuất bài học',h('div',{},h('p',{class:'db-caption'},`${p.nguon||''} · Chỉ lưu trong Sonicplan, không ghi second-brain.`),h('label',{},'Tiêu đề',title),h('label',{},'Bản trước',before),h('label',{},'Bản đề xuất',after),h('details',{},h('summary',{},'Nhờ API soạn từ đoạn được chọn'),h('p',{},'Dán đoạn cần gửi vào ô dưới. Chỉ đoạn này được gửi tới API đã cấu hình khi bấm Soạn bằng API.'),selected,btn('Soạn bằng API',async e=>{const button=e.currentTarget;button.disabled=true;status.textContent='Đang gọi API…';try{const r=await api('/api/dashboard/proposals/ai',{method:'POST',body:JSON.stringify({noi_dung:selected.value})});after.value=r.noi_dung||r.sau||r.de_xuat||'';status.textContent='Đã soạn. Anh xem lại trước khi lưu.';}catch(err){status.textContent=err.message;}finally{button.disabled=false;}})),status,h('div',{class:'db-row'},btn('Lưu nháp',()=>save('draft')),btn('Duyệt đề xuất',()=>save('approved'),'db-primary'),btn('Từ chối',()=>save('rejected')),btn('Sao chép',async()=>{try{await navigator.clipboard.writeText(after.value);status.textContent='Đã sao chép.';}catch{status.textContent='Không chép được. Anh có thể tải bản đề xuất.';}}),btn('Tải bản đề xuất',download))));
   }

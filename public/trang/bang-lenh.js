@@ -1,4 +1,5 @@
 // Giao diện Sonicplan, Bảng lệnh (Ctrl K).
+import { luiThiDong } from '../lui-dong-hop.js';
 import { h, icon, thay, trang } from './chung.js';
 import { moMuc } from './dieu-huong.js';
 import { moNganViec } from './viec.js';
@@ -50,6 +51,7 @@ export function moBangLenh({ bangPhim = false } = {}) {
   chonLenh = 0;
   veLenh();
   bangLenh.showModal();
+  luiThiDong(bangLenh);
   oLenh.focus();
 }
 oLenh.addEventListener('input', () => { chonLenh = 0; veLenh(); });

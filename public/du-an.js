@@ -16,6 +16,7 @@ const LOAI = {
 };
 
 import { anhDuAn, boAnh, chonVaTaiAnh, oChonIcon } from './anh-du-an.js';
+import { khoaGui } from './khoa-gui.js';
 import { hexMau, oChonMau } from './mau.js';
 import { DA_NGUNG, DA_NHAN_LAI } from './trang/du-an-viec.js';
 
@@ -54,12 +55,14 @@ async function veDanhSach(goc, t) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!oTen.value.trim()) { oTen.focus(); bao('Nhập tên dự án trước đã.', { loi: true }); return; }
-    try {
-      const r = await api('/api/du-an', { method: 'POST', body: JSON.stringify({ ten: oTen.value, tu_khoa: oKhoa.value, luu_o: oLuuO.value, ...(oLuuO.value === 'link' && oLink.value.trim() ? { drive_link: oLink.value.trim() } : {}) }) });
-      if (r.drive_loi) bao(`Đã thêm dự án. ${r.drive_loi}`, { loi: true });
-      else bao(r.drive_kho_id ? 'Đã thêm dự án và tạo thư mục Drive.' : 'Đã thêm dự án.');
-      veDanhSach(goc, t);
-    } catch (err) { bao(err.message, { loi: true }); }
+    await khoaGui(form, async () => {
+      try {
+        const r = await api('/api/du-an', { method: 'POST', body: JSON.stringify({ ten: oTen.value, tu_khoa: oKhoa.value, luu_o: oLuuO.value, ...(oLuuO.value === 'link' && oLink.value.trim() ? { drive_link: oLink.value.trim() } : {}) }) });
+        if (r.drive_loi) bao(`Đã thêm dự án. ${r.drive_loi}`, { loi: true });
+        else bao(r.drive_kho_id ? 'Đã thêm dự án và tạo thư mục Drive.' : 'Đã thêm dự án.');
+        veDanhSach(goc, t);
+      } catch (err) { bao(err.message, { loi: true }); }
+    });
   });
   // Danh sách thư mục con của dự án, nạp khi mở: tên, mô tả, đường dẫn và nút mở trên Drive.
   const noiLuuTep = (d) => {

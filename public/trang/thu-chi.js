@@ -1,5 +1,6 @@
 // Giao diện Sonicplan, Trang Thu chi: tổng tháng, theo nhóm, danh sách giao dịch, nhập sao kê, thêm tay.
 import { docTepSaoKe } from '../doc-bang.js';
+import { luiThiDong } from '../lui-dong-hop.js';
 import { api, bao, fmt, h, homNay, icon, khungLoi, thay, xuong } from './chung.js';
 
 const TEN_NGUON = { thu: 'Email', sao_ke: 'Sao kê', tay: 'Tự thêm', sepay: 'SePay' };
@@ -154,6 +155,7 @@ function hop(tieuDe, ...con) {
   d.addEventListener('close', () => d.remove());
   document.body.append(d);
   d.showModal();
+  luiThiDong(d);
   return d;
 }
 const oNganHang = () => {

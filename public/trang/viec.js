@@ -2,6 +2,8 @@
 import { anhDuAn, boAnh, chonVaTaiAnh, oChonIcon } from '../anh-du-an.js';
 import { moKhungSoanPrompt, veKhoiClaude } from '../claude.js';
 import { batKeoTha } from '../keo-tha.js';
+import { khoaGui } from '../khoa-gui.js';
+import { luiThiDong } from '../lui-dong-hop.js';
 import { hexMau, mauViec, oChonMau } from '../mau.js';
 import { dongTrinhDon, moTrinhDon } from '../trinh-don.js';
 import { NHOM, S, api, bao, capNhatDem, congNgay, fmt, h, homNay, icon, khungLoi, luc, meo, ngayHienThi, thay, trang, xuong } from './chung.js';
@@ -49,14 +51,16 @@ export async function veViec(goc) {
       bao('Nhập tên việc trước đã.', { loi: true });
       return;
     }
-    try {
-      await api('/api/viec', { method: 'POST', body: JSON.stringify({ tieu_de: oTen.value, han_ngay: oNgay.value || null, gio_hen: oGio.value || null, buoi: oGio.value ? null : oBuoi.value || null }) });
-      bao('Đã thêm việc.');
-      oTen.value = '';
-      napViec();
-    } catch (err) {
-      bao(err.message, { loi: true });
-    }
+    await khoaGui(form, async () => {
+      try {
+        await api('/api/viec', { method: 'POST', body: JSON.stringify({ tieu_de: oTen.value, han_ngay: oNgay.value || null, gio_hen: oGio.value || null, buoi: oGio.value ? null : oBuoi.value || null }) });
+        bao('Đã thêm việc.');
+        oTen.value = '';
+        napViec();
+      } catch (err) {
+        bao(err.message, { loi: true });
+      }
+    });
   });
 
   const tab = (ma, nhan) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(v.tab === ma), onclick: () => { v.tab = ma; veViec(goc); } }, nhan);
@@ -104,12 +108,14 @@ export async function veViec(goc) {
       ev.preventDefault();
       const ten = o.value.trim();
       if (!ten) { o.focus(); return; }
-      try {
-        const r = await api('/api/du-an', { method: 'POST', body: JSON.stringify({ ten, luu_o: 'kho' }) });
-        bao(r.drive_loi ? `Đã tạo dự án "${ten}". ${r.drive_loi}` : `Đã tạo dự án "${ten}".`, r.drive_loi ? { loi: true } : undefined);
-        v.duAn = r.id;
-        napViec();
-      } catch (err) { bao(err.message, { loi: true }); }
+      await khoaGui(form, async () => {
+        try {
+          const r = await api('/api/du-an', { method: 'POST', body: JSON.stringify({ ten, luu_o: 'kho' }) });
+          bao(r.drive_loi ? `Đã tạo dự án "${ten}". ${r.drive_loi}` : `Đã tạo dự án "${ten}".`, r.drive_loi ? { loi: true } : undefined);
+          v.duAn = r.id;
+          napViec();
+        } catch (err) { bao(err.message, { loi: true }); }
+      });
     });
     return h('span', { class: 'them-du-an' }, nut, form);
   }
@@ -573,6 +579,7 @@ export function moNganViec(v, macDinh = {}) {
   veKhoiGoiY(document.getElementById('khoi-goi-y'), v && v.trang_thai === 'mo' ? v : null);
   veKhoiClaude(document.getElementById('khoi-claude'), v, { h, api, bao, luc, icon });
   ngan.showModal();
+  luiThiDong(ngan);
   formViec.elements.tieu_de.focus();
 }
 ngan.addEventListener('click', (e) => {
@@ -595,16 +602,18 @@ formViec.addEventListener('submit', async (e) => {
     formViec.elements.tieu_de.focus();
     return;
   }
-  try {
-    if (viecDangSua) await api(`/api/viec/${viecDangSua.id}`, { method: 'PATCH', body: JSON.stringify(du) });
-    else await api('/api/viec', { method: 'POST', body: JSON.stringify(du) });
-    ngan.close();
-    bao(viecDangSua ? 'Đã lưu thay đổi.' : 'Đã thêm việc.');
-    moMuc();
-  } catch (err) {
-    loiEl.textContent = err.message;
-    loiEl.hidden = false;
-  }
+  await khoaGui(formViec, async () => {
+    try {
+      if (viecDangSua) await api(`/api/viec/${viecDangSua.id}`, { method: 'PATCH', body: JSON.stringify(du) });
+      else await api('/api/viec', { method: 'POST', body: JSON.stringify(du) });
+      ngan.close();
+      bao(viecDangSua ? 'Đã lưu thay đổi.' : 'Đã thêm việc.');
+      moMuc();
+    } catch (err) {
+      loiEl.textContent = err.message;
+      loiEl.hidden = false;
+    }
+  });
 });
 document.getElementById('nut-huy-viec').addEventListener('click', async () => {
   if (!viecDangSua) return;

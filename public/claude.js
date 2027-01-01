@@ -3,6 +3,7 @@
 // Chỉ soạn khi bấm nút, mỗi lần bấm một lần gọi AI; prompt đã soạn lưu lại để copy lại, không gọi AI nữa.
 // Hàm dựng phần tử và gọi API do app.js truyền vào để không phải nhập vòng.
 // Nút "Giao cho Claude" (PM chọn 13/12/2026) chỉ đặt prompt vào ô soạn ở trang Claude, người dùng bấm gửi mới chạy.
+import { luiThiDong } from './lui-dong-hop.js';
 import { datYeuCau } from './tram.js';
 
 // Sao chép vào bộ nhớ tạm; trình duyệt chặn clipboard thì chọn sẵn chữ để bấm Ctrl+C.
@@ -134,6 +135,7 @@ export function moKhungSoanPrompt(viec, { h, api, bao, icon, duAn = null, danSan
   document.body.append(hop);
   capNhatNut();
   hop.showModal();
+  luiThiDong(hop);
   nutSoan.focus();
   return hop;
 }

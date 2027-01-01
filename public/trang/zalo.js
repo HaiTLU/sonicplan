@@ -1,4 +1,5 @@
 // Giao diện Sonicplan, Mục Zalo: nhóm và cá nhân theo dòng thời gian.
+import { luiThiDong } from '../lui-dong-hop.js';
 import { nhanTep, phanTichTin, tachLienKet, trichTin } from '../zalo-tin.js';
 import { api, bao, chep, congNgay, fmt, h, homNay, icon, khungLoi, kichThuoc, lamMoiDem, luc, s, thay, trang, xuong } from './chung.js';
 import { moMuc } from './dieu-huong.js';
@@ -51,6 +52,7 @@ function moAnhNgoai(url) {
   hop.addEventListener('click', (ev) => { if (ev.target === hop) hop.close(); });
   document.body.append(hop);
   hop.showModal();
+  luiThiDong(hop);
 }
 
 // Ảnh hiện thu nhỏ trong bong bóng, bấm thì phóng to. tep có sẵn thì dùng bản lưu, chưa có thì hiện từ Zalo rồi tải về kho.
