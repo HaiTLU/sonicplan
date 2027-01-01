@@ -451,17 +451,23 @@ async function dongBoGmail(env, tc, token) {
 
 // Đọc lại thư báo giao dịch 12 tháng gần đây từ Gmail vào sổ thu chi, mỗi lượt một trang để không quá lâu.
 // Đọc thẳng Gmail vì bản trong tin_nhan có thể đã bị cắt ngắn. Trả { dem, trang } với trang là mã trang kế tiếp.
+// Gmail giới hạn lượt gọi mỗi phút cho một người: chạm giới hạn thì trả thêm cho_giay, nơi gọi chờ rồi đọc lại đúng trang này.
 export async function napThuGiaoDichCu(env, tc, { trang = null } = {}) {
   const token = await layTruyCap(env, tc);
   if (!token) return { loi: 'Chưa nối Google. Nối ở trang Kết nối rồi thử lại.' };
   const q = new URLSearchParams({ q: `newer_than:1y {${Object.keys(NGUOI_GUI).map((d) => `from:${d}`).join(' ')}}`, maxResults: '25', ...(trang ? { pageToken: trang } : {}) });
-  const kq = await goiGoogle(token, `gmail.googleapis.com/gmail/v1/users/me/messages?${q}`);
   const dem = { moi: 0, da_co: 0, bo: 0, cho: 0, khac: 0 };
-  for (const { id } of kq.messages || []) {
-    const thu = await goiGoogle(token, `gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=full`);
-    dem[(await nhanThuGiaoDich(env, tc, tinTuThuGmail(thu))) || 'khac']++;
+  try {
+    const kq = await goiGoogle(token, `gmail.googleapis.com/gmail/v1/users/me/messages?${q}`);
+    for (const { id } of kq.messages || []) {
+      const thu = await goiGoogle(token, `gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=full`);
+      dem[(await nhanThuGiaoDich(env, tc, tinTuThuGmail(thu))) || 'khac']++;
+    }
+    return { dem, trang: kq.nextPageToken || null };
+  } catch (e) {
+    if (e.trangThai !== 429 && !(e.trangThai === 403 && /quota|rate limit/i.test(e.message))) throw e;
+    return { dem, trang, cho_giay: 60 };
   }
-  return { dem, trang: kq.nextPageToken || null };
 }
 
 // ---- Tasks và Lịch: việc của hệ thống sang Google, việc xong bên Tasks về lại ----

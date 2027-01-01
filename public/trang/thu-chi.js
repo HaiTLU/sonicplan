@@ -27,8 +27,9 @@ export async function veThuChi(goc) {
 
 const chay = (lam, lai) => async (e) => {
   const n = e.currentTarget;
+  const chu = n.textContent;
   n.disabled = true;
-  try { await lam(e); await lai(); } catch (loi) { bao(loi.message, { loi: true }); } finally { n.disabled = false; }
+  try { await lam(e); await lai(); } catch (loi) { bao(loi.message, { loi: true }); } finally { n.disabled = false; n.textContent = chu; }
 };
 
 function veDau(r, lai) {
@@ -55,13 +56,24 @@ async function napThu(e) {
   const tong = { moi: 0, da_co: 0, bo: 0, cho: 0 };
   let trang = null;
   let dem = 0;
-  do {
+  let lanCho = 0;
+  for (;;) {
     const r = await gui('/api/thu-chi/nap-thu', 'POST', { trang });
+    if (r.cho_giay) {
+      // Trang này sẽ đọc lại từ đầu nên chỉ cộng giao dịch mới; lần sau các giao dịch đó tính là đã có.
+      tong.moi += r.dem.moi;
+      if (++lanCho > 10) throw new Error('Gmail đang giới hạn lượt đọc. Các email đã đọc vẫn được giữ, bấm đọc lại sau ít phút.');
+      if (n) n.textContent = `Đã đọc ${dem} email, chờ Gmail ${r.cho_giay} giây…`;
+      await new Promise((xong) => setTimeout(xong, r.cho_giay * 1000));
+      continue;
+    }
+    lanCho = 0; // chỉ dừng khi chờ 10 lần liền mà không đọc thêm được trang nào
     for (const k of Object.keys(tong)) tong[k] += r.dem[k];
     trang = r.trang;
     dem += Object.values(r.dem).reduce((a, b) => a + b, 0);
     if (n) n.textContent = `Đã đọc ${dem} email…`;
-  } while (trang);
+    if (!trang) break;
+  }
   bao(`Thêm ${tong.moi} giao dịch, ${tong.cho} email cần xem tay, bỏ qua ${tong.bo} giao dịch không thành công.`);
 }
 
