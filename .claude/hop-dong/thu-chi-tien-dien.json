@@ -1,0 +1,24 @@
+{
+  "id": "thu-chi-tien-dien",
+  "muc_dich": "Đọc được thư TPBank báo thanh toán hóa đơn (tiền điện) vào sổ thu chi, hai thư thật tháng 3/2026 đang bị bỏ sót",
+  "duong_dan_duoc_sua": [
+    "src/giao-dich-thu.js",
+    "test/giao-dich-thu.test.js",
+    "CHANGELOG.md",
+    "TIEN-DO.md"
+  ],
+  "lenh_kiem": [
+    "npm test"
+  ],
+  "han_muc": {
+    "usd": 5,
+    "phut": 30,
+    "loai": "nho"
+  },
+  "dau_ra": [],
+  "can_phan_bien": true,
+  "bo_qua_kiem": [
+    "memory/*"
+  ],
+  "tao_luc": "2027-01-01T11:00:52"
+}

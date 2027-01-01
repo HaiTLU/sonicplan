@@ -5,10 +5,14 @@
 import { chuTuHtml } from './nhan-thu.js';
 import { chuanHoa, ngayCoThat, ngayVN } from './tien-ich.js';
 
+// Biên lai hóa đơn của TPBank: tiêu đề bắt đầu bằng "Thanh toán". Trả nợ thẻ tín dụng không phải khoản chi mới.
+const HOA_DON = /^(tpbank )?thanh toan (tien (dien|nuoc)|hoa don|cuoc)\b(?!.*\bthe tin dung\b)/;
+const TIEU_DE_EBANK = new RegExp(`nap tien dien thoai|${HOA_DON.source}|rut goc|tat toan`);
+
 export const NGUOI_GUI = {
   'bidvcare@bidv.com.vn': { ngan_hang: 'BIDV', tieu_de: /thong bao giao dich/, doc: docBidv },
   'tpbank@tpb.com.vn': { ngan_hang: 'TPBank', tieu_de: /thong bao giao dich the/, doc: docTheTpbank },
-  'ebank@tpb.com.vn': { ngan_hang: 'TPBank', tieu_de: /nap tien dien thoai|rut goc|tat toan/, doc: docTpbankEbank },
+  'ebank@tpb.com.vn': { ngan_hang: 'TPBank', tieu_de: TIEU_DE_EBANK, doc: docTpbankEbank },
   'no-reply@momo.vn': { ngan_hang: 'MoMo', tieu_de: /^giao dich thanh cong/, doc: docMomo },
 };
 
@@ -89,10 +93,11 @@ function docTheTpbank(dong) {
 }
 
 function docTpbankEbank(dong, tin) {
-  if (/nap tien dien thoai/.test(chuanHoa(tin.tieu_de))) {
+  const tieuDe = chuanHoa(tin.tieu_de);
+  if (/nap tien dien thoai/.test(tieuDe) || HOA_DON.test(tieuDe)) {
     return {
       tien: docTien(giaTri(dong, /^so tien giao dich/)), luc: docNgayGio(giaTri(dong, /^thoi gian thuc hien/)),
-      noi_dung: `Nạp điện thoại ${giaTri(dong, /^nha cung cap/)}`.trim(), so_cuoi: cuoi4(giaTri(dong, /^so tai khoan so the nap/)),
+      noi_dung: `${/nap tien/.test(tieuDe) ? 'Nạp điện thoại' : 'Hóa đơn'} ${giaTri(dong, /^nha cung cap/)}`.trim(), so_cuoi: cuoi4(giaTri(dong, /^so tai khoan so the/)),
       loai: 'tai_khoan', chieu: 'ra', nhom: 'hoa_don',
     };
   }
